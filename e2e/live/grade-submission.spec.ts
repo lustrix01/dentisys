@@ -103,7 +103,7 @@ test('Faculty submit a class, see it view-only, and withdraw it', async ({ page 
 
   const cardChip = async () => {
     await page.goto('/classes');
-    const card = page.locator('div').filter({ has: page.getByRole('heading', { name: courseName }) }).last();
+    const card = page.locator('article').filter({ has: page.getByRole('heading', { name: courseName }) }).first();
     return card.getByTestId('class-grade-status');
   };
 
@@ -277,7 +277,7 @@ test('Faculty publish Midterm advisory, update after score edits, and submit wit
 
   // Class card chip reads Midterm published.
   await page.goto('/classes');
-  const card = page.locator('div').filter({ has: page.getByRole('heading', { name: courseName }) }).last();
+  const card = page.locator('article').filter({ has: page.getByRole('heading', { name: courseName }) }).first();
   await expect(card.getByTestId('class-grade-status')).toHaveText('Midterm published');
 
   // 2. Edit Midterm & Final scores so AtRisk improves to 90 (cleared) and Clear drops to 82 (newly At-Risk & Remedial).
