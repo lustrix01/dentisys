@@ -28,8 +28,9 @@ When writing a handoff for another agent that will review, merge, or fix the bra
 - Write a **factual report** of what was done — never imperative "Your Steps" telling the receiving agent how to review or merge.
 - Include: worktree/branch/base/item commit SHAs (the report commit follows them), exact files and behavior changed per item, tests added (fail-before / pass-after for a fix or new behaviour; pass-on-current-code for a tests-only item), exact gate commands and results (including stamp hashes or why a stamp was not written), file overlaps with peer branches, and known gaps or pre-existing issues left untouched.
 - For a Claude hand-off run, also: **Path chosen** per item (direct / one worker / swarm) with its reason; **Worker models** (each worker's name and model id); **Doubts (not acted on)** with the exact question per item left untouched.
+- **Lessons & session chain:** up to 5 bullets of high-cost friction only (`mistake | cost | fix`), carried forward from earlier handoffs in the same task, plus this session's `conversation-id` (and prior `conversation-id`s) so `/learn` can also inspect `transcript.jsonl` at task closeout.
 
 ## 5. Report to Owner
 1. Confirm the report is written and committed on the batch branch.
 2. State in 1 line what a fresh chat might lose (if anything).
-3. Give the exact 1-line starter prompt to paste into the new chat.
+3. Give the exact 1-line starter prompt to paste into the new chat (include the prior `conversation-id` and carried-forward `Lessons` bullets, and note to run `/learn` once the full task finishes).
