@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   FileSpreadsheet, 
+  FileDown,
   User, 
   GraduationCap, 
   AlertTriangle, 
@@ -70,7 +71,7 @@ import { IBU_SUMMARY_COLUMNS, ibuGradeSummaryRow, savedGradeResult, sheetName } 
 import { buildAttendanceSheetTable, type AttendanceSheetTable } from '../../utils/attendanceSheet';
 import { ExportPair } from '../../components/ExportMenu';
 import { buildRemedialSummaryTable, filterRetentionListStudents, type RemedialSummaryTable } from '../../utils/remedialSummary';
-import { buildFacultyAcademicSummarySheet, buildFacultyAcademicSummaryTable, type FacultyAcademicSummaryValues } from '../../utils/facultyAcademicSummaryExport';
+import { buildFacultyAcademicSummaryCsv, buildFacultyAcademicSummarySheet, buildFacultyAcademicSummaryTable, downloadCsv, type FacultyAcademicSummaryValues } from '../../utils/facultyAcademicSummaryExport';
 
 
 type AcademicSummaryPrintSnapshot = {
@@ -823,6 +824,32 @@ export const Reports: React.FC = () => {
   };
   const assessmentStatsData = analyticsAttendanceLoading ? [] : buildAssessmentStatsData(analyticsAttendanceRecords, revokedAnalyticsSessions);
 
+  const handleExportAcademicCsv = () => {
+    if (!selectedClass) {
+      showFeedback('Select a class before exporting the Grades & Assessment Summary.', 'info');
+      return;
+    }
+    try {
+      const csv = buildFacultyAcademicSummaryCsv(studentsInSelectedSubject.map(student => {
+        const subj = subjectForSelection(student);
+        return {
+          studentNumber: student.studentId ?? '',
+          firstName: student.firstName ?? null,
+          middleName: student.middleName ?? null,
+          lastName: student.lastName ?? null,
+          studentName: student.name ?? '',
+          evaluation: courseEvaluation(subj),
+          remedialProgression: subj ? (retentionForStudentSubject(student, subj, selectedClassId)?.remedialProgression ?? null) : null,
+        };
+      }));
+      const fileBase = `${selectedClass.courseCode || 'Course'}_${selectedClass.csName || 'Class'}_Grades_Assessment_Summary_${selectedClass.schoolYear || selectedSchoolYear}_${selectedClass.semester || ''}`
+        .replace(/[^a-zA-Z0-9_.-]+/g, '_');
+      downloadCsv(`${fileBase}.csv`, csv);
+    } catch (err) {
+      showFeedback(err instanceof Error ? err.message : 'Could not export the Grades & Assessment Summary CSV.', 'error');
+    }
+  };
+
   const handlePrintAcademicSummary = () => {
     if (!selectedClass) {
       showFeedback('Select a class before exporting the Grades & Assessment Summary.', 'info');
@@ -962,12 +989,12 @@ export const Reports: React.FC = () => {
                 {selectedClass ? `${selectedClass.courseCode} · ${selectedClass.csName}` : 'Overview of final academic standing'}
               </p>
             </div>
-            <div className="flex shrink-0 items-center bg-white dark:bg-slate-900 p-0.5 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+            <div className="flex max-w-full flex-wrap items-center bg-white dark:bg-slate-900 p-0.5 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
               <button
                 type="button"
                 onClick={() => handleExportExcel('academic')}
                 disabled={isExportingAcademic}
-                className="flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                className="flex items-center gap-1 sm:gap-1.5 whitespace-nowrap px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                 title="Export the selected grade summary table as an Excel workbook"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -976,9 +1003,20 @@ export const Reports: React.FC = () => {
               <div className="w-px h-3.5 bg-slate-200 dark:bg-slate-800 mx-0.5" />
               <button
                 type="button"
+                onClick={handleExportAcademicCsv}
+                disabled={!selectedClass}
+                className="flex items-center gap-1 sm:gap-1.5 whitespace-nowrap px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-clinical-50 dark:hover:bg-clinical-950/40 hover:text-clinical-700 dark:hover:text-clinical-300 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                title="Export the selected grade summary table as a CSV file"
+              >
+                <FileDown className="w-3.5 h-3.5 text-clinical-600 dark:text-clinical-400" />
+                <span>Export CSV</span>
+              </button>
+              <div className="w-px h-3.5 bg-slate-200 dark:bg-slate-800 mx-0.5" />
+              <button
+                type="button"
                 onClick={handlePrintAcademicSummary}
                 disabled={!selectedClass}
-                className="flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-700 dark:hover:text-rose-300 transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-60"
+                className="flex items-center gap-1 sm:gap-1.5 whitespace-nowrap px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-700 dark:hover:text-rose-300 transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-60"
                 title="Print the selected grade summary table as a PDF"
               >
                 <FileText className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />

@@ -420,3 +420,37 @@ test('Show computation also works below 1280 px', async ({ page }) => {
   await expect(table.getByRole('columnheader', { name: 'Average %' })).toBeVisible();
   await expect(table.getByRole('columnheader', { name: 'Transmuted' })).toHaveCount(3);
 });
+
+test('Full Matrix View highlights a clicked student row, keeps it selected when clicking a score input, switches rows, and toggles off', async ({ page }) => {
+  await mockMatrixClass(page, {}, { wide: true });
+  await page.getByRole('tab', { name: 'Full Matrix View' }).click();
+
+  const table = page.locator('table').filter({ hasText: 'Student Details' });
+  const firstRow = table.locator('tbody tr').filter({ hasText: 'Owhie Santillan Lumbang' });
+  const secondRow = table.locator('tbody tr').filter({ hasText: 'Paolo Reyes' });
+
+  await expect(firstRow).toHaveAttribute('aria-selected', 'false');
+  await expect(firstRow).not.toHaveAttribute('data-selected', 'true');
+
+  // Clicking a student's name cell highlights that row.
+  await firstRow.getByRole('cell', { name: 'Owhie Santillan Lumbang', exact: true }).click();
+  await expect(firstRow).toHaveAttribute('data-selected', 'true');
+  await expect(firstRow).toHaveAttribute('aria-selected', 'true');
+
+  // Clicking inside a score input on that selected row keeps the row selected.
+  await firstRow.getByLabel('LO 1 score for Owhie Santillan Lumbang').click();
+  await expect(firstRow).toHaveAttribute('data-selected', 'true');
+  await expect(firstRow).toHaveAttribute('aria-selected', 'true');
+
+  // Clicking a second student's row moves the highlight to the second student and unselects the first.
+  await secondRow.getByRole('cell', { name: 'Paolo Reyes', exact: true }).click();
+  await expect(secondRow).toHaveAttribute('data-selected', 'true');
+  await expect(secondRow).toHaveAttribute('aria-selected', 'true');
+  await expect(firstRow).toHaveAttribute('aria-selected', 'false');
+  await expect(firstRow).not.toHaveAttribute('data-selected', 'true');
+
+  // Clicking the second student's row again unselects it.
+  await secondRow.getByRole('cell', { name: 'Paolo Reyes', exact: true }).click();
+  await expect(secondRow).toHaveAttribute('aria-selected', 'false');
+  await expect(secondRow).not.toHaveAttribute('data-selected', 'true');
+});

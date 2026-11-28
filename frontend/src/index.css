@@ -313,3 +313,33 @@ html {
 .dark .recharts-default-tooltip { background-color: #0f172a !important; border-color: #334155 !important; }
 .dark .recharts-default-tooltip .recharts-tooltip-item { color: #e2e8f0 !important; }
 .dark .recharts-default-tooltip .recharts-tooltip-label { color: #e2e8f0 !important; }
+
+/* Full Matrix View row selection highlight (GradebookMatrix.tsx) */
+.matrix-selectable-row[data-selected="true"] > td {
+  background-color: #edf7ed !important;
+  box-shadow: inset 0 2px 0 #338037, inset 0 -2px 0 #338037;
+}
+.matrix-selectable-row[data-selected="true"] > td:first-child {
+  box-shadow: inset 3px 0 0 #338037, inset 0 2px 0 #338037, inset 0 -2px 0 #338037;
+}
+.matrix-selectable-row[data-selected="true"] > td.sticky {
+  box-shadow: inset 0 2px 0 #338037, inset 0 -2px 0 #338037, 1px 0 0 #cbd5e1;
+}
+.matrix-selectable-row[data-selected="true"] input:not([aria-invalid="true"]):not([title^="Cleared"]) {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+.dark .matrix-selectable-row[data-selected="true"] > td {
+  background-color: #132a1c !important;
+  box-shadow: inset 0 2px 0 #4caf50, inset 0 -2px 0 #4caf50;
+}
+.dark .matrix-selectable-row[data-selected="true"] > td:first-child {
+  box-shadow: inset 3px 0 0 #4caf50, inset 0 2px 0 #4caf50, inset 0 -2px 0 #4caf50;
+}
+.dark .matrix-selectable-row[data-selected="true"] > td.sticky {
+  box-shadow: inset 0 2px 0 #4caf50, inset 0 -2px 0 #4caf50, 1px 0 0 #334155;
+}
+.dark .matrix-selectable-row[data-selected="true"] input:not([aria-invalid="true"]):not([title^="Cleared"]) {
+  background-color: #0f172a;
+  color: #f8fafc;
+}

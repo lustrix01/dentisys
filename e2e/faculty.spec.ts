@@ -5268,6 +5268,99 @@ test.describe('Authoritative Faculty Attendance Monitoring Workflow', () => {
       for (const value of ['81.0%', '91.0%', '87.0%', '93.0%', '83.0%', '89.0%', '2.1', 'PASS', 'Unavailable (recompute required)', '72.0%', '84.0%', '2.8', 'Prior: 2.5 (Historical)', 'PENDING']) expect(xlsx).toContain(`<t>${value}</t>`);
     });
 
+    test('Faculty Reports exports Grades & Assessment Summary CSV in A-Z ALL CAPS format with GWA, INC, and lack activity note', async ({ page }) => {
+      await mockEmptyAttendanceSheet(page);
+      await page.route('**/api/faculty/reports/summary', async route => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', currentSchoolYear: '2026-2027', reports: {
+          currentSchoolYear: '2026-2027', students: [
+            { id: '701', studentId: 'DENT-003', name: 'Zoe Zeta', firstName: 'Zoe', middleName: null, lastName: 'Zeta', status: 'active', classId: '1', schoolYear: '2026-2027', enrolledSubjects: [
+              { classId: '1', schoolYear: '2026-2027', code: 'CLIN401', name: 'Clinical Dentistry I', units: 3, grade: 0, components: {} },
+            ] },
+            { id: '702', studentId: 'DENT-001', name: 'Ana Maria Alvarez', firstName: 'Ana', middleName: 'Maria', lastName: 'Alvarez', status: 'active', classId: '1', schoolYear: '2026-2027', enrolledSubjects: [
+              { classId: '1', schoolYear: '2026-2027', code: 'CLIN401', name: 'Clinical Dentistry I', units: 3, grade: 2.3, components: {
+                calculationMode: 'authoritative_periods', percentage: 84.5, retentionState: 'active',
+                periods: {
+                  midterm: { period: 'Midterm', status: 'computed', percentage: 84, categories: [], incomplete: [] },
+                  final: { period: 'Final', status: 'computed', percentage: 89, categories: [], incomplete: [] },
+                },
+              } },
+            ] },
+            { id: '703', studentId: 'DENT-002', name: 'Ben Reyes', firstName: 'Ben', middleName: null, lastName: 'Reyes', status: 'active', classId: '1', schoolYear: '2026-2027', enrolledSubjects: [
+              { classId: '1', schoolYear: '2026-2027', code: 'CLIN401', name: 'Clinical Dentistry I', units: 3, grade: 0, components: {
+                calculationMode: 'authoritative_periods',
+                periods: {
+                  midterm: { period: 'Midterm', status: 'computed', percentage: 84, categories: [], incomplete: [] },
+                  final: {
+                    period: 'Final', status: 'incomplete', percentage: null, categories: [],
+                    incomplete: [{ categoryId: 102, name: 'Final Exam', sourceKind: 'assessment', reason: 'missing_assessment_score' }],
+                  },
+                },
+              } },
+            ] },
+          ],
+          summary: { totalStudents: 3, averageGWA: 2.3, atRiskCount: 0, retentionPassRate: 100 },
+        } }) });
+      });
+      await page.route('**/api/faculty/classes', async route => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', currentSchoolYear: '2026-2027', classes: [
+          { id: '1', csId: 1, csName: 'CLIN401-A', courseId: 101, courseCode: 'CLIN401', courseName: 'Clinical Dentistry I', semester: '1st Semester', schoolYear: '2026-2027', block: 'A' },
+        ] }) });
+      });
+      await page.route('**/api/faculty/retention', async route => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', retention: [] }) });
+      });
+      await page.route('**/api/faculty/grading-config?*', async route => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', configuration: {
+          id: 'cfg-csv', course: { id: 101, code: 'CLIN401', name: 'Clinical Dentistry I' },
+          semester: '1st Semester', schoolYear: '2026-2027', version: 1, schemaMode: 'periods',
+          componentMode: 'lecture', termRatio: { midterm: 40, final: 60 }, categories: [],
+          midtermCategories: [{ id: 101, name: 'Quiz', weight: 100, sortOrder: 1, gradingPeriod: 'Midterm', sourceKind: 'assessment' }],
+          finalCategories: [{ id: 102, name: 'Final Exam', weight: 100, sortOrder: 1, gradingPeriod: 'Final', sourceKind: 'assessment' }],
+        } }) });
+      });
+      await page.route('**/api/faculty/grades/compute', async route => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', results: [
+          {
+            status: 'computed', enrollmentId: '802', studentId: '702', percentage: 84.5, gwa: 2.3, retentionState: 'active',
+            periods: {
+              midterm: { period: 'Midterm', status: 'computed', percentage: 84, categories: [], incomplete: [] },
+              final: { period: 'Final', status: 'computed', percentage: 89, categories: [], incomplete: [] },
+            },
+          },
+          {
+            status: 'incomplete_period', enrollmentId: '803', studentId: '703',
+            periods: {
+              midterm: { period: 'Midterm', status: 'computed', percentage: 84, categories: [], incomplete: [] },
+              final: {
+                period: 'Final', status: 'incomplete', percentage: null, categories: [],
+                incomplete: [{ categoryId: 102, name: 'Final Exam', sourceKind: 'assessment', reason: 'missing_assessment_score' }],
+              },
+            },
+          },
+        ] }) });
+      });
+
+      await page.goto('/reports');
+      await expect(page.getByRole('heading', { name: 'Grades & Assessment Summary' })).toBeVisible();
+      await expect(page.locator('.no-print tbody tr').filter({ hasText: 'Ana Maria Alvarez' })).toBeVisible();
+
+      const downloadPromise = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'Export CSV' }).click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename()).toBe('CLIN401_CLIN401-A_Grades_Assessment_Summary_2026-2027_1st_Semester.csv');
+
+      const filePath = await download.path();
+      expect(filePath).toBeTruthy();
+      const csvText = await readFile(filePath!, 'utf8');
+      expect(csvText.startsWith('\uFEFF')).toBe(true);
+
+      const lines = csvText.slice(1).split('\r\n');
+      expect(lines[0]).toBe('#,ID NUMBER,LASTNAME,FIRSTNAME MIDDLENAME,MIDTERM,TENTATIVE FINAL,FINAL,REMARKS,NOTE');
+      expect(lines[1]).toBe('1,DENT-001,ALVAREZ,ANA MARIA,2.5,2.0,2.3,,');
+      expect(lines[2]).toBe('2,DENT-002,REYES,BEN,2.5,INC,INC,,lack activity');
+      expect(lines[3]).toBe('3,DENT-003,ZETA,ZOE,,,,,');
+    });
+
     // Faculty Reports reads the class's attendance sheet on the Attendance tab to list its session dates.
     const mockEmptyAttendanceSheet = (page: Page) => page.route('**/api/faculty/attendance/sheet?*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', sheet: {
       class: { csId: '1', courseCode: 'CLIN401', courseName: 'Clinical Dentistry I', sectionName: 'CLIN401-A', schoolYear: '2026-2027', semester: '1st Semester' }, sessions: [], students: [], records: [],

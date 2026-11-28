@@ -86,9 +86,19 @@ export const GradebookMatrix: React.FC<GradebookMatrixProps> = ({
 
   // Filters state
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [pinBoth, setPinBoth] = useState(false);
   const [periodFilter, setPeriodFilter] = useState<'all' | 'midterm' | 'final'>('all');
   const [componentFilter, setComponentFilter] = useState<'all' | 'lecture' | 'laboratory'>('all');
+
+  useEffect(() => {
+    setSelectedStudentId(null);
+  }, [classId]);
+
+  const handleRowClick = (studentId: string, event: React.MouseEvent<HTMLTableRowElement>) => {
+    if ((event.target as HTMLElement | null)?.closest('input, button, a, select, textarea')) return;
+    setSelectedStudentId(current => (current === studentId ? null : studentId));
+  };
   // GRA-03: computation columns at every width, remembered per browser.
   const [showComputation, setShowComputation] = useState(() => {
     try { return localStorage.getItem(COMPUTATION_KEY) === '1'; } catch { return false; }
@@ -749,7 +759,13 @@ export const GradebookMatrix: React.FC<GradebookMatrixProps> = ({
               const result = results[student.id] as { status?: string; percentage?: number; gwa?: number } | undefined;
               const computed = result?.status === 'computed';
               return (
-                <tr key={student.id} className="hover:bg-slate-50/40 dark:hover:bg-slate-900/20">
+                <tr
+                  key={student.id}
+                  data-selected={selectedStudentId === student.id ? 'true' : undefined}
+                  aria-selected={selectedStudentId === student.id}
+                  onClick={event => handleRowClick(student.id, event)}
+                  className="matrix-selectable-row cursor-pointer hover:bg-slate-50/40 dark:hover:bg-slate-900/20"
+                >
                   <td className={`px-3 py-2 font-mono text-[11px] text-slate-500 whitespace-nowrap ${pinId} ${pinBoth ? pinBody : ''}`}>{student.studentId}</td>
                   <td className={`px-3 py-2 font-bold text-slate-800 dark:text-slate-200 ${pinName} ${pinBody}`}>{student.name}</td>
                   {periodMode && visiblePeriods.map(period => (
