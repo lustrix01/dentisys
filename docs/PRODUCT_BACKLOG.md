@@ -14,7 +14,7 @@ Owner, 2026-11-23. Full text of each item is in its section below; P1–P3 (2026
 
 **Highest** (agreed with the users and the Owner on 2026-11-23): 14.1 to 14.10, all on production (2026-11-24).
 
-**Not yet prioritised** (the Owner ranks these next): 9.19, 9.20, 9.21, 9.28, 9.32, 9.33, 9.34, 9.35, 12.6, 12.7, 12.11, 12.14, 13.4, 13.10, 13.11.
+**Not yet prioritised** (the Owner ranks these next): 9.19, 9.20, 9.21, 9.28, 9.32, 9.33, 9.34, 9.35, 12.6, 12.7, 12.11, 12.14, 12.15, 13.4, 13.10, 13.11.
 
 ---
 
@@ -52,6 +52,7 @@ Requested by the Owner. Each starts with the contract (fields, errors, examples)
 - **12.7** Optional (Owner, 2026-11-19): Superadmin full class management: create, edit, archive and restore class sections from the Superadmin Classes page, on top of P1's view and Change Faculty. Today only Faculty do these (CLS-001, CLS-003), so it needs a spec change, a contract and `/grill-me` (~4–6 days). Not scheduled: stays unscheduled until after the capstone defense (Owner, 2026-11-20).
 - **12.11** Optional (Owner, 2026-11-23): Student UI and API support to withdraw biometric consent as an immediate pause (stops biometric check-in and face updates while keeping `.sface` locked until Superadmin approves a revocation request or the Student restores consent), distinct from 12.9 normal revocation requests (where `.sface` remains usable while pending). Needs migration relaxing `ck_biometric_active_reference`, contract, `/grill-me`, `BIO-002` update, and UI demo.
 - **12.14** Optional (Owner, 2026-11-23): Follow-up UI responsiveness, theme/color alignment, and control placement polish pass for 12.12 and 12.13 (Grade Computation Midterm lifecycle banner, confirmation modals, Retention Monitoring / Email Management signposts, and Student Pending cards) to match site theme and improve mobile/desktop ergonomics. Needs a Before/After UI demo (`ui-fix-demo` / `Stage 2 Final Demo`) when scheduled.
+- **12.15** Optional (Owner, 2026-11-29): Remove the unused `enrollments.clinic_hours_completed` database column and its read-only backend API projections once colleagues confirm no external or future requirement needs it (UI displays and exports were already removed).
 - **12.5** Dropped (Owner, 2026-11-15): check-out with geofencing. In a classroom a Student who leaves is noticed, and a second check would double the time attendance takes; face enrolment flags (12.2) cover the real abuse.
 
 ---

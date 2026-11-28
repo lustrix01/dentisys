@@ -125,9 +125,9 @@ $grgApproveCats = $grgSetupPeriodsConfig($grgApproveCourse);
 ]);
 expect_same(201, $grgOvrCfgStatus, 'Grade release gates setup: overall weights saved');
 
-$grgMakeStudent = static function (string $label, int $csId) use ($pdo, $saAccount, $gsLogin, $gsEmail, $grgTag, $grgLetters): array {
+$grgMakeStudent = static function (string $label, int $csId, string $emailPrefix = 'grg.stu') use ($pdo, $saAccount, $gsLogin, $gsEmail, $grgTag, $grgLetters): array {
     $number = "GRG-{$grgTag}-{$label}";
-    $email = 'grg.stu.' . strtolower($label) . ".{$grgTag}@bicol-u.edu.ph";
+    $email = "{$emailPrefix}." . strtolower($label) . ".{$grgTag}@bicol-u.edu.ph";
     $userId = $saAccount($email, 'student', "Grg {$label} {$grgLetters}", $number);
     $studentId = (int) $pdo->query('SELECT student_id FROM students WHERE student_number = ' . $pdo->quote($number))->fetchColumn();
     $enroll = $pdo->prepare("INSERT INTO enrollments (student_id, cs_id, status, date_enrolled) VALUES (?, ?, 'Active', CURRENT_DATE) RETURNING enrollment_id");
@@ -144,7 +144,7 @@ $grgMakeStudent = static function (string $label, int $csId) use ($pdo, $saAccou
     ];
 };
 
-$grgJuan = $grgMakeStudent('Juan', $grgCs);
+$grgJuan = $grgMakeStudent('Juan', $grgCs, 'live.grg');
 $grgMaria = $grgMakeStudent('Maria', $grgCs);
 $grgPedro = $grgMakeStudent('Pedro', $grgCs);
 $grgAna = $grgMakeStudent('Ana', $grgCs);
@@ -389,11 +389,12 @@ expect_same(2, (int) ($grgFacKpisPub['kpis']['retentionAlerts'] ?? -1), 'Q3: Fac
 [, $grgDeanPub] = integration_http_get_json('/api/admin/dashboard/kpis?schoolYear=current', $adminAccessToken);
 expect_same(((int) $grgDeanBase['kpis']['atRisk']) + 2, (int) ($grgDeanPub['kpis']['atRisk'] ?? -1), 'Q3: Dean dashboard atRisk includes the 2 published Midterm At-Risk students');
 
-[$grgEmailPubStatus] = integration_http_json('/api/faculty/send-email', $grgTokenFa, [
+[$grgEmailPubStatus, $grgEmailPubBody] = integration_http_json('/api/faculty/send-email', $grgTokenFa, [
     'emailType' => 'Midterm Advisory',
     'enrollmentIds' => [$grgJuan['enrollmentId']],
 ]);
 expect_same(200, $grgEmailPubStatus, 'Q4: Email Management Midterm Advisory succeeds when published');
+expect_same(1, (int) ($grgEmailPubBody['sentCount'] ?? -1), 'Q4: Email Management Midterm Advisory delivers 1 Sent email to allowlisted recipient');
 [, $grgFacRetAfterEmail] = integration_http_get_json('/api/faculty/retention', $grgTokenFa);
 expect_same(true, $grgFindStudentRow($grgFacRetAfterEmail['retention'] ?? [], $grgJuan['enrollmentId'])['midtermAdvisorySent'] ?? null, 'Q4: Juan midtermAdvisorySent flips to true after Midterm Advisory email is sent');
 expect_same(false, $grgFindStudentRow($grgFacRetAfterEmail['retention'] ?? [], $grgMaria['enrollmentId'])['midtermAdvisorySent'] ?? null, 'Q4: Maria midtermAdvisorySent stays false when not emailed');

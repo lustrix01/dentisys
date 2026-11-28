@@ -422,7 +422,8 @@ test('Student academic details remain available in Classes and Dashboard', async
   await page.route('**/api/student/dashboard**', route => route.fulfill({ json: { status: 'ok', currentSchoolYear: '2026-2027', student: { name: 'Real Student', studentNumber: 'REAL-26' }, summary: { classCount: 1, gwa: 2.8, attendanceRate: null, clinicalHoursCompleted: 14, retentionAlerts: 1 }, classes: [gradedCourse] } }));
   await page.goto('/student/classes');
   await expect(page.getByText('Grade:', { exact: true }).locator('..')).toContainText('2.8');
-  await expect(page.getByText('14 hrs', { exact: true })).toBeVisible();
+  await expect(page.getByText('14 hrs', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Clinical Hours', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Remedial', { exact: true })).toBeVisible();
   await expect(page.getByRole('main')).toContainText('Retention standing warning');
   await page.goto('/student/dashboard');

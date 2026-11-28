@@ -553,11 +553,6 @@ export const Classes: React.FC = () => {
                       </div>
 
                       <div className="flex items-center gap-1.5">
-                        {(cls.isClinical || (cls.clinicHoursCompleted ?? 0) > 0) && (
-                          <span className="whitespace-nowrap text-[10px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
-                            {cls.clinicHoursCompleted ?? 0} hrs
-                          </span>
-                        )}
                         <span className={`whitespace-nowrap px-2 py-0.5 rounded-md text-[10px] font-bold ${retentionChip(cls).className}`}>
                           {retentionChip(cls).label}
                         </span>
@@ -666,11 +661,6 @@ export const Classes: React.FC = () => {
                       </div>
 
                       <div className="flex items-center gap-1.5">
-                        {(cls.isClinical || (cls.clinicHoursCompleted ?? 0) > 0) && (
-                          <span className="whitespace-nowrap text-[10px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
-                            {cls.clinicHoursCompleted ?? 0} hrs
-                          </span>
-                        )}
                         <span className={`whitespace-nowrap px-2 py-0.5 rounded-md text-[10px] font-bold ${retentionChip(cls).className}`}>
                           {retentionChip(cls).label}
                         </span>
@@ -696,20 +686,18 @@ export const Classes: React.FC = () => {
                 <div><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">School Year</dt><dd className="mt-0.5 font-semibold">{formatSchoolYear(cls.schoolYear) || 'Unavailable'}</dd></div>
                 <div><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Grade</dt><dd className="mt-0.5 font-semibold">{cls.grade === null ? 'Pending' : <GradeValue percentage={cls.percentage} grade={cls.grade} lecture={cls.gradingComponentMode === 'lecture' ? lectureHoverSteps(cls.gradeComponents) : null}>{formatGrade(cls.grade)}</GradeValue>}</dd></div>
                 <div><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Score %</dt><dd className="mt-0.5 font-semibold">{cls.percentage === null ? 'Pending' : `${cls.percentage}%`}</dd></div>
-                <div><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Clinical Hours</dt><dd className="mt-0.5 font-semibold">{cls.clinicHoursCompleted} hrs</dd></div>
                 <div className="col-span-2"><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Retention</dt><dd className="mt-0.5 font-semibold">{retentionChip(cls).label}</dd></div>
               </dl>
             </article>
           ))}
         </div>
         <div className="hidden overflow-x-auto md:block"><table className="w-full min-w-[620px] text-left text-xs">
-          <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"><tr><th className="p-2">Course</th><th className="p-2">School Year</th><th className="p-2">Grade</th><th className="p-2">Score %</th><th className="p-2">Clinical Hours</th><th className="p-2">Retention</th></tr></thead>
+          <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"><tr><th className="p-2">Course</th><th className="p-2">School Year</th><th className="p-2">Grade</th><th className="p-2">Score %</th><th className="p-2">Retention</th></tr></thead>
           <tbody>{otherClasses.map(cls => <tr key={cls.enrollmentId}>
             <td className="p-2">{cls.courseCode} · {cls.courseName} · {cls.className}</td>
             <td className="p-2">{formatSchoolYear(cls.schoolYear) || 'Unavailable'}</td>
             <td className="p-2">{cls.grade === null ? 'Pending' : <GradeValue percentage={cls.percentage} grade={cls.grade} lecture={cls.gradingComponentMode === 'lecture' ? lectureHoverSteps(cls.gradeComponents) : null}>{formatGrade(cls.grade)}</GradeValue>}</td>
             <td className="p-2">{cls.percentage === null ? 'Pending' : `${cls.percentage}%`}</td>
-            <td className="p-2">{cls.clinicHoursCompleted} hrs</td>
             <td className="p-2">{retentionChip(cls).label}</td>
           </tr>)}</tbody>
         </table></div>

@@ -157,12 +157,13 @@ test.describe('Admin (Dean) Module E2E Tests', () => {
     await page.getByRole('tab', { name: 'Retention Reports' }).click();
     await openClassCard(page, 'CLINIC');
     const retentionTable = page.locator('table:not(.print-only table)');
+    await expect(retentionTable.getByRole('columnheader', { name: 'Clinic Hrs' })).toHaveCount(0);
     const alexRetentionRow = retentionTable.getByRole('row').filter({ hasText: 'Alex Example' });
     await expect(alexRetentionRow.getByRole('cell').nth(1)).toHaveText('CLINIC, "4A" Special');
     await expect(alexRetentionRow.getByRole('cell').nth(2)).toHaveText('2.3');
     await expect(alexRetentionRow.getByRole('cell').nth(3)).toContainText('Remedial');
-    await expect(alexRetentionRow.getByRole('cell').nth(4)).toHaveText('18h');
-    await expect(alexRetentionRow.getByRole('cell').nth(5)).toContainText('1 Pending');
+    await expect(alexRetentionRow.getByRole('cell').nth(4)).toContainText('1 Pending');
+    await expect(alexRetentionRow).not.toContainText('18h');
     await page.getByRole('button', { name: /Back/ }).click();
     await openClassCard(page, 'Class 22');
     const missingNameRetentionRow = retentionTable.getByRole('row').filter({ hasText: 'Missing Class Name' });
@@ -333,6 +334,9 @@ test.describe('Admin (Dean) Module E2E Tests', () => {
 
     // The former Academic Reports tab no longer exists; Retention lists every student on the sheet.
     await page.getByRole('tab', { name: 'Retention Reports' }).click();
+    await expect(sheet.locator('th', { hasText: 'Clinic Hrs' })).toHaveCount(0);
+    await expect(sheet).not.toContainText('18h');
+    await expect(sheet).not.toContainText('2h');
     // Rows sort by last name (9.13), so find a bulk student's row by Student No.
     const row = sheet.locator('tbody tr', { hasText: '2023-0300' });
     await expect(sheet.locator('tbody tr')).toHaveCount(16);

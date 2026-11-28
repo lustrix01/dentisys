@@ -18,7 +18,7 @@ import { recordAudit } from '../../services/auditService';
 import { formatGrade } from '../../utils/gradeHelper';
 import { exportCountLine, exportEnrollmentRows } from './exportGrade';
 import { downloadXlsx } from '../../utils/xlsxDownload';
-import { buildReportSheet, clinicHoursText, dayToDate } from '../../utils/reportWorkbook';
+import { buildReportSheet, dayToDate } from '../../utils/reportWorkbook';
 import { sheetName } from '../../utils/officialGradeSheetExport';
 
 import { STANDING_LABELS, classStanding, pageStanding } from './deanStanding';
@@ -1093,7 +1093,6 @@ export const DeanReports: React.FC = () => {
                       <th className="py-2.5 px-3">Class</th>
                       <th className="py-2.5 px-3">Grade</th>
                       <th className="py-2.5 px-3">Standing</th>
-                      <th className="py-2.5 px-3">Clinic Hrs</th>
                       <th className="py-2.5 px-3">Pending Remedials</th>
                       <th className="py-2.5 px-3">Flagged Subjects</th>
                     </tr>
@@ -1114,7 +1113,6 @@ export const DeanReports: React.FC = () => {
                             )}
                           </td>
                           <td className="py-3 px-3"><StatusBadge status={standingOf(s)} /></td>
-                          <td className="py-3 px-3 text-slate-500">{clinicHoursText(s.clinicHoursCompleted)}</td>
                           <td className="py-3 px-3">
                             {pendingRem > 0
                               ? <span className="text-[9px] font-bold text-rose-600 bg-rose-50 dark:bg-rose-950/20 px-2 py-0.5 rounded-md">{pendingRem} Pending</span>
@@ -1530,7 +1528,7 @@ export const DeanReports: React.FC = () => {
         const rowCount = activeTab === 'attendance' ? String(historyRows.length) : exportCountLine(exportRows);
         const widths: Record<ReportTab, number[]> = {
           students: [11, 21, 13, 9, 7, 8, 11, 12, 8],
-          retention: [10, 21, 12, 9, 7, 11, 9, 11, 10],
+          retention: [11, 23, 13, 10, 8, 12, 12, 11],
           attendance: [12, 13, 28, 22, 15, 10],
         };
         const cols = (w: number[]) => <colgroup>{w.map((x, i) => <col key={i} style={{ width: `${x}%` }} />)}</colgroup>;
@@ -1570,7 +1568,7 @@ export const DeanReports: React.FC = () => {
                   <tr><th className="l">Student No.</th><th className="l">Student Name</th><th className="l">Class</th><th className="l">Course Code</th><th>Year</th><th>Grade</th><th>Status</th><th>Face check-in</th><th>Remedials</th></tr>
                 )}
                 {activeTab === 'retention' && (
-                  <tr><th className="l">Student No.</th><th className="l">Student Name</th><th className="l">Class</th><th className="l">Course Code</th><th>Grade</th><th>Standing</th><th>Clinic Hrs</th><th>Pending Remedials</th><th>Flagged Subjects</th></tr>
+                  <tr><th className="l">Student No.</th><th className="l">Student Name</th><th className="l">Class</th><th className="l">Course Code</th><th>Grade</th><th>Standing</th><th>Pending Remedials</th><th>Flagged Subjects</th></tr>
                 )}
                 {activeTab === 'attendance' && (
                   <tr><th className="l">Date</th><th className="l">Student No.</th><th className="l">Student Name</th><th className="l">Class</th><th className="l">Course Code</th><th>Status</th></tr>
@@ -1607,7 +1605,6 @@ export const DeanReports: React.FC = () => {
                       <td className="id">{row.courseCode}</td>
                       <td className={`grade ${standingBad(row.standing) ? 'bad' : printCellClass(gradeStr)}`}>{gradeStr}</td>
                       <td className={`${STANDING_LABELS[row.standing] ? '' : 'cap'} ${standingBad(row.standing) ? 'bad' : ''}`}>{STANDING_LABELS[row.standing] ?? row.standing}</td>
-                      <td>{clinicHoursText(s.clinicHoursCompleted)}</td>
                       <td className={pend > 0 ? 'bad' : ''}>{pend > 0 ? `${pend} Pending` : 'None'}</td>
                       <td className={flagged > 0 ? 'bad' : ''}>{flagged > 0 ? `${flagged} Subject${flagged > 1 ? 's' : ''}` : 'Clear'}</td>
                     </tr>
