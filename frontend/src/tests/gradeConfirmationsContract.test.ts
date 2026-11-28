@@ -77,3 +77,9 @@ test('12.12 + 12.13: Midterm advisory is a menu in the class-picker bar (no sepa
   assert.match(submitFn, /outcome === 'irregular_reenrollment' \? 'Irregular reenrollment' : 'Remedial'/);
   assert.match(submitFn, /Submitted grades activate Retention Status and notify Remedial students in-app\./);
 });
+
+test('9.32: useMidtermAdvisory keeps MidtermAdvisoryButton mounted across refreshToken updates for the same class', () => {
+  const banner = fs.readFileSync(path.join(here, '../components/GradeSubmissionBanner.tsx'), 'utf8');
+  const hookFn = banner.slice(banner.indexOf('function useMidtermAdvisory'), banner.indexOf('function midtermAdvisoryStatus'));
+  assert.match(hookFn, /if \(prevCsIdRef\.current !== csId\) \{\s*prevCsIdRef\.current = csId;\s*setMidterm\(null\);\s*\}/);
+});

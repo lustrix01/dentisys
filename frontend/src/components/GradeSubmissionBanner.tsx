@@ -303,10 +303,14 @@ function useMidtermAdvisory(classItem: ClassRef, onChanged: () => void, refreshT
   const { csId } = classItem;
   const [midterm, setMidterm] = useState<GradeSubmissionMidtermState | null>(null);
   const [busy, setBusy] = useState(false);
+  const prevCsIdRef = useRef<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setMidterm(null);
+    if (prevCsIdRef.current !== csId) {
+      prevCsIdRef.current = csId;
+      setMidterm(null);
+    }
     getGradeSubmissionApi(csId)
       .then(next => { if (!cancelled) setMidterm(next.status !== 'submitted' && next.midterm?.schemaMode === 'periods' ? next.midterm : null); })
       .catch(() => { if (!cancelled) setMidterm(null); });
