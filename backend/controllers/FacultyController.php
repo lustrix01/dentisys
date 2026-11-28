@@ -6940,7 +6940,7 @@ function handle_faculty_retention_get(): void
         if ($needsLivePreload !== []) {
             faculty_retention_preload($pdo, $needsLivePreload, $readCache);
         }
-        $retention = array_map(static function (array $row) use ($pdo, $progressions, $legacyByEnrollment, $currentSchoolYear, $retentionThreshold, $remedialEmailStatusByKey, &$readCache): array {
+        $retention = array_map(static function (array $row) use ($pdo, $progressions, $legacyByEnrollment, $currentSchoolYear, $retentionThreshold, $sentAdvisoryKeys, $remedialEmailStatusByKey, &$readCache): array {
             $enrollmentId = (int) $row['enrollment_id'];
             $gradesSubmitted = $row['grades_submitted_at'] !== null;
             $hasOpenGradeChange = filter_var($row['has_open_grade_change'] ?? false, FILTER_VALIDATE_BOOLEAN);

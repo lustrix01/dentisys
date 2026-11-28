@@ -383,6 +383,7 @@ expect_same(2, (int) ($grgFacMainCls['midtermAtRiskCount'] ?? -1), 'Q3: /api/fac
 [, $grgFacRetPub] = integration_http_get_json('/api/faculty/retention', $grgTokenFa);
 expect_same(true, $grgFindStudentRow($grgFacRetPub['retention'] ?? [], $grgJuan['enrollmentId'])['midtermAtRisk'] ?? null, 'Q3: Faculty retention shows Juan midtermAtRisk=true');
 expect_same(false, $grgFindStudentRow($grgFacRetPub['retention'] ?? [], $grgPedro['enrollmentId'])['midtermAtRisk'] ?? null, 'Q3: Faculty retention shows Pedro midtermAtRisk=false');
+expect_same(false, $grgFindStudentRow($grgFacRetPub['retention'] ?? [], $grgJuan['enrollmentId'])['midtermAdvisorySent'] ?? null, 'Q4: Juan midtermAdvisorySent is false before sending Midterm Advisory email');
 [, $grgFacKpisPub] = integration_http_get_json('/api/faculty/dashboard/kpis', $grgTokenFa);
 expect_same(2, (int) ($grgFacKpisPub['kpis']['retentionAlerts'] ?? -1), 'Q3: Faculty dashboard retentionAlerts counts 2 published At-Risk students');
 [, $grgDeanPub] = integration_http_get_json('/api/admin/dashboard/kpis?schoolYear=current', $adminAccessToken);
@@ -393,6 +394,9 @@ expect_same(((int) $grgDeanBase['kpis']['atRisk']) + 2, (int) ($grgDeanPub['kpis
     'enrollmentIds' => [$grgJuan['enrollmentId']],
 ]);
 expect_same(200, $grgEmailPubStatus, 'Q4: Email Management Midterm Advisory succeeds when published');
+[, $grgFacRetAfterEmail] = integration_http_get_json('/api/faculty/retention', $grgTokenFa);
+expect_same(true, $grgFindStudentRow($grgFacRetAfterEmail['retention'] ?? [], $grgJuan['enrollmentId'])['midtermAdvisorySent'] ?? null, 'Q4: Juan midtermAdvisorySent flips to true after Midterm Advisory email is sent');
+expect_same(false, $grgFindStudentRow($grgFacRetAfterEmail['retention'] ?? [], $grgMaria['enrollmentId'])['midtermAdvisorySent'] ?? null, 'Q4: Maria midtermAdvisorySent stays false when not emailed');
 
 // ---- 6. Snapshot Isolation, Dirty Diff, Early Finals Protection, Update Advisory ----
 // Edit Maria Midterm 82 -> 90 (cleared) and complete Ana Midterm Exam 82 (newly At-Risk).

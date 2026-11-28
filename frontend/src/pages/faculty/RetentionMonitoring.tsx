@@ -17,6 +17,7 @@ import {
 import { SortableHeader, ariaSort, compareValues, type SortState } from '../../components/SortableHeader';
 import { formatShortDate } from '../../utils/sessionDate';
 import { formatSchoolYear } from '../../utils/schoolYear';
+import { formatClassFilterOption } from '../../utils/classSectionLabel';
 import { formatGrade, percentageToGWA } from '../../utils/gradeHelper';
 import { manilaDayKey } from '../../services/auditService';
 import type {
@@ -468,7 +469,7 @@ export const RetentionMonitoring: React.FC = () => {
     const courseCode = isPersistedText(record.subjectCode) ? record.subjectCode : classItem?.courseCode || 'Course';
     const courseTitle = classItem?.courseTitle || classItem?.courseName || courseCode;
     const section = classItem?.csName || classItem?.block || (isPersistedText(record.className) ? record.className : `Class (${record.classId})`);
-    return `${courseCode} · ${section} · ${courseTitle}`;
+    return formatClassFilterOption(courseCode, section, courseTitle);
   }, [classesById]);
 
   const subjectOptions = useMemo(() => (

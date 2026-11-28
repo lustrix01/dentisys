@@ -38,6 +38,7 @@ import { createStudentInvitation, removeSecretaryAppointmentApi, getFacultyReten
 import { Student } from '../../types';
 import { SortableHeader, ariaSort, compareValues, type SortState } from '../../components/SortableHeader';
 import { formatSchoolYear } from '../../utils/schoolYear';
+import { formatClassFilterOption } from '../../utils/classSectionLabel';
 import { courseOptions, sectionOptions } from '../../utils/emailRecipientFilter';
 import { getFacultyStudentsApi, getFacultyClassesApi, getFacultyEmailLogsApi } from '../../services/apiClient';
 
@@ -700,7 +701,7 @@ export const EmailManagement: React.FC = () => {
                 const courseCode = classItem.courseCode || 'Course';
                 const courseTitle = classItem.courseTitle || classItem.courseName || courseCode;
                 const section = classItem.csName || classItem.block || 'Section';
-                return <option key={classId} value={classId}>{courseCode} · {section} · {courseTitle}</option>;
+                return <option key={classId} value={classId}>{formatClassFilterOption(courseCode, section, courseTitle)}</option>;
               })}
             </select>
           </div>

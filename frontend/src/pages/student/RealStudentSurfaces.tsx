@@ -227,22 +227,13 @@ export const RealStudentDashboard: React.FC = () => {
           <h2 className="text-xl font-bold font-heading text-slate-800 dark:text-slate-100 mt-0.5">Academic Progress Overview</h2>
         </div>
       {/* Summary KPI Cards (Preserves nulls without converting to 0!) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <Card className="p-4 max-[389px]:p-3 lg:max-2xl:p-3 flex flex-col justify-between min-w-0 xl:block xl:min-w-[auto] bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800">
           <span className="text-[9px] font-bold text-slate-500 dark:text-slate-500 uppercase tracking-wider block">
             Enrolled Classes
           </span>
           <span className="text-2xl max-[389px]:text-base lg:max-2xl:text-base font-extrabold text-slate-800 dark:text-slate-100 block mt-1 whitespace-nowrap">
             {summary.classCount}
-          </span>
-        </Card>
-
-        <Card className="p-4 max-[389px]:p-3 lg:max-2xl:p-3 flex flex-col justify-between min-w-0 xl:block xl:min-w-[auto] bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800">
-          <span className="text-[9px] font-bold text-slate-500 dark:text-slate-500 uppercase tracking-wider block">
-            Overall Grade
-          </span>
-          <span className="text-2xl max-[389px]:text-base lg:max-2xl:text-base font-extrabold text-blue-600 dark:text-blue-400 block mt-1 whitespace-nowrap">
-            {typeof summary.gwa === 'number' ? summary.gwa.toFixed(2) : '—'}
           </span>
         </Card>
 
@@ -255,16 +246,7 @@ export const RealStudentDashboard: React.FC = () => {
           </span>
         </Card>
 
-        <Card className="p-4 max-[389px]:p-3 lg:max-2xl:p-3 flex flex-col justify-between min-w-0 xl:block xl:min-w-[auto] bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800">
-          <span className="text-[9px] font-bold text-slate-500 dark:text-slate-500 uppercase tracking-wider block">
-            Clinical Hours
-          </span>
-          <span className="text-2xl max-[389px]:text-base lg:max-2xl:text-base font-extrabold text-slate-800 dark:text-slate-100 block mt-1 whitespace-nowrap">
-            {summary.clinicalHoursCompleted} hrs
-          </span>
-        </Card>
-
-        <Card className="p-4 max-[389px]:p-3 lg:max-2xl:p-3 flex flex-col justify-between min-w-0 xl:block xl:min-w-[auto] bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800">
+        <Card className="max-sm:col-span-2 p-4 max-[389px]:p-3 lg:max-2xl:p-3 flex flex-col justify-between min-w-0 xl:block xl:min-w-[auto] bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800">
           <span className="text-[9px] font-bold text-slate-500 dark:text-slate-500 uppercase tracking-wider block">
             Retention Alerts
           </span>

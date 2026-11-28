@@ -42,6 +42,7 @@ import { pickSharedClass, readSharedFilters, sharedYearForPage, writeSharedClass
 import { SortableHeader, ariaSort, type SortState } from '../../components/SortableHeader';
 import { formatShortDate } from '../../utils/sessionDate';
 import { formatSchoolYear } from '../../utils/schoolYear';
+import { formatClassFilterOption } from '../../utils/classSectionLabel';
 import { matrixDraftCellKey, matrixDraftKey, pruneSavedMatrixDraft, setMatrixDraftCell, sameMatrixScore } from '../../utils/matrixDraft';
 import { Student, EnrolledSubject, GradeComponents, Assessment, AssessmentScore } from '../../types';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/Card';
@@ -3500,7 +3501,7 @@ export const GradeComputation: React.FC = () => {
             ) : (
               selectedYearClasses.map(classItem => (
                 <option key={classItem.id} value={classItem.id}>
-                  {classItem.courseCode || 'Course'} · {classItem.csName || 'Section'} · {classItem.courseTitle || classItem.courseName || classItem.courseCode || 'Course'}{isArchivedCurrentYear(classItem) ? ' (Archived · view only)' : ''}
+                  {formatClassFilterOption(classItem.courseCode || 'Course', classItem.csName || 'Section', classItem.courseTitle || classItem.courseName || classItem.courseCode || 'Course')}{isArchivedCurrentYear(classItem) ? ' (Archived · view only)' : ''}
                 </option>
               ))
             )}

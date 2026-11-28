@@ -426,7 +426,11 @@ test('Student academic details remain available in Classes and Dashboard', async
   await expect(page.getByText('Remedial', { exact: true })).toBeVisible();
   await expect(page.getByRole('main')).toContainText('Retention standing warning');
   await page.goto('/student/dashboard');
-  await expect(page.getByText('Overall Grade', { exact: true })).toBeVisible();
+  await expect(page.getByText('Enrolled Classes', { exact: true })).toBeVisible();
+  await expect(page.getByText('Attendance Rate', { exact: true })).toBeVisible();
+  await expect(page.getByText('Retention Alerts', { exact: true })).toBeVisible();
+  await expect(page.getByText('Overall Grade', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Clinical Hours', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: 'Score %', exact: true })).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: 'DENT401' })).toContainText('80.5%');
 });

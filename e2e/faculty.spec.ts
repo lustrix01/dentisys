@@ -640,6 +640,57 @@ test.describe('Faculty Module E2E Tests', () => {
     await expect(rosterCard.getByText(/Clinical Dentistry I/)).toBeVisible();
   });
 
+  test('My Classes card strips repeated course code, places Edit/Archive icons in header, and formats Retention class filter', async ({ page }) => {
+    const dmClass = {
+      id: '88', csId: 88, csName: 'DM 102-DMD-2A', courseId: 2, courseCode: 'DM 102',
+      courseName: 'Oral Anatomy', units: 3, schoolYear: '2025-2026', semester: '1st Semester',
+      yearLevel: 2, block: 'DMD-2A', schedule: 'Tue/Thu', lecRoom: 'Room 201', labRoom: 'Lab 2',
+      enrolledCount: 1, instructorName: 'Prof. Jane Doe', status: 'Active',
+    };
+    await page.route('**/api/faculty/classes', async route => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', classes: [dmClass] }) });
+    });
+    await page.route('**/api/faculty/courses', async route => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', courses: [] }) });
+    });
+    await page.route('**/api/faculty/students', async route => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+    });
+    await page.route('**/api/faculty/retention', async route => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', currentSchoolYear: '2025-2026', retention: [
+        { enrollmentId: '501', studentId: '101', studentNumber: '2023-0001', studentName: 'Ana Santos', email: 'ana@bicol-u.edu.ph', classId: '88', className: 'DM 102-DMD-2A', subjectCode: 'DM 102', percentage: 82, gwa: 2.6, state: 'remedial', schoolYear: '2025-2026', midtermAtRisk: false },
+      ] }) });
+    });
+
+    await page.click('a[href="/classes"]');
+    const card = page.locator('article').filter({ hasText: 'Oral Anatomy' }).first();
+    await expect(card).toBeVisible();
+    await expect(card.getByText('DM 102 • Year 2', { exact: true })).toBeVisible();
+    await expect(card.getByText('DMD-2A', { exact: true })).toBeVisible();
+    await expect(card.getByText('DM 102-DMD-2A')).toHaveCount(0);
+
+    const editBtn = card.getByRole('button', { name: 'Edit', exact: true });
+    const archiveBtn = card.getByRole('button', { name: 'Archive', exact: true });
+    const addStudentBtn = card.getByRole('button', { name: 'Add Student' });
+    const viewRosterBtn = card.getByRole('button', { name: 'View roster' });
+    await expect(editBtn).toBeVisible();
+    await expect(archiveBtn).toBeVisible();
+    await expect(addStudentBtn).toBeVisible();
+    await expect(viewRosterBtn).toBeVisible();
+
+    const editBox = await editBtn.boundingBox();
+    const archiveBox = await archiveBtn.boundingBox();
+    const addBox = await addStudentBtn.boundingBox();
+    const rosterBox = await viewRosterBtn.boundingBox();
+    expect(editBox && archiveBox && addBox && rosterBox).toBeTruthy();
+    expect(editBox!.y).toBeLessThan(addBox!.y);
+    expect(archiveBox!.y).toBeLessThan(rosterBox!.y);
+
+    await page.goto('/retention');
+    const classOption = page.locator('select option', { hasText: 'DM 102 · DMD-2A · Oral Anatomy' });
+    await expect(classOption).toHaveCount(1);
+  });
+
   test('Email Management records a successfully delivered Student invitation', async ({ page }) => {
     const appPage = await page.context().newPage();
     let emailLogs: Array<Record<string, unknown>> = [];
@@ -2570,8 +2621,8 @@ test.describe('Authoritative Faculty Attendance Monitoring Workflow', () => {
       // The class selector lists each class (CODE · SECTION · TITLE); the two CLIN401 sections share one set of weights
       const classSelect = page.getByRole('main').getByLabel(/^Class:/);
       await expect(classSelect.locator('option')).toHaveCount(3);
-      await expect(classSelect.locator('option').first()).toContainText('CLIN401 · CLIN401-A · Clinical Dentistry I');
-      await expect(classSelect.locator('option').nth(2)).toContainText('CLIN402 · CLIN402-A · Clinical Dentistry II');
+      await expect(classSelect.locator('option').first()).toContainText('CLIN401 · A · Clinical Dentistry I');
+      await expect(classSelect.locator('option').nth(2)).toContainText('CLIN402 · A · Clinical Dentistry II');
       await expect(page.getByTestId('weights-sections-note')).toContainText('2 sections of this course (CLIN401-A, CLIN401-B)');
 
       // Suggested starting preset indicator

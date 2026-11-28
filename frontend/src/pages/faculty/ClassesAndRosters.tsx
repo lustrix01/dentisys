@@ -1,6 +1,7 @@
 import { SortableHeader, ariaSort, compareValues, type SortState } from '../../components/SortableHeader';
 import { formatShortDate } from '../../utils/sessionDate';
 import { formatSchoolYear } from '../../utils/schoolYear';
+import { stripCourseCodePrefix } from '../../utils/classSectionLabel';
 import { filterPersonNameInput, personNameFieldError, preventInvalidPersonNameKey, type PersonNamePartKey } from '../../utils/personNameValidation';
 import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { useIsPhone } from '../../hooks/useIsPhone';
@@ -1527,16 +1528,18 @@ const handleSendAllStudentInvites = async () => {
                 const archivedDate = cls.archivedAt ? new Date(cls.archivedAt.replace(' ', 'T')) : null;
                 const archivedDateLabel = archivedDate && !Number.isNaN(archivedDate.getTime()) ? formatShortDate(cls.archivedAt?.slice(0, 10)) : (cls.archivedAt ?? '');
                 const reasonLabel = reason === 'cancelled' ? 'Cancelled' : reason === 'mistake' ? 'Created by mistake' : 'Finished';
-                // Archived and past-year cards keep Edit on the top row so every card lines up when the row wraps.
+                const cleanSection = stripCourseCodePrefix(cls.courseCode, cls.csName || cls.block);
+                const showSectionLabel = Boolean(cleanSection) && cleanSection.toLowerCase() !== (cls.courseCode ?? '').trim().toLowerCase();
                 const editButton = (
                   <button
+                    type="button"
                     onClick={() => handleOpenEditClass(cls)}
                     disabled={historicalClass}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                    aria-label="Edit"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-100 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-200 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                     title={archivedClass ? 'Archived classes are view-only.' : historicalClass ? 'Past school-year classes are view-only.' : 'Edit class section details'}
                   >
-                    <Pencil className="w-3 h-3" />
-                    <span>Edit</span>
+                    <Pencil className="w-3.5 h-3.5" />
                   </button>
                 );
                 return (
@@ -1548,9 +1551,11 @@ const handleSendAllStudentInvites = async () => {
                           <span className="text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300 whitespace-nowrap">
                             {cls.courseCode} &bull; Year {cls.yearLevel}
                           </span>
-                          <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                            {cls.csName || cls.block}
-                          </span>
+                          {showSectionLabel && (
+                            <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                              {cleanSection}
+                            </span>
+                          )}
                         </div>
                         <h3 className="mt-0.5 text-[15px] font-bold font-heading leading-snug text-slate-800 dark:text-slate-100">
                           {cls.courseName}
@@ -1563,16 +1568,30 @@ const handleSendAllStudentInvites = async () => {
                           </div>
                         )}
                       </div>
-                      {!historicalClass ? (() => {
-                        const chip = gradeStatusChip(cls);
-                        return (
-                          <span data-testid="class-grade-status" className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold ${chip.tone}`}>
-                            {chip.label}
-                          </span>
-                        );
-                      })() : (reason === 'cancelled' || reason === 'mistake'
-                        ? <span className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900">{reasonLabel}</span>
-                        : <span className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">Completed</span>)}
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {!historicalClass ? (() => {
+                          const chip = gradeStatusChip(cls);
+                          return (
+                            <span data-testid="class-grade-status" className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold ${chip.tone}`}>
+                              {chip.label}
+                            </span>
+                          );
+                        })() : (reason === 'cancelled' || reason === 'mistake'
+                          ? <span className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900">{reasonLabel}</span>
+                          : <span className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">Completed</span>)}
+                        {editButton}
+                        {!historicalClass && (
+                          <button
+                            type="button"
+                            onClick={() => openArchiveDialog(cls)}
+                            aria-label="Archive"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-100 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-200 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                            title="Archive this class section"
+                          >
+                            <Archive className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     <div className="rounded-xl bg-slate-50/90 px-3 py-2.5 dark:bg-slate-800/50 space-y-2">
@@ -1622,52 +1641,36 @@ const handleSendAllStudentInvites = async () => {
                     )}
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      {editButton}
-                      {!historicalClass && (
-                        <button
-                          onClick={() => openArchiveDialog(cls)}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
-                          title="Archive this class section"
-                        >
-                          <Archive className="w-3 h-3" />
-                          <span>Archive</span>
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 max-sm:gap-1.5">
-                      {canRestore ? (
-                        <button
-                          onClick={() => setRestoreTarget(cls)}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer"
-                          title="Restore this class section"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Restore</span>
-                        </button>
-                      ) : (
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 max-sm:gap-1.5">
+                    {canRestore ? (
                       <button
-                        onClick={() => handleOpenAddStudent(cls)}
-                        disabled={historicalClass}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 max-[359px]:px-2 py-1.5 max-sm:whitespace-nowrap lg:max-[1535px]:whitespace-nowrap rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
-                        title={archivedClass ? 'Archived classes are view-only.' : historicalClass ? 'Past school-year classes are view-only.' : 'Add student to class roster'}
+                        onClick={() => setRestoreTarget(cls)}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer"
+                        title="Restore this class section"
                       >
-                        <UserPlus className="w-3.5 h-3.5" />
-                        <span>Add Student</span>
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Restore</span>
                       </button>
-                      )}
+                    ) : (
+                    <button
+                      onClick={() => handleOpenAddStudent(cls)}
+                      disabled={historicalClass}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 max-[359px]:px-2 py-1.5 max-sm:whitespace-nowrap lg:max-[1535px]:whitespace-nowrap rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                      title={archivedClass ? 'Archived classes are view-only.' : historicalClass ? 'Past school-year classes are view-only.' : 'Add student to class roster'}
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>Add Student</span>
+                    </button>
+                    )}
 
-                      <button
-                        onClick={() => handleOpenClassRoster(cls)}
-                        className="inline-flex items-center gap-1 text-xs font-bold px-2.5 max-[359px]:px-2 py-1.5 max-sm:whitespace-nowrap lg:max-[1535px]:whitespace-nowrap rounded-lg text-clinical-700 dark:text-clinical-300 bg-clinical-50 dark:bg-clinical-950/40 hover:bg-clinical-100 dark:hover:bg-clinical-900/50 transition-colors cursor-pointer"
-                        title="View class roster"
-                      >
-                        <span>View roster</span>
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
+                    <button
+                      onClick={() => handleOpenClassRoster(cls)}
+                      className="inline-flex items-center gap-1 text-xs font-bold px-2.5 max-[359px]:px-2 py-1.5 max-sm:whitespace-nowrap lg:max-[1535px]:whitespace-nowrap rounded-lg text-clinical-700 dark:text-clinical-300 bg-clinical-50 dark:bg-clinical-950/40 hover:bg-clinical-100 dark:hover:bg-clinical-900/50 transition-colors cursor-pointer"
+                      title="View class roster"
+                    >
+                      <span>View roster</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
                   </div>
                 </article>
                 );

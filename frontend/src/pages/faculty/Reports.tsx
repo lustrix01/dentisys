@@ -40,6 +40,7 @@ import { PrintStyle, PrintHeader, PrintCaption, PrintLegend, PrintSignatures, Pr
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { pickSharedClass, readSharedFilters, sharedYearForPage, writeSharedClass, writeSharedSchoolYear } from '../../utils/sharedFilters';
+import { formatClassFilterOption, stripCourseCodePrefix } from '../../utils/classSectionLabel';
 import { Student, AttendanceRecord, Assessment, AssessmentScore } from '../../types';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/Card';
 import { SortableHeader, ariaSort, compareValues, type SortState } from '../../components/SortableHeader';
@@ -954,7 +955,7 @@ export const Reports: React.FC = () => {
                 const code = classItem.courseCode || 'Course';
                 const title = classItem.courseTitle || classItem.courseName || code;
                 const section = classItem.csName || classItem.block || `Section ${classItem.id}`;
-                return <option key={classId} value={classId}>{code} · {section} · {title}</option>;
+                return <option key={classId} value={classId}>{formatClassFilterOption(code, section, title)}</option>;
               })
             )}
           </select>
@@ -986,7 +987,12 @@ export const Reports: React.FC = () => {
             <div className="flex-1 basis-40">
               <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200">Grades & Assessment Summary</h3>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                {selectedClass ? `${selectedClass.courseCode} · ${selectedClass.csName}` : 'Overview of final academic standing'}
+                {selectedClass ? (() => {
+                  const cleanSection = stripCourseCodePrefix(selectedClass.courseCode, selectedClass.csName);
+                  return !cleanSection || cleanSection.toLowerCase() === (selectedClass.courseCode ?? '').trim().toLowerCase()
+                    ? selectedClass.courseCode
+                    : `${selectedClass.courseCode} · ${cleanSection}`;
+                })() : 'Overview of final academic standing'}
               </p>
             </div>
             <div className="flex max-w-full flex-wrap items-center bg-white dark:bg-slate-900 p-0.5 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
