@@ -1,15 +1,18 @@
-# Brief: <batch name> (Neon hand-off), <YYYY-MM-DD>
+# Brief: <batch name> (Neon Swarm Lead), <YYYY-MM-DD>
 
-Written by Claude with the Owner for Gemini 4 Neon high, run headless by Claude. Items: <ids> from
-[the backlog](../PRODUCT_BACKLOG.md). Every product question in this brief is settled: it is the agreed
-contract. Claude reviews and merges the result with the `colleague-merge` skill.
+Written by Main (Setup 1 Neon High or Setup 2 Claude) with the Owner for a headless Gemini 4 Neon Swarm Lead
+(`gemini-4-neon-high` for complex/multi-state batches; `gemini-4-neon-medium` for standard/mechanical batches).
+Items: <ids> from [the backlog](../PRODUCT_BACKLOG.md). Every product question in this brief is settled: it is
+the agreed contract. Main reviews, merges, and runs the final stamping gates.
 
-## Setup (done by Claude's driver; do not redo)
+## Setup (done by `agy-handoff.ps1`; do not redo)
 
 - Worktree `<absolute path>` on branch `<branch the Owner named>`, from `<base branch>` at `<sha>`.
   `npm ci` has run in the root and in `frontend/`. It is your workspace root.
-- Docker: <up / down>. If down, skip the Docker gates and list them in the report.
-- Parallel Claude work: <none / branch and the files it owns; never touch those files>.
+- Isolation slot: tag `<tag>`, port slot `<0..4>`, Compose project `dentisys-integration-<tag>`,
+  ports from `DENTISYS_BACKEND_PORT` / `DENTISYS_FRONTEND_PORT` / `DENTISYS_MAILPIT_PORT` / `DENTISYS_VITE_PORT`.
+- Docker: <up / down>. If down, skip Docker checks and list them in the report.
+- Parallel peer work: <none / branch and the files it owns; never touch those files>.
 
 ## Rules
 
@@ -32,14 +35,16 @@ contract. Claude reviews and merges the result with the `colleague-merge` skill.
 - **Proof:** <the test that must fail before and pass after, at the right layer>.
 - **Done when:** <observable result>.
 
-## Gates (once, on the final tree: after every worker is merged back `--no-ff`, or after the last direct commit)
+## Gates (once, on the final batch tree after every worker is merged `--no-ff`)
 
-1. `node frontend/node_modules/typescript/bin/tsc -b frontend` and the focused tests above (skip the focused run when
-   `npm --prefix frontend test` runs in the same pass and includes them; never rerun an unchanged passing gate).
-2. `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check-postgres.ps1 -ComposeProject dentisys-integration-<tag> -BackendHttpPort 28080 -FrontendHttpPort 25173 -MailpitUiPort 28025`
-   when backend, database or `e2e/live` files changed (`$env:INTEGRATION_CONTINUE_ON_FAIL = '1'` for the
-   first run).
-3. `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1`.
+1. **Fast sweep (always):** `node frontend/node_modules/typescript/bin/tsc -b frontend`,
+   `npm --prefix frontend test`, `php tests/documentation/doc_contract_test.php`, `php -l` +
+   `tests/backend/*_test.php` (when backend changed), and any changed mocked E2E spec on `DENTISYS_VITE_PORT`.
+2. **Isolated PostgreSQL gate (only when backend, database, migrations, auth, or `e2e/live` changed):**
+   `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check-postgres.ps1 -ComposeProject $env:DENTISYS_COMPOSE_PROJECT -BackendHttpPort $env:DENTISYS_BACKEND_PORT -FrontendHttpPort $env:DENTISYS_FRONTEND_PORT -MailpitUiPort $env:DENTISYS_MAILPIT_PORT`
+   (`$env:INTEGRATION_CONTINUE_ON_FAIL = '1'` for the first run, then one clean confirming run).
+3. Do **not** run full `scripts/check.ps1` in this worktree — Main runs the official stamping gates once on
+   the merged tree.
 
 ## Report (the only handoff)
 

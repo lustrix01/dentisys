@@ -18,16 +18,16 @@ Run one read-only command to capture:
 - Workflow/UI rulings belong in their owning doc or rule file — do not leave durable rules only in a handoff note.
 
 ## 3. No rolling state note
-Claude keeps the project state. Your report (section 4b) is the handoff; do not write a state file.
+Main keeps the project state. Your report (section 4b) is the handoff; do not write a state file.
 
 ## 4. Optional archive handoff
 Only write `docs/archive/HANDOFF_<YYYY-MM-DD>_<topic>.md` when the Owner asks for a committed handoff record (note: committing a doc changes `HEAD^{tree}`, so re-run `pwsh -File scripts/check.ps1` if publish stamps must stay valid on `HEAD`).
 
-## 4b. Cross-agent handoff (for Claude/Opus or colleague review)
+## 4b. Cross-agent handoff (for Main review — Setup 1 Neon High or Setup 2 Claude)
 When writing a handoff for another agent that will review, merge, or fix the branch:
 - Write a **factual report** of what was done — never imperative "Your Steps" telling the receiving agent how to review or merge.
 - Include: worktree/branch/base/item commit SHAs (the report commit follows them), exact files and behavior changed per item, tests added (fail-before / pass-after for a fix or new behaviour; pass-on-current-code for a tests-only item), exact gate commands and results (including stamp hashes or why a stamp was not written), file overlaps with peer branches, and known gaps or pre-existing issues left untouched.
-- For a Claude hand-off run, also: **Path chosen** per item (direct / one worker / swarm) with its reason; **Worker models** (each worker's name and model id); **Doubts (not acted on)** with the exact question per item left untouched.
+- For a headless Swarm Lead run (`agy-handoff.ps1`), also: **Path chosen** per item (direct / one worker / swarm) with its reason; **Lead & Worker models** (lead model id + each worker's name and model id); **Doubts (not acted on)** with the exact question per item left untouched.
 - **Lessons & session chain:** up to 5 bullets of high-cost friction only (`mistake | cost | fix`), carried forward from earlier handoffs in the same task, plus this session's `conversation-id` (and prior `conversation-id`s) so `/learn` can also inspect `transcript.jsonl` at task closeout.
 
 ## 5. Report to Owner
