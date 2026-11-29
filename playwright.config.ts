@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
   testIgnore: /[\\/]live[\\/]/,
+  outputDir: 'test-results/e2e-mocked',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   // One local retry: a test that passes only on retry is reported as "flaky" (with a trace) instead of failing the

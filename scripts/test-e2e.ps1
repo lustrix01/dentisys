@@ -1,5 +1,6 @@
 # Runs the mocked Playwright browser tests: starts Vite on 127.0.0.1:15174, runs Playwright with any arguments
 # you pass (for example e2e/<file>.spec.ts), then stops Vite. Needs the root and frontend Node packages (npm ci).
+# Set E2E_USE_DIST=1 (or true) to serve the built frontend/dist via vite preview instead of the dev server.
 # macOS/Linux twin: scripts/test-e2e.sh.
 [CmdletBinding()]
 param(
@@ -23,15 +24,35 @@ if (-not (Test-Path -LiteralPath $playwrightCli)) {
     throw 'Root Playwright dependencies are missing; run npm ci before npm run test:e2e.'
 }
 
-$server = $null
-$exitCode = 1
-try {
-    $server = Start-Process -FilePath 'node' -ArgumentList @(
+$useDist = ($null -ne $env:E2E_USE_DIST) -and ($env:E2E_USE_DIST.Trim() -match '^(1|true)$')
+if ($useDist) {
+    $distIndex = Join-Path $root 'frontend/dist/index.html'
+    if (-not (Test-Path -LiteralPath $distIndex)) {
+        throw 'E2E_USE_DIST is enabled, but frontend/dist/index.html is missing. Run npm --prefix frontend run build first.'
+    }
+    $serverArgs = @(
+        $frontendVite,
+        'preview',
+        '--host', '127.0.0.1',
+        '--port', '15174',
+        '--strictPort'
+    )
+    $serverLabel = 'Vite preview server'
+} else {
+    $serverArgs = @(
         $frontendVite,
         '--host', '127.0.0.1',
         '--port', '15174',
         '--strictPort'
-    ) -WorkingDirectory (Join-Path $root 'frontend') -WindowStyle Hidden -PassThru
+    )
+    $serverLabel = 'Vite development server'
+}
+
+$server = $null
+$exitCode = 1
+try {
+    $server = Start-Process -FilePath 'node' -ArgumentList $serverArgs `
+        -WorkingDirectory (Join-Path $root 'frontend') -WindowStyle Hidden -PassThru
 
     $ready = $false
     for ($attempt = 0; $attempt -lt 60; $attempt++) {
@@ -39,11 +60,11 @@ try {
             $response = Invoke-WebRequest -Uri 'http://127.0.0.1:15174/' -UseBasicParsing -TimeoutSec 2
             if ($response.StatusCode -eq 200) { $ready = $true; break }
         } catch {
-            if ($server.HasExited) { throw 'Vite development server exited before becoming ready.' }
+            if ($server.HasExited) { throw "$serverLabel exited before becoming ready." }
         }
         Start-Sleep -Milliseconds 250
     }
-    if (-not $ready) { throw 'Timed out waiting for the Vite development server.' }
+    if (-not $ready) { throw "Timed out waiting for the $serverLabel." }
 
     & node $playwrightCli test @PlaywrightArgs
     $exitCode = $LASTEXITCODE

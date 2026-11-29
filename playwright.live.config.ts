@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e/live',
+  outputDir: 'test-results/e2e-live',
   fullyParallel: false,
   forbidOnly: true,
   retries: 0,
