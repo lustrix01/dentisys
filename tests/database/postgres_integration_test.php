@@ -790,6 +790,14 @@ $linkedAttendanceRows = array_values(array_filter(
 ));
 expect_same(1, count($linkedAttendanceRows), 'Secretary attendance reads return the linked attendance record');
 expect_same((string) $attendanceSessionId, $linkedAttendanceRows[0]['attendanceSessionId'] ?? null, 'Secretary attendance reads expose the session linkage');
+expect_true(
+    array_key_exists('firstName', $linkedAttendanceRows[0])
+    && array_key_exists('middleName', $linkedAttendanceRows[0])
+    && array_key_exists('lastName', $linkedAttendanceRows[0])
+    && is_string($linkedAttendanceRows[0]['firstName']) && $linkedAttendanceRows[0]['firstName'] !== ''
+    && is_string($linkedAttendanceRows[0]['lastName']) && $linkedAttendanceRows[0]['lastName'] !== '',
+    'Secretary attendance reads expose structured firstName, middleName, and lastName'
+);
 
 $sessionAuditStmt = $pdo->prepare(
     "SELECT action_code, target_type, target_id, scope_cs_id
@@ -3926,6 +3934,14 @@ expect_true(is_array($remedialReloadRow), 'Faculty retention reload includes the
 expect_same('passed', $remedialReloadRow['remedialProgression']['stage'] ?? null, 'Faculty reload preserves the passed progression stage');
 expect_same('cleared', $remedialReloadRow['state'] ?? null, 'A passed remedial attempt shows the Student as cleared for the course');
 expect_same(false, $remedialReloadRow['remedialEligible'] ?? null, 'A cleared course is not offered for another remedial attempt');
+expect_true(
+    array_key_exists('firstName', $remedialReloadRow)
+    && array_key_exists('middleName', $remedialReloadRow)
+    && array_key_exists('lastName', $remedialReloadRow)
+    && is_string($remedialReloadRow['firstName']) && $remedialReloadRow['firstName'] !== ''
+    && is_string($remedialReloadRow['lastName']) && $remedialReloadRow['lastName'] !== '',
+    'Faculty retention rows expose structured firstName, middleName, and lastName'
+);
 
 [$remedialStudentGetStatus, $remedialStudentGetBody] = integration_http_get_json('/api/student/retention', $acceptedStudentAccessToken);
 expect_same(200, $remedialStudentGetStatus, 'Student retention reload returns HTTP 200 after Faculty remedial writes');
@@ -4814,6 +4830,14 @@ $attendanceFreshOne = array_values(array_filter(
 ))[0] ?? null;
 expect_same((string) $attendanceRecordOneId, $attendanceFreshOne['id'] ?? null, 'Fresh worksheet read returns the persisted attendance record');
 expect_same('present', $attendanceFreshOne['status'] ?? null, 'Fresh worksheet read returns the persisted attendance status');
+expect_true(
+    array_key_exists('firstName', $attendanceFreshOne)
+    && array_key_exists('middleName', $attendanceFreshOne)
+    && array_key_exists('lastName', $attendanceFreshOne)
+    && is_string($attendanceFreshOne['firstName']) && $attendanceFreshOne['firstName'] !== ''
+    && is_string($attendanceFreshOne['lastName']) && $attendanceFreshOne['lastName'] !== '',
+    'Faculty attendance worksheet roster rows expose structured firstName, middleName, and lastName'
+);
 
 $attendanceAuditCountStmt = $pdo->prepare(
     "SELECT COUNT(*)

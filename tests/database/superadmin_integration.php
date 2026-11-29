@@ -363,6 +363,53 @@ foreach ([['student', 'name'], ['student', 'studentNo'], ['faculty', 'name']] as
     $saDesc = array_column($saSorted($saKind, $saSort, 'desc'), 'userId');
     expect_true(count($saAsc) > 1 && $saAsc === array_reverse($saDesc), "Sorting {$saKind}s by {$saSort} reverses with the direction");
 }
+// Verify sort=name orders by lastName (not firstName) for both students and faculty.
+$saSortTag = 'saln' . strtolower(bin2hex(random_bytes(3)));
+$saSortUserIds = [];
+$saSortPersonIds = [];
+try {
+    $saSortStuA = $saAccount("sa-ln-sa-{$saSortTag}@bicol-u.edu.ph", 'student', "Zara Abad {$saSortTag}", "2099-{$saSortTag}-1");
+    $saSortStuZ = $saAccount("sa-ln-sz-{$saSortTag}@bicol-u.edu.ph", 'student', "Ana Zulueta {$saSortTag}", "2099-{$saSortTag}-2");
+    $saSortFacA = $saAccount("sa-ln-fa-{$saSortTag}@bicol-u.edu.ph", 'faculty', "Zara Abad {$saSortTag}");
+    $saSortFacZ = $saAccount("sa-ln-fz-{$saSortTag}@bicol-u.edu.ph", 'faculty', "Ana Zulueta {$saSortTag}");
+    $saSortUserIds = [$saSortStuA, $saSortStuZ, $saSortFacA, $saSortFacZ];
+    $saSortIdentityStmt = $pdo->prepare('UPDATE person_identities SET first_name = ?, middle_name = NULL, last_name = ? WHERE person_id = (SELECT person_id FROM user_accounts WHERE user_id = ?)');
+    $saSortIdentityStmt->execute(['Zara', "Abad{$saSortTag}", $saSortStuA]);
+    $saSortIdentityStmt->execute(['Ana', "Zulueta{$saSortTag}", $saSortStuZ]);
+    $saSortIdentityStmt->execute(['Zara', "Abad{$saSortTag}", $saSortFacA]);
+    $saSortIdentityStmt->execute(['Ana', "Zulueta{$saSortTag}", $saSortFacZ]);
+    $saSortPersonIds = array_map(
+        'intval',
+        $pdo->query('SELECT person_id FROM user_accounts WHERE user_id IN (' . implode(',', $saSortUserIds) . ') AND person_id IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN)
+    );
+    $saSortQ = '&q=' . rawurlencode($saSortTag);
+    foreach ([['student', $saSortStuA, $saSortStuZ], ['faculty', $saSortFacA, $saSortFacZ]] as [$saLnKind, $saLnFirst, $saLnSecond]) {
+        $saLnAsc = array_column($saGet("/api/admin/people?kind={$saLnKind}&status=all&sort=name&dir=asc" . $saSortQ)[1]['people'] ?? [], 'userId');
+        $saLnDesc = array_column($saGet("/api/admin/people?kind={$saLnKind}&status=all&sort=name&dir=desc" . $saSortQ)[1]['people'] ?? [], 'userId');
+        expect_same([$saLnFirst, $saLnSecond], $saLnAsc, "Sorting {$saLnKind}s by name asc orders Zara Abad before Ana Zulueta (by lastName)");
+        expect_same([$saLnSecond, $saLnFirst], $saLnDesc, "Sorting {$saLnKind}s by name desc orders Ana Zulueta before Zara Abad (by lastName)");
+    }
+} finally {
+    if ($saSortUserIds !== [] || $saSortPersonIds !== []) {
+        $pdo->beginTransaction();
+        try {
+            if ($saSortUserIds !== []) {
+                $saSortIdList = implode(',', $saSortUserIds);
+                $pdo->exec("DELETE FROM students WHERE student_account_user_id IN ({$saSortIdList})");
+                $pdo->exec("DELETE FROM user_accounts WHERE user_id IN ({$saSortIdList})");
+            }
+            if ($saSortPersonIds !== []) {
+                $pdo->exec('DELETE FROM person_identities WHERE person_id IN (' . implode(',', $saSortPersonIds) . ')');
+            }
+            $pdo->commit();
+        } catch (Throwable $cleanupErr) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $cleanupErr;
+        }
+    }
+}
 $saClassCount = static fn(array $p): int => count(array_filter($p['classes'] ?? $p['enrolledClasses'] ?? [], static fn(array $c): bool => $c['current']));
 foreach (['faculty', 'student'] as $saKind) {
     foreach (['asc', 'desc'] as $saDir) {

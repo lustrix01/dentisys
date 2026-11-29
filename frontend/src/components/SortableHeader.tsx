@@ -7,8 +7,8 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { nextSort } from '../utils/sort.ts';
 import type { SortDir, SortState } from '../utils/sort.ts';
 
-export { ariaSort, compareValues, nextSort } from '../utils/sort.ts';
-export type { SortDir, SortState } from '../utils/sort.ts';
+export { ariaSort, comparePersonNames, compareValues, nextSort } from '../utils/sort.ts';
+export type { PersonNameLike, SortDir, SortState } from '../utils/sort.ts';
 
 export function SortableHeader<K extends string>({ label, sortKey, sort, onSort, first = 'asc', align = 'left' }: {
   label: string; sortKey: K; sort: SortState<K>; onSort: (next: SortState<K>) => void; first?: SortDir; align?: 'left' | 'right' | 'center';

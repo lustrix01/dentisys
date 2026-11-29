@@ -43,7 +43,7 @@ import { pickSharedClass, readSharedFilters, sharedYearForPage, writeSharedClass
 import { formatClassFilterOption, stripCourseCodePrefix } from '../../utils/classSectionLabel';
 import { Student, AttendanceRecord, Assessment, AssessmentScore } from '../../types';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/Card';
-import { SortableHeader, ariaSort, compareValues, type SortState } from '../../components/SortableHeader';
+import { SortableHeader, ariaSort, comparePersonNames, compareValues, type SortState } from '../../components/SortableHeader';
 import { formatShortDate } from '../../utils/sessionDate';
 import { formatSchoolYear } from '../../utils/schoolYear';
 import { effectiveAssessmentPercentage, formatGrade, gwaToDescription, percentageToGWA } from '../../utils/gradeHelper';
@@ -581,7 +581,10 @@ export const Reports: React.FC = () => {
   // The export contains every filtered row and preserves the current table sort.
   const sortedStudentsInSubject = useMemo(() => {
     if (gradeSort.key === 'default') return studentsInSelectedSubject;
-    const value = (student: any) => gradeSort.key === 'name' ? student.name : courseEvaluation(subjectForSelection(student)).overallGwa;
+    if (gradeSort.key === 'name') {
+      return [...studentsInSelectedSubject].sort((a, b) => comparePersonNames(a, b, gradeSort.dir));
+    }
+    const value = (student: any) => courseEvaluation(subjectForSelection(student)).overallGwa;
     return [...studentsInSelectedSubject].sort((a, b) => compareValues(value(a), value(b), gradeSort.dir));
   }, [studentsInSelectedSubject, gradeSort, selectedClassId, selectedSubjectCode]);
 
@@ -620,7 +623,9 @@ export const Reports: React.FC = () => {
 
   const sortedRetentionStudents = retentionSort.key === 'default'
     ? retentionStudents
-    : [...retentionStudents].sort((a, b) => compareValues(retentionSort.key === 'name' ? a.name : standingGwa(a), retentionSort.key === 'name' ? b.name : standingGwa(b), retentionSort.dir));
+    : retentionSort.key === 'name'
+      ? [...retentionStudents].sort((a, b) => comparePersonNames(a, b, retentionSort.dir))
+      : [...retentionStudents].sort((a, b) => compareValues(standingGwa(a), standingGwa(b), retentionSort.dir));
 
   const paginatedStudentsInSubject = useMemo(() => {
     const start = (currentPage - 1) * pageSize;

@@ -19,7 +19,7 @@ import { Card, CardHeader, CardTitle } from '../../components/Card';
 import { Modal } from '../../components/Modal';
 import { showFeedback } from '../../components/FeedbackCenter';
 import { formatManilaWhen } from '../../services/auditService';
-import { SortableHeader, ariaSort, compareValues } from '../../components/SortableHeader';
+import { SortableHeader, ariaSort, comparePersonNames, compareValues } from '../../components/SortableHeader';
 import type { SortState } from '../../components/SortableHeader';
 import { EmailHistoryTable } from '../../components/email/EmailHistoryTable';
 import { actionsForInvitation, type EmailAction } from '../../components/email/emailHistory';
@@ -124,7 +124,9 @@ export const FacultyInvitation: React.FC = () => {
     (statusFilter === 'all' || invitation.status === statusFilter)
     && (invitation.name.toLowerCase().includes(searchQuery.toLowerCase())
       || invitation.email.toLowerCase().includes(searchQuery.toLowerCase()))
-  ).sort((a, b) => compareValues(sort.key === 'name' ? a.name : sort.key === 'status' ? a.status : a.invitedAt, sort.key === 'name' ? b.name : sort.key === 'status' ? b.status : b.invitedAt, sort.dir)),
+  ).sort((a, b) => sort.key === 'name'
+    ? comparePersonNames(a, b, sort.dir)
+    : compareValues(sort.key === 'status' ? a.status : a.invitedAt, sort.key === 'status' ? b.status : b.invitedAt, sort.dir)),
   [invitations, searchQuery, statusFilter, sort]);
 
   const emailLocalPart = email.includes('@') ? email.split('@')[0] : email;

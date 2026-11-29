@@ -36,7 +36,7 @@ import {
 } from '../../services/authService';
 import { createStudentInvitation, removeSecretaryAppointmentApi, getFacultyRetentionApi, saveFacultyRemedialApi, sendFacultyEmailApi, type FacultyRetentionRecord } from '../../services/apiClient';
 import { Student } from '../../types';
-import { SortableHeader, ariaSort, compareValues, type SortState } from '../../components/SortableHeader';
+import { SortableHeader, ariaSort, comparePersonNames, type PersonNameLike, type SortState } from '../../components/SortableHeader';
 import { formatSchoolYear } from '../../utils/schoolYear';
 import { formatClassFilterOption } from '../../utils/classSectionLabel';
 import { courseOptions, sectionOptions } from '../../utils/emailRecipientFilter';
@@ -48,8 +48,8 @@ const initialLogs: EmailAction[] = [];
 const isOfficialBicolEmail = (email: string): boolean => validateBicolUEmail(email, ['bicol-u.edu.ph']).isValid;
 
 type StudentSort = SortState<'default' | 'student'>;
-const sortByStudent = <T,>(rows: T[], sort: StudentSort, name: (row: T) => string | null | undefined): T[] => (
-  sort.key === 'default' ? rows : [...rows].sort((a, b) => compareValues(name(a), name(b), sort.dir))
+const sortByStudent = <T,>(rows: T[], sort: StudentSort, person: (row: T) => PersonNameLike): T[] => (
+  sort.key === 'default' ? rows : [...rows].sort((a, b) => comparePersonNames(person(a), person(b), sort.dir))
 );
 
 const remedialDateLabel = (value?: string | null): string | undefined => {
@@ -307,7 +307,15 @@ export const EmailManagement: React.FC = () => {
     // a date, so Faculty can see what is preventing an email from being sent.
     const eligible = tab === 'midterm_advisory' ? record.midtermAtRisk === true : Boolean(pendingAttempt);
     if (!eligible || !matchesClass || !matchesCourse || !matchesYear || !matchesSearch) return [];
-    return [{ ...record, email: record.email || student?.email || '', pendingAttempt }];
+    const hasRecordLastName = Boolean(record.lastName?.trim());
+    return [{
+      ...record,
+      firstName: hasRecordLastName ? record.firstName : (record.firstName ?? student?.firstName ?? null),
+      middleName: hasRecordLastName ? record.middleName : (record.middleName ?? student?.middleName ?? null),
+      lastName: hasRecordLastName ? record.lastName : (student?.lastName ?? null),
+      email: record.email || student?.email || '',
+      pendingAttempt,
+    }];
   }), [retentionRecords, safeStudents, selectedClassId, selectedCourse, sectionChoices, selectedSchoolYear, search, tab]);
 
   const currentActiveClasses = useMemo(() => (
@@ -356,9 +364,9 @@ export const EmailManagement: React.FC = () => {
   const [secretarySort, setSecretarySort] = useState<StudentSort>({ key: 'default', dir: 'asc' });
   const [studentSort, setStudentSort] = useState<StudentSort>({ key: 'default', dir: 'asc' });
   const [noticeSort, setNoticeSort] = useState<StudentSort>({ key: 'default', dir: 'asc' });
-  const sortedSecretaryRows = sortByStudent(secretaryRows, secretarySort, row => row.student.name);
-  const sortedFilteredStudents = sortByStudent(filteredStudents, studentSort, student => student.name);
-  const sortedNoticeRows = sortByStudent(noticeRows, noticeSort, row => row.studentName);
+  const sortedSecretaryRows = sortByStudent(secretaryRows, secretarySort, row => row.student);
+  const sortedFilteredStudents = sortByStudent(filteredStudents, studentSort, student => student);
+  const sortedNoticeRows = sortByStudent(noticeRows, noticeSort, row => row);
 
   const toggleSelect = (id: string) => {
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));

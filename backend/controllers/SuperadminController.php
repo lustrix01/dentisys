@@ -244,9 +244,10 @@ function people_base_sql(string $kind): array
     // The newest invitation token of the account (Faculty: faculty_invitation, Student: student_activation, issued to the Student's own account).
     $latest = " LEFT JOIN LATERAL (SELECT issued_at, expires_at, used_at, revoked_at FROM security_tokens WHERE purpose = '"
         . ($kind === 'faculty' ? 'faculty_invitation' : 'student_activation') . "' AND user_id = ua.user_id ORDER BY issued_at DESC, token_id DESC LIMIT 1) inv ON TRUE";
+    $identity = ' LEFT JOIN person_identities pi ON pi.person_id = ua.person_id';
     $from = $kind === 'faculty'
-        ? "FROM user_accounts ua{$latest} WHERE ua.role IN ('faculty', 'admin')" // the Dean is listed as Faculty (DS9)
-        : "FROM user_accounts ua JOIN students s ON s.student_account_user_id = ua.user_id{$latest} WHERE ua.role IN ('student', 'secretary')";
+        ? "FROM user_accounts ua{$identity}{$latest} WHERE ua.role IN ('faculty', 'admin')" // the Dean is listed as Faculty (DS9)
+        : "FROM user_accounts ua JOIN students s ON s.student_account_user_id = ua.user_id{$identity}{$latest} WHERE ua.role IN ('student', 'secretary')";
     return [$from, "(ua.status = 'Pending Activation' AND inv.issued_at IS NOT NULL AND inv.used_at IS NULL AND inv.revoked_at IS NULL)"];
 }
 
@@ -310,11 +311,14 @@ function people_list(PDO $pdo, string $kind, string $status, string $q, int $pag
     $classCount = $kind === 'faculty'
         ? '(SELECT COUNT(*) FROM class_sections c WHERE c.instructor_user_id = ua.user_id AND c.school_year = ' . $pdo->quote($cur) . ' AND c.archived_at IS NULL)'
         : "(SELECT COUNT(*) FROM enrollments e JOIN class_sections c ON c.cs_id = e.cs_id WHERE e.student_id = s.student_id AND e.status = 'Active' AND c.school_year = " . $pdo->quote($cur) . ' AND c.archived_at IS NULL)';
+    $lastNameExpr = "LOWER(COALESCE(NULLIF(BTRIM(pi.last_name), ''), ua.display_name))";
+    $firstNameExpr = "LOWER(COALESCE(NULLIF(BTRIM(pi.first_name), ''), ua.display_name))";
+    $middleNameExpr = "LOWER(COALESCE(BTRIM(pi.middle_name), ''))";
     $orderBy = match ($f['sort'] ?? 'name') {
-        'studentNo' => "s.student_number {$dir}, ua.display_name, ua.user_id",
-        'lastActivity' => "(SELECT MAX(a.last_seen_at) FROM auth_sessions a WHERE a.user_id = ua.user_id) {$dir} NULLS LAST, ua.display_name, ua.user_id",
-        'classes' => "{$classCount} {$dir}, ua.display_name, ua.user_id",
-        default => "ua.display_name {$dir}, ua.user_id",
+        'studentNo' => "s.student_number {$dir}, {$lastNameExpr} {$dir}, {$firstNameExpr} {$dir}, ua.user_id {$dir}",
+        'lastActivity' => "(SELECT MAX(a.last_seen_at) FROM auth_sessions a WHERE a.user_id = ua.user_id) {$dir} NULLS LAST, {$lastNameExpr} ASC, {$firstNameExpr} ASC, ua.user_id ASC",
+        'classes' => "{$classCount} {$dir}, {$lastNameExpr} ASC, {$firstNameExpr} ASC, ua.user_id ASC",
+        default => "{$lastNameExpr} {$dir}, {$firstNameExpr} {$dir}, {$middleNameExpr} {$dir}, ua.user_id {$dir}",
     };
     $total = $pdo->prepare("SELECT COUNT(*) {$from}{$whereSql}");
     $total->execute($params);
@@ -322,8 +326,9 @@ function people_list(PDO $pdo, string $kind, string $status, string $q, int $pag
         . ($kind === 'student' ? ", s.student_id, s.student_number, {$faceSql} AS face_enrolled" : ', NULL AS student_id, NULL AS student_number') . ",
         EXISTS (SELECT 1 FROM security_tokens t WHERE t.user_id = ua.user_id AND t.purpose = 'mfa_credential' AND t.mfa_status = 'enabled') AS two_factor,
         (SELECT MAX(a.last_seen_at) FROM auth_sessions a WHERE a.user_id = ua.user_id) AS last_activity_at,
-        (SELECT json_build_object('prefix', pi.name_prefix, 'firstName', pi.first_name, 'middleName', pi.middle_name, 'lastName', pi.last_name, 'suffix', pi.name_suffix)
-           FROM person_identities pi WHERE pi.person_id = ua.person_id) AS name_parts
+        CASE WHEN pi.person_id IS NOT NULL
+             THEN json_build_object('prefix', pi.name_prefix, 'firstName', pi.first_name, 'middleName', pi.middle_name, 'lastName', pi.last_name, 'suffix', pi.name_suffix)
+             ELSE NULL END AS name_parts
         {$from}{$whereSql} ORDER BY {$orderBy} LIMIT " . PEOPLE_PAGE_SIZE . ' OFFSET ' . (($page - 1) * PEOPLE_PAGE_SIZE));
     $stmt->execute($params);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);

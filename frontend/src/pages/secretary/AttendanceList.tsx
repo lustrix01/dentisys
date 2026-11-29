@@ -36,7 +36,7 @@ import { isNextDay, sessionEndOffsetMs } from '../../utils/sessionTimes';
 import { formatVisibleTime } from '../../utils/timeDisplay';
 import { apiFieldErrors } from '../../utils/apiFieldErrors';
 import { formatSchoolYear } from '../../utils/schoolYear';
-import { SortableHeader, ariaSort, compareValues, type SortState } from '../../components/SortableHeader';
+import { SortableHeader, ariaSort, comparePersonNames, compareValues, type SortState } from '../../components/SortableHeader';
 import {
   REVOKED_SESSION_VIEW_ONLY_NOTE, countRevokedSessions, matchesRollCallFilters, revokedHiddenText, visibleSessions,
   type OverriddenFilter, type RecordedByFilter,
@@ -616,8 +616,11 @@ export const AttendanceList: React.FC = () => {
       return record.studentName.toLocaleLowerCase().includes(needle) || record.studentNumber.toLocaleLowerCase().includes(needle) || record.subjectCode.toLocaleLowerCase().includes(needle);
     });
   }, [date, query, sessionRecords, sessionId, status, scopedCard, overriddenFilter, recordedByFilter]);
-  const sortedRecords = useMemo(() => rosterSort.key === 'none' ? filtered : [...filtered].sort((a, b) =>
-    compareValues(rosterSort.key === 'student' ? a.studentName : a.status, rosterSort.key === 'student' ? b.studentName : b.status, rosterSort.dir)), [filtered, rosterSort]);
+  const sortedRecords = useMemo(() => rosterSort.key === 'none' ? filtered : [...filtered].sort((a, b) => (
+    rosterSort.key === 'student'
+      ? comparePersonNames(a, b, rosterSort.dir)
+      : compareValues(a.status, b.status, rosterSort.dir)
+  )), [filtered, rosterSort]);
 
   const dateSessions = useMemo(() => sessions.filter(s => inSection(scopedCard, s) && (!date || (s.sessionDate || s.date) === date)), [sessions, date, scopedCard]);
   const revokedSessionCount = countRevokedSessions(dateSessions);

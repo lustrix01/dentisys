@@ -14,7 +14,7 @@ import {
   saveFacultyRemedialApi,
   saveFacultyCostRecoveryApi,
 } from '../../services/apiClient';
-import { SortableHeader, ariaSort, compareValues, type SortState } from '../../components/SortableHeader';
+import { SortableHeader, ariaSort, comparePersonNames, compareValues, type SortState } from '../../components/SortableHeader';
 import { formatShortDate } from '../../utils/sessionDate';
 import { formatSchoolYear } from '../../utils/schoolYear';
 import { formatClassFilterOption } from '../../utils/classSectionLabel';
@@ -613,9 +613,15 @@ export const RetentionMonitoring: React.FC = () => {
     return rows;
   }, [filteredRecords]);
 
-  const sortedMidterm = sortRowsBy(midtermDisplayRecords, midSort, { student: r => r.studentName, grade: r => r.midtermPercentage });
-  const sortedWatchlist = sortRowsBy(watchlistRecords, watchSort, { student: r => r.studentName, grade: r => r.gwa, state: r => r.state });
-  const sortedRemedials = sortRowsBy(remedialRows, remSort, { student: r => r.record.studentName, stage: r => r.progression.stage });
+  const sortedMidterm = midSort.key === 'student'
+    ? [...midtermDisplayRecords].sort((a, b) => comparePersonNames(a, b, midSort.dir))
+    : sortRowsBy(midtermDisplayRecords, midSort, { grade: r => r.midtermPercentage });
+  const sortedWatchlist = watchSort.key === 'student'
+    ? [...watchlistRecords].sort((a, b) => comparePersonNames(a, b, watchSort.dir))
+    : sortRowsBy(watchlistRecords, watchSort, { grade: r => r.gwa, state: r => r.state });
+  const sortedRemedials = remSort.key === 'student'
+    ? [...remedialRows].sort((a, b) => comparePersonNames(a.record, b.record, remSort.dir))
+    : sortRowsBy(remedialRows, remSort, { stage: r => r.progression.stage });
 
 
   const selectedScheduleRecord = useMemo(

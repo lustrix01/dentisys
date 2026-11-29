@@ -39,7 +39,7 @@ import { PrintStyle, PrintHeader, PrintCaption, PrintLegend, PrintSignatures, fo
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { pickSharedClass, readSharedFilters, sharedYearForPage, writeSharedClass, writeSharedSchoolYear } from '../../utils/sharedFilters';
-import { SortableHeader, ariaSort, type SortState } from '../../components/SortableHeader';
+import { SortableHeader, ariaSort, comparePersonNames, type SortState } from '../../components/SortableHeader';
 import { formatShortDate } from '../../utils/sessionDate';
 import { formatSchoolYear } from '../../utils/schoolYear';
 import { formatClassFilterOption } from '../../utils/classSectionLabel';
@@ -551,21 +551,9 @@ export const GradeComputation: React.FC = () => {
     }
   }, [availableClasses, selectedClassId]);
 
-  const getStudentLastName = (s: { lastName?: string; name: string }): string => {
-    if (s.lastName && s.lastName.trim()) return s.lastName.trim();
-    const parts = s.name.trim().split(/\s+/);
-    return parts.length > 0 ? parts[parts.length - 1] : s.name;
-  };
-
-  const sortStudentsByLastName = <T extends { lastName?: string; name: string }>(list: T[]): T[] => {
-    return [...list].sort((a, b) => {
-      const lastA = getStudentLastName(a).toLowerCase();
-      const lastB = getStudentLastName(b).toLowerCase();
-      const cmp = lastA.localeCompare(lastB);
-      if (cmp !== 0) return cmp;
-      return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
-    });
-  };
+  const sortStudentsByLastName = <T extends { firstName?: string | null; middleName?: string | null; lastName?: string | null; name: string }>(list: T[]): T[] => (
+    [...list].sort((a, b) => comparePersonNames(a, b, 'asc'))
+  );
 
   // Filter students under active subject/class scope (default sorted alphabetically by last name)
   const activeStudents = useMemo(() => {
@@ -3225,11 +3213,7 @@ export const GradeComputation: React.FC = () => {
 
     return filtered.sort((a, b) => {
       if (summarySort.key === 'name') {
-        const lastA = getStudentLastName(a).toLowerCase();
-        const lastB = getStudentLastName(b).toLowerCase();
-        const cmp = lastA.localeCompare(lastB);
-        if (cmp !== 0) return sortAsc ? cmp : -cmp;
-        return sortAsc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name);
+        return comparePersonNames(a, b, summarySort.dir);
       } else {
         const subjA = a.enrolledSubjects.find(sub => sub.code === selectedSubjectCode);
         const subjB = b.enrolledSubjects.find(sub => sub.code === selectedSubjectCode);

@@ -1,4 +1,4 @@
-import { SortableHeader, ariaSort, compareValues, type SortState } from '../../components/SortableHeader';
+import { SortableHeader, ariaSort, comparePersonNames, compareValues, type SortState } from '../../components/SortableHeader';
 import { formatShortDate } from '../../utils/sessionDate';
 import { formatSchoolYear } from '../../utils/schoolYear';
 import { stripCourseCodePrefix } from '../../utils/classSectionLabel';
@@ -643,6 +643,9 @@ export const ClassesAndRosters: React.FC = () => {
       return matchesSearch && matchesClass && matchesSchoolYear;
     });
     if (rosterSort.key === 'default') return matching;
+    if (rosterSort.key === 'name') {
+      return [...matching].sort((a, b) => comparePersonNames(a, b, rosterSort.dir));
+    }
     const key = rosterSort.key;
     return [...matching].sort((a, b) => compareValues(a[key], b[key], rosterSort.dir));
   }, [studentsList, searchQuery, selectedClassFilterId, selectedSchoolYear, classSchoolYearMap, rosterSort]);

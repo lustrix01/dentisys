@@ -994,6 +994,9 @@ export interface FacultyRetentionRecord {
   studentId: string;
   studentNumber: string | null;
   studentName: string | null;
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
   email?: string;
   classId: string;
   className: string | null;
@@ -1140,6 +1143,9 @@ export interface FacultyAttendanceWorksheetRosterItem {
   studentId: string;
   studentNumber: string;
   studentName: string;
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
   date: string;
   sessionCode: string | null;
   attendanceSessionId: string | null;
@@ -1566,6 +1572,9 @@ export function getSecretaryAttendanceApi(params?: {
     studentId: string;
     studentNumber: string;
     studentName: string;
+    firstName?: string | null;
+    middleName?: string | null;
+    lastName?: string | null;
     date: string;
     subjectCode: string;
     classId?: string;
