@@ -3,15 +3,31 @@
 # and MariaDB/phpMyAdmin references, the frontend build and unit tests, the git hook tests, a combined
 # Docker PHP check (production-validator negative test, PHP lint, backend PHP tests, documentation contract),
 # and the mocked Playwright browser tests (npm run test:e2e with E2E_USE_DIST=1).
-# Needs Docker running and the development images built once (start-dev.ps1). No parameters.
+# Needs Docker running and the development images built once (start-dev.ps1).
+# Optional: -DocsOnly runs only `git diff --check` and tests/documentation/doc_contract_test.php in Docker,
+# recording a `.docs` stamp so doc-only commits can carry forward a prior `.check` stamp safely.
 [CmdletBinding()]
-param()
+param(
+    [switch]$DocsOnly
+)
 
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 Set-Location $root
 . (Join-Path $PSScriptRoot 'test-stamp.ps1')
 $treeAtStart = Get-WorkTreeId  # publish-images.ps1 accepts only content that passed
+
+if ($DocsOnly) {
+    & git diff --check
+    if ($LASTEXITCODE -ne 0) { throw 'git diff --check failed.' }
+
+    & docker compose run --rm --no-deps -v "${root}:/workspace:ro" web php /workspace/tests/documentation/doc_contract_test.php
+    if ($LASTEXITCODE -ne 0) { throw 'Documentation contract test failed.' }
+
+    Write-TestStamp 'docs' $treeAtStart
+    Write-Host 'PASS: Documentation contract passed.'
+    return
+}
 
 & docker compose config --quiet
 if ($LASTEXITCODE -ne 0) { throw 'Docker Compose configuration is invalid.' }
