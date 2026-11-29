@@ -15,6 +15,9 @@ Three setups share one engine (`agy-handoff.ps1` + `/swarm` + `agy-handoff-guard
   - Main plans, settles contracts with Owner, writes briefs, launches 1..N `agy-handoff.ps1 -Tag <batch> -PortSlot <1..4>` leads (with `agy-wait.sh <phase> <tag>` watchers), reviews diffs, merges, runs final stamping gates, and handles releases.
 - **Setup 3 — Last Resort (Single Session: Gemini 4 Neon High or Medium):**
   - No `agy-handoff.ps1`. Direct edit when it fits **direct**; otherwise `/swarm` with `gemini-4-neon-medium`/`gemini-4-neon-low` workers (**never** `invoke_subagent`, which cannot select Neon Medium/Low). Start a fresh chat per feature/batch (or around ~150k tokens) so cache reads never snowball.
+- **Batch cadence (default 1 active batch at a time):**
+  - **1 swarm = 1 batch.** Never spawn sub-leads inside a single shared `/swarm` board (shared posts bloat every worker's context).
+  - Default to **1 active batch at a time** and queue remaining items as the next immediate batch. Launch 2+ parallel `agy-handoff.ps1 -Tag <batch> -PortSlot <1..4>` leads only for rush batches whose files are 100% disjoint (each gets its own isolated worktree and `/swarm` board).
 
 ## Swarm orchestration
 - **Swarm Lead model tier:** `gemini-4-neon-high` for complex/multi-state/multi-item batches; `gemini-4-neon-medium` for standard/mechanical batches and `-Phase readiness` (default).
