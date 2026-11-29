@@ -15,18 +15,16 @@ Owner standing rule: **never** build hand-written HTML/CSS mockups. Every UI dem
 
 ## 2. Capture real Before vs. After screenshots
 1. Delegate screenshot capture to a `swarm` worker on `gemini-4-neon-low` (no edits to tracked repo files).
-2. Capture **Before** from a temporary detached git worktree at the base commit (e.g., `audit-output/tmp-before-<sha>` with a junction to `frontend/node_modules`, cleaned up via `cmd /c rmdir` + `git worktree remove --force`), and **After** from the current tree.
+2. Capture **Before** from a temporary detached git worktree **outside the repo** at `<artifactDir>/scratch/tmp-before-<sha>` (with a junction to `frontend/node_modules`, cleaned up via `cmd /c rmdir` + `git worktree remove --force`), and **After** from the current tree — keeping the main working tree untouched so `scripts/check-postgres.ps1` can run and stamp in parallel.
 3. Inside Windows sandbox, start Vite and run Playwright inside the **same** Node command so `127.0.0.1` is reachable.
 4. Capture **Desktop 1920** (`1920x947` or `1280x800` for modals) and **iPhone 393** (`393x852`, `deviceScaleFactor: 2`), in **light and dark mode** (using the app's theme toggle) whenever styling/colors change. Log exact bounding-box pixel measurements for any overlap/clipping fix.
 5. Have the `gemini-4-neon-low` demo worker open every captured PNG via `read_file` to verify none are blank, broken, clipped, or misaligned; coordinator opens only the 4–6 highest-risk PNGs (iPhone 393, modals, primary After screens) before showing the Owner.
 
-## 3. Artifact labelling (matching Owner's Claude artifact types)
-Copy final PNGs into `<artifactDir>/screenshots/` and present them in a markdown artifact using `carousel` slides, titled with the matching label:
-- **`Stage 1 Options Demo`** — when proposing 2+ visual approaches before keeping code.
-- **`Stage 2 Final Demo`** — full Before vs. After of the approved change across Desktop + iPhone 393 + dark mode.
-- **`Route C Small Change`** — short path for small wording, color, or spacing fixes (Before vs. After on affected viewports).
-- **`Design Review`** — self-audit checklist against `docs/frontend.md` Page patterns, role palette & button cohesion, mobile vertical chrome, overflow (`scrollWidth <= innerWidth`), dark mode contrast, and casing (`Verdict: pass` only with zero Blocker/High findings).
+## 3. Standalone clickable HTML demo (never `.md` image carousels)
+Owner standing rule: never present screenshots in a `.md` artifact (images are not viewable there). Always build one self-contained `<artifactDir>/<demo-name>.html` with all real-app PNGs embedded inline (`data:image/png;base64,...`), interactive **Side by Side / Before Only / After Only** toggles, a clickable zoom lightbox (`←`/`→`/`Esc`), verified metrics (`scrollWidth <= innerWidth`, bounding boxes), Design Review checklist, and any proposed `SPEC-001` line. Smoke-test the generated `.html` in Playwright (`0` JS/console errors, `loaded === total`, `0` overflow, toggle + lightbox working) and inspect the rendered smoke PNG before sending the `file:///` link.
+
+Title the HTML page with the matching label (`Stage 1 Options Demo`, `Stage 2 Final Demo`, or `Route C Small Change`) and include the `Design Review` verdict (`Pass` only with zero Blocker/High findings).
 
 ## 4. Commit trailer
 For commits touching `frontend/src/**/*.tsx` or `.css` outside tests, include:
-`Demo: none - Antigravity artifact (<label>: <artifact-filename.md>)`
+`Demo: none - HTML alternative reviewed and approved by Owner (<demo-filename.html>)`
