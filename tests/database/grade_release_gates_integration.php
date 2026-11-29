@@ -568,6 +568,9 @@ expect_same(2.7, (float) ($grgJuanClsSub['grade'] ?? 0), 'Q1: Student Juan sees 
 expect_same('remedial', $grgJuanClsSub['retentionState'] ?? null, 'Q1: Student Juan sees remedial retentionState after Submit');
 expect_same(false, $grgJuanClsSub['midtermEvaluation']['published'] ?? null, 'Q2: Student Juan Midterm Advisory retired after Submit');
 expect_same(false, $grgJuanClsSub['midtermEvaluation']['isAtRisk'] ?? null, 'Q2: Student Juan midtermEvaluation.isAtRisk=false after Submit');
+expect_same(true, $grgJuanClsSub['midtermEvaluation']['complete'] ?? null, 'Item 2: Student Juan midtermEvaluation.complete=true after Submit');
+expect_true(($grgJuanClsSub['midtermEvaluation']['percentage'] ?? null) !== null && (float) $grgJuanClsSub['midtermEvaluation']['percentage'] > 0, 'Item 2: Student Juan sees non-null Midterm percentage after Submit');
+expect_true(($grgJuanClsSub['midtermEvaluation']['grade'] ?? null) !== null && (float) $grgJuanClsSub['midtermEvaluation']['grade'] > 0, 'Item 2: Student Juan sees non-null Midterm grade after Submit');
 
 [, $grgPedroClassesSub] = integration_http_get_json('/api/student/classes', $grgPedro['token']);
 $grgPedroClsSub = $grgFindStudentRow($grgPedroClassesSub['classes'] ?? [], $grgPedro['enrollmentId']);
@@ -672,6 +675,13 @@ foreach (array_keys($grgApproveAss) as $k) {
 }
 expect_same(200, $grgSaveScores($grgApprInitBatches, $grgTokenFa)[0], 'Dean Approve setup: initial scores saved');
 expect_same(200, $gsSubmit($grgApproveCs, $grgTokenFa)[0], 'Dean Approve setup: class submitted');
+[, $grgApprS1Classes] = integration_http_get_json('/api/student/classes', $grgApprS1['token']);
+$grgApprS1Cls = $grgFindStudentRow($grgApprS1Classes['classes'] ?? [], $grgApprS1['enrollmentId']);
+expect_same(true, $grgApprS1Cls['midtermEvaluation']['complete'] ?? null, 'Item 2: Student sees midtermEvaluation.complete=true on submitted class even when Midterm advisory was never published');
+expect_same(90.0, isset($grgApprS1Cls['midtermEvaluation']['percentage']) ? (float) $grgApprS1Cls['midtermEvaluation']['percentage'] : null, 'Item 2: Student sees computed Midterm percentage (90.0) on submitted class without prior Midterm publish');
+expect_true(($grgApprS1Cls['midtermEvaluation']['grade'] ?? null) !== null, 'Item 2: Student sees non-null Midterm grade on submitted class without prior Midterm publish');
+expect_same(false, $grgApprS1Cls['midtermEvaluation']['published'] ?? null, 'Item 2: midtermEvaluation.published stays false on submitted class without prior Midterm publish');
+expect_same(false, $grgApprS1Cls['midtermEvaluation']['isAtRisk'] ?? null, 'Item 2: midtermEvaluation.isAtRisk stays false on submitted class without prior Midterm publish');
 expect_same([], $grgNotifRows($grgApprS1['userId'], 'remedial_assignment', $grgApprS1['enrollmentId']), 'Dean Approve setup: passing S1 has 0 remedial notices');
 expect_same(1, count($grgNotifRows($grgApprS2['userId'], 'remedial_assignment', $grgApprS2['enrollmentId'])), 'Dean Approve setup: remedial S2 has 1 Remedial required notice');
 expect_same([], $grgNotifRows($grgApprS3['userId'], 'remedial_assignment', $grgApprS3['enrollmentId']), 'Dean Approve setup: passing S3 has 0 remedial notices');

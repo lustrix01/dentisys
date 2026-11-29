@@ -592,6 +592,12 @@ return [
         'has_params' => false,
     ],
     [
+        'method' => 'GET',
+        'path' => '/api/faculty/attendance/sessions',
+        'handler' => 'handle_faculty_attendance_sessions_get',
+        'has_params' => false,
+    ],
+    [
         'method' => 'POST',
         'path' => '/api/faculty/attendance/session',
         'handler' => 'handle_faculty_attendance_session_create',

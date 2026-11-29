@@ -124,7 +124,13 @@ $gdStudentView = static function (array $fixture, string $token): array {
     [, $body] = integration_http_get_json('/api/student/classes', $token);
     foreach ($body['classes'] ?? [] as $class) {
         if ((string) ($class['classId'] ?? '') === (string) $fixture['csId']) {
-            return ['grade' => $class['grade'] ?? null, 'percentage' => $class['percentage'] ?? null, 'midterm' => $class['midtermEvaluation']['percentage'] ?? null];
+            return [
+                'grade' => $class['grade'] ?? null,
+                'percentage' => $class['percentage'] ?? null,
+                'midterm' => $class['midtermEvaluation']['percentage'] ?? null,
+                'midtermPublished' => $class['midtermEvaluation']['published'] ?? null,
+                'midtermIsAtRisk' => $class['midtermEvaluation']['isAtRisk'] ?? null,
+            ];
         }
     }
     return [];
@@ -172,7 +178,7 @@ foreach ([$gdS1, $gdS2, $gdS3] as $gdPerson) {
 }
 $gdPublishedBefore = [$gdGradeDb($gdS1['enrollmentId']), $gdGradeDb($gdS2['enrollmentId'])];
 $gdStudentBefore = $gdStudentView($gdA, $gdTokenStudent);
-expect_true(($gdStudentBefore['grade'] ?? null) !== null && ($gdStudentBefore['midterm'] ?? null) === null, 'Open setup: the Student sees a submitted grade and retired midterm evaluation');
+expect_true(($gdStudentBefore['grade'] ?? null) !== null && ($gdStudentBefore['midterm'] ?? null) !== null && ($gdStudentBefore['midtermPublished'] ?? null) === false && ($gdStudentBefore['midtermIsAtRisk'] ?? null) === false, 'Open setup: the Student sees a submitted grade, computed Midterm percentage, and retired Midterm advisory');
 $gdLogBefore = $gdStudentLogStatus($gdA['records']['One'], $gdTokenStudent);
 expect_same('present', $gdLogBefore, 'Open setup: the Student sees the present attendance record');
 $gdFacultyGradeBefore = $gdFacultyGrade($gdA, 'One', $gdTokenFa);

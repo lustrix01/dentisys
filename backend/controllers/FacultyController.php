@@ -3913,12 +3913,28 @@ function handle_faculty_assessments_save(): void
             if ($attendanceSessionDate !== null && $attendanceSessionCode !== null) {
                 $sessionStmt = $pdo->prepare(
                     "SELECT 1
-                     FROM attendance_records ar
-                     JOIN enrollments e ON e.enrollment_id = ar.enrollment_id
-                     WHERE e.cs_id = ? AND ar.session_date = ? AND ar.session_code = ?
-                     LIMIT 1"
+                       FROM attendance_sessions s
+                      WHERE s.cs_id = ? AND s.session_date = ? AND s.session_code = ?
+                        AND s.status <> 'revoked'
+                     UNION ALL
+                     SELECT 1
+                       FROM attendance_records ar
+                       JOIN enrollments e ON e.enrollment_id = ar.enrollment_id
+                      WHERE e.cs_id = ? AND ar.session_date = ? AND ar.session_code = ?
+                        AND NOT EXISTS (
+                            SELECT 1
+                              FROM attendance_sessions rs
+                             WHERE rs.cs_id = e.cs_id
+                               AND rs.session_date = ar.session_date
+                               AND rs.session_code = ar.session_code
+                               AND rs.status = 'revoked'
+                        )
+                      LIMIT 1"
                 );
-                $sessionStmt->execute([$csId, $attendanceSessionDate, $attendanceSessionCode]);
+                $sessionStmt->execute([
+                    $csId, $attendanceSessionDate, $attendanceSessionCode,
+                    $csId, $attendanceSessionDate, $attendanceSessionCode,
+                ]);
                 if (!$sessionStmt->fetchColumn()) {
                     $pdo->rollBack();
                     safe_error_response('Attendance session is not available for the assessment class.', 422);
@@ -5647,6 +5663,57 @@ function handle_faculty_attendance_sheet_get(): void
         json_response(['status' => 'ok', 'sheet' => $sheet], 200);
     } catch (\Throwable $e) {
         error_log('Faculty attendance sheet error: ' . sanitize_for_log($e));
+        safe_error_response('Internal server error.', 500);
+    }
+}
+
+/** Non-revoked attendance sessions for one of the Faculty's own classes (live linkage selector). */
+function handle_faculty_attendance_sessions_get(): void
+{
+    try {
+        $config = app_config();
+        $pdo = create_pdo($config);
+        $authCtx = faculty_verify_auth($pdo, $config);
+        $csId = faculty_attendance_positive_int(faculty_attendance_query_value(is_array($_GET ?? null) ? $_GET : [], 'csId'));
+        if ($csId === null) {
+            faculty_attendance_error_response('csId is required.', 422, 'VALIDATION_ERROR');
+            return;
+        }
+        $classStmt = $pdo->prepare(
+            "SELECT cs_id
+               FROM class_sections
+              WHERE cs_id = ?
+                AND instructor_user_id = ?
+                AND (archive_reason IS NULL OR archive_reason = 'finished')"
+        );
+        $classStmt->execute([$csId, $authCtx['user_id']]);
+        if (!$classStmt->fetchColumn()) {
+            faculty_attendance_error_response('Class section is not assigned to this Faculty member.', 403, 'FACULTY_SECTION_ACCESS_DENIED');
+            return;
+        }
+        attendance_sessions_end_overdue($pdo, $config, attendance_session_request_context());
+        $stmt = $pdo->prepare(
+            "SELECT session_id, cs_id, session_date, session_code, status, opening_time, class_end_time
+               FROM attendance_sessions
+              WHERE cs_id = ? AND status <> 'revoked'
+              ORDER BY session_date DESC, started_at DESC, session_id DESC"
+        );
+        $stmt->execute([$csId]);
+        $sessions = array_map(
+            static fn(array $row): array => [
+                'sessionId' => (string) $row['session_id'],
+                'classId' => (string) $row['cs_id'],
+                'date' => (string) $row['session_date'],
+                'sessionCode' => (string) $row['session_code'],
+                'status' => (string) $row['status'],
+                'openingTime' => $row['opening_time'] !== null ? (string) $row['opening_time'] : null,
+                'classEndTime' => $row['class_end_time'] !== null ? (string) $row['class_end_time'] : null,
+            ],
+            $stmt->fetchAll(PDO::FETCH_ASSOC)
+        );
+        json_response(['status' => 'ok', 'sessions' => $sessions], 200);
+    } catch (\Throwable $e) {
+        error_log('Faculty attendance sessions error: ' . sanitize_for_log($e));
         safe_error_response('Internal server error.', 500);
     }
 }

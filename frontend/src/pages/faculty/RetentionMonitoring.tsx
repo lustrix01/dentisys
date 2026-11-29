@@ -1228,8 +1228,8 @@ export const RetentionMonitoring: React.FC = () => {
                       <th scope="col" className="whitespace-nowrap pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4" aria-sort={ariaSort(midSort, 'student')}><SortableHeader label="Student" sortKey="student" sort={midSort} onSort={setMidSort} /></th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 text-right dark:border-slate-800 xl:px-4" aria-sort={ariaSort(midSort, 'grade')}><SortableHeader label="Final Midterm Grade" sortKey="grade" sort={midSort} onSort={setMidSort} align="right" /></th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 dark:border-slate-800 xl:px-4">Class</th>
-                      <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 dark:border-slate-800 xl:px-4">Risk Standing</th>
-                      <th scope="col" className="whitespace-nowrap pl-2 pr-3.5 py-2.5 xl:pl-4 xl:pr-5">Status</th>
+                      <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 text-center dark:border-slate-800 xl:px-4">Risk Standing</th>
+                      <th scope="col" className="whitespace-nowrap pl-2 pr-3.5 py-2.5 text-center xl:pl-4 xl:pr-5">Status</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1254,12 +1254,12 @@ export const RetentionMonitoring: React.FC = () => {
                           )}
                         </td>
                         <td className="whitespace-nowrap border-l border-slate-100 px-2 py-3 font-medium text-slate-700 dark:border-slate-800/80 dark:text-slate-200 xl:px-4">{record.className}</td>
-                        <td className="whitespace-nowrap border-l border-slate-100 px-2 py-3 dark:border-slate-800/80 xl:px-4">
+                        <td className="whitespace-nowrap border-l border-slate-100 px-2 py-3 text-center dark:border-slate-800/80 xl:px-4">
                           {isMidtermAtRisk(record) && (
                             <span className="inline-flex rounded-full px-2 py-1 text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300">At risk</span>
                           )}
                         </td>
-                        <td className="whitespace-nowrap pl-2 pr-3.5 py-3 xl:pl-4 xl:pr-5">
+                        <td className="whitespace-nowrap pl-2 pr-3.5 py-3 text-center xl:pl-4 xl:pr-5">
                           <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60">
                             {watchlistStatusText(record)}
                           </span>
@@ -1349,7 +1349,7 @@ export const RetentionMonitoring: React.FC = () => {
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-1 py-2.5 dark:border-slate-800 lg:px-2 xl:px-4">Student No.</th>
                       <th scope="col" className="whitespace-nowrap px-1 py-2.5 lg:px-2 xl:px-4">Subject</th>
                       <th scope="col" className="whitespace-nowrap px-1 py-2.5 lg:px-2 xl:px-4">Class</th>
-                      <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-1 py-2.5 dark:border-slate-800 lg:px-2 xl:px-4" aria-sort={ariaSort(watchSort, 'state')}><SortableHeader label="State" sortKey="state" sort={watchSort} onSort={setWatchSort} /></th>
+                      <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-1 py-2.5 text-center dark:border-slate-800 lg:px-2 xl:px-4" aria-sort={ariaSort(watchSort, 'state')}><SortableHeader label="State" sortKey="state" sort={watchSort} onSort={setWatchSort} align="center" /></th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-1 pr-2 py-2.5 text-right dark:border-slate-800 lg:pl-2 lg:pr-3.5 xl:pl-4 xl:pr-5">Actions</th>
                     </tr>
                   </thead>
@@ -1364,7 +1364,7 @@ export const RetentionMonitoring: React.FC = () => {
                         <td className="whitespace-nowrap border-l border-slate-100 px-1 py-3 font-bold text-clinical-800 dark:border-slate-800/80 dark:text-clinical-300 lg:px-2 xl:px-4">{textOrUnavailable(record.studentNumber, 'Student number unavailable')}</td>
                         <td className="whitespace-nowrap px-1 py-3 font-bold text-clinical-800 dark:text-clinical-300 lg:px-2 xl:px-4">{textOrUnavailable(record.subjectCode, 'Subject code unavailable')}</td>
                         <td className="whitespace-nowrap px-1 py-3 font-medium text-slate-700 dark:text-slate-200 lg:px-2 xl:px-4">{textOrUnavailable(record.className, `Class name unavailable (${record.classId})`)}</td>
-                        <td className="whitespace-nowrap border-l border-slate-100 px-1 py-3 dark:border-slate-800/80 lg:px-2 xl:px-4">
+                        <td className="whitespace-nowrap border-l border-slate-100 px-1 py-3 text-center dark:border-slate-800/80 lg:px-2 xl:px-4">
                           <button type="button" onClick={() => openPolicyProgression(record)} className="inline-flex items-center gap-1 rounded-full transition-colors hover:ring-2 hover:ring-emerald-300 lg:gap-1.5" title="View retention policy progression"><span>{renderStatusBadge(record.state)}</span><ChevronRight className="h-3 w-3 text-slate-400" /></button>
                         </td>
                         <td className="whitespace-nowrap border-l border-slate-100 pl-1 pr-2 py-2 text-right dark:border-slate-800/80 lg:pl-2 lg:pr-3.5 xl:pl-4 xl:pr-5">
@@ -1452,7 +1452,7 @@ export const RetentionMonitoring: React.FC = () => {
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-1.5 py-2.5 text-right dark:border-slate-800 lg:px-2 xl:px-4">Original Grade</th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-1.5 py-2.5 dark:border-slate-800 lg:px-2 xl:px-4">Subject / Class</th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-1.5 py-2.5 text-right dark:border-slate-800 lg:px-2 xl:px-4">Attempts</th>
-                      <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-1.5 py-2.5 dark:border-slate-800 lg:px-2 xl:px-4" aria-sort={ariaSort(remSort, 'stage')}><SortableHeader label="Current Stage" sortKey="stage" sort={remSort} onSort={setRemSort} /></th>
+                      <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-1.5 py-2.5 text-center dark:border-slate-800 lg:px-2 xl:px-4" aria-sort={ariaSort(remSort, 'stage')}><SortableHeader label="Current Stage" sortKey="stage" sort={remSort} onSort={setRemSort} align="center" /></th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-1.5 pr-2.5 py-2.5 text-right dark:border-slate-800 lg:pl-2 lg:pr-3.5 xl:pl-4 xl:pr-5">Actions</th>
                     </tr>
                   </thead>
@@ -1479,10 +1479,10 @@ export const RetentionMonitoring: React.FC = () => {
                           <td className="whitespace-nowrap border-l border-slate-100 px-1.5 py-3 text-right font-bold tabular-nums text-slate-800 dark:border-slate-800/80 dark:text-slate-200 lg:px-2 xl:px-4">
                             Attempt {activeAttemptNumber}
                           </td>
-                          <td className="border-l border-slate-100 px-1.5 py-3 dark:border-slate-800/80 lg:px-2 xl:px-4">
+                          <td className="border-l border-slate-100 px-1.5 py-3 text-center dark:border-slate-800/80 lg:px-2 xl:px-4">
                             {renderRemedialStageBadge(row.progression.stage)}
                           </td>
-                          <td className="whitespace-nowrap border-l border-slate-100 pl-1.5 pr-2.5 py-2 dark:border-slate-800/80 lg:pl-2 lg:pr-3.5 xl:pl-4 xl:pr-5">
+                          <td className="whitespace-nowrap border-l border-slate-100 pl-1.5 pr-2.5 py-2 text-right dark:border-slate-800/80 lg:pl-2 lg:pr-3.5 xl:pl-4 xl:pr-5">
                             {renderRemedialActions(row, false)}
                           </td>
                         </tr>

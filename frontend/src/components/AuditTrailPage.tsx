@@ -513,7 +513,7 @@ export const AuditTrailPage: React.FC<Props> = ({ role, title, accent, superadmi
                     <th className="px-2 py-2.5 xl:px-4">What</th>
                     <th className="border-l border-slate-200/70 px-2 py-2.5 dark:border-slate-800 xl:px-4">Record</th>
                     <th className="px-2 py-2.5 xl:px-4">Change</th>
-                    <th className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 text-right dark:border-slate-800 xl:pl-4 xl:pr-5">Status</th>
+                    <th className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 text-center dark:border-slate-800 xl:pl-4 xl:pr-5">Status</th>
                   </tr>
                 </thead>
                 {groups.map(group => (
@@ -542,7 +542,7 @@ export const AuditTrailPage: React.FC<Props> = ({ role, title, accent, superadmi
                               </button>
                             )}
                           </td>
-                          <td className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-3 text-right dark:border-slate-800 xl:pl-4 xl:pr-5">
+                          <td className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-3 text-center dark:border-slate-800 xl:pl-4 xl:pr-5">
                             <StatusBadge status={entry.status} />
                             <button type="button" onClick={() => setSelected(entry)} aria-label="View audit log details" title="View audit log details" className="ml-2 inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-100 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-200 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700">
                               <Eye className="h-4 w-4" />

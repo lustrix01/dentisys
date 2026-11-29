@@ -422,10 +422,22 @@ export const RetentionMonitoring: React.FC = () => {
                   <h3 className="font-bold text-slate-800 dark:text-slate-100"><span className="font-mono text-blue-600 dark:text-blue-400">{cls.courseCode}</span> · {cls.courseName}</h3>
                   <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">{[courseKind(cls), `${cls.units} Units`, cls.instructorName || 'Faculty'].filter(Boolean).join(' · ')}</p>
                   <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2">
-                    <div><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Midterm</dt><dd className="mt-0.5 font-semibold">{cls.midtermEvaluation?.complete ? <>{cls.midtermEvaluation.percentage !== null ? `${cls.midtermEvaluation.percentage.toFixed(1)}%` : '—'}{cls.midtermEvaluation.isAtRisk && <span className="ml-1 text-[10px] text-amber-700 dark:text-amber-300">At risk</span>}</> : <span className="italic text-slate-500">Pending</span>}</dd></div>
+                    <div><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Midterm</dt><dd className="mt-0.5 font-semibold">{cls.midtermEvaluation?.complete ? <>{cls.midtermEvaluation.percentage !== null ? `${cls.midtermEvaluation.percentage.toFixed(1)}%` : '—'}{cls.midtermEvaluation.isAtRisk && <span className="ml-1 text-[10px] text-amber-700 dark:text-amber-300">At risk</span>}</> : cls.grade !== null ? <span className="text-slate-400 dark:text-slate-500">—</span> : <span className="italic text-slate-500">Pending</span>}</dd></div>
                     <div><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Final Grade</dt><dd className="mt-0.5"><GradePill grade={cls.grade} percentage={cls.percentage} /></dd></div>
-                    <div className="col-span-2"><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Standing</dt><dd className="mt-0.5 flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${!isPending && isAtRisk ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : !isPending ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}`}>{isPending ? 'In progress' : isAtRisk ? 'Deficient' : 'Cleared'}</span>{hasRemedial && <button type="button" onClick={() => setActiveTab('remedials')} className="font-bold text-rose-600 underline">View exam</button>}</dd></div>
+                    <div className="col-span-2"><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Standing</dt><dd className="mt-0.5 flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${!isPending && isAtRisk ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : !isPending ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}`}>{isPending ? 'In progress' : isAtRisk ? 'Deficient' : 'Cleared'}</span></dd></div>
                   </dl>
+                  {hasRemedial && (
+                    <div className="mt-2.5 flex justify-end border-t border-slate-200/70 pt-2 dark:border-slate-800/80">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('remedials')}
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-200/80 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-700 transition-colors hover:border-rose-300 hover:bg-rose-100 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:border-rose-700 dark:hover:bg-rose-950/70 cursor-pointer"
+                      >
+                        <Calendar className="h-3.5 w-3.5 shrink-0" />
+                        <span>View exam</span>
+                      </button>
+                    </div>
+                  )}
                 </article>
               );
             })}
@@ -437,13 +449,14 @@ export const RetentionMonitoring: React.FC = () => {
                   <th className="py-3 px-4" aria-sort={ariaSort(courseSort, 'course')}><SortableHeader label="Course" sortKey="course" sort={courseSort} onSort={setCourseSort} /></th>
                   <th className="py-3 px-4 text-center">Midterm</th>
                   <th className="py-3 px-4 text-center">Final Grade</th>
-                  <th className="py-3 px-4">Standing</th>
+                  <th className="py-3 px-4 text-center">Standing</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
                 {currentRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={4}>
+                    <td colSpan={5}>
                       <div className="px-6 py-14 text-center">
                         <BookOpen className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600" />
                         <h3 className="mt-3 text-sm font-bold text-slate-800 dark:text-slate-100">No courses enrolled for the active term.</h3>
@@ -486,6 +499,8 @@ export const RetentionMonitoring: React.FC = () => {
                                 </span>
                               )}
                             </div>
+                          ) : cls.grade !== null ? (
+                            <span className="text-slate-400 dark:text-slate-500">—</span>
                           ) : (
                             <span className="text-slate-500 dark:text-slate-400 italic">Pending</span>
                           )}
@@ -495,8 +510,8 @@ export const RetentionMonitoring: React.FC = () => {
                           <GradePill grade={cls.grade} percentage={cls.percentage} />
                         </td>
 
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-2">
+                        <td className="py-3.5 px-4 text-center">
+                          <div className="flex items-center justify-center gap-2">
                             <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                               !isPending && isAtRisk
                                 ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
@@ -506,16 +521,22 @@ export const RetentionMonitoring: React.FC = () => {
                             }`}>
                               {(isPending ? 'In progress' : isAtRisk ? 'Deficient' : 'Cleared')}
                             </span>
-                            {hasRemedial && (
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab('remedials')}
-                                className="text-[10px] font-bold text-rose-600 underline cursor-pointer"
-                              >
-                                View exam
-                              </button>
-                            )}
                           </div>
+                        </td>
+
+                        <td className="py-3 px-4 text-right">
+                          {hasRemedial ? (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('remedials')}
+                              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-200/80 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 transition-colors hover:border-rose-300 hover:bg-rose-100 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:border-rose-700 dark:hover:bg-rose-950/70 cursor-pointer"
+                            >
+                              <Calendar className="h-3.5 w-3.5 shrink-0" />
+                              <span>View exam</span>
+                            </button>
+                          ) : (
+                            <span className="text-slate-400 dark:text-slate-500">—</span>
+                          )}
                         </td>
                       </tr>
                     );

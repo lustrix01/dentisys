@@ -407,6 +407,7 @@ export const AttendanceMonitoring: React.FC = () => {
   const [locatingEdit, setLocatingEdit] = useState(false);
   const [submittingEdit, setSubmittingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [editNotEditable, setEditNotEditable] = useState(false);
   const [editOverlaps, setEditOverlaps] = useState<BookingOverlap[] | null>(null);
 
   const attendanceWritePending = savingStudentId !== null || bulkMarking || submittingCorrection
@@ -757,6 +758,7 @@ export const AttendanceMonitoring: React.FC = () => {
     setEditLocation(location);
     setShowEditMap(false);
     setEditError(null);
+    setEditNotEditable(false);
     setIsEditSessionOpen(true);
   };
 
@@ -768,6 +770,11 @@ export const AttendanceMonitoring: React.FC = () => {
 
   const saveSessionEdit = async (confirmOverlap: boolean) => {
     if (!editingSession || !editOriginal) return;
+    if (editingSession.status !== 'scheduled' || editNotEditable) {
+      setEditNotEditable(true);
+      setEditError('Only scheduled sessions can be edited.');
+      return;
+    }
     if (!editRoom.trim()) { setEditError('Choose a room or type the place where the session happens.'); return; }
     const retired = retiredRoomError(rooms, editRoom);
     if (retired) { setEditError(retired); return; }
@@ -830,7 +837,14 @@ export const AttendanceMonitoring: React.FC = () => {
       const found = overlapsFrom(err, 'SESSION_OVERLAP');
       if (found) { setEditOverlaps(found); return; }
       setEditOverlaps(null);
-      setEditError(err instanceof Error ? err.message : 'Could not update the attendance session.');
+      const errCode = typeof (err as { code?: unknown })?.code === 'string' ? (err as { code: string }).code : undefined;
+      const errMsg = err instanceof Error ? err.message : 'Could not update the attendance session.';
+      if (errCode === 'ATTENDANCE_SESSION_NOT_EDITABLE' || /only scheduled sessions can be edited/i.test(errMsg)) {
+        setEditNotEditable(true);
+        setEditError('Only scheduled sessions can be edited.');
+        return;
+      }
+      setEditError(errMsg);
     } finally {
       setSubmittingEdit(false);
       finishWorksheetMutation(writeScope);
@@ -1053,7 +1067,7 @@ export const AttendanceMonitoring: React.FC = () => {
         <button
           type="button"
           onClick={() => openSecretaryRequest(pendingByRow[`${item.studentId}:${item.attendanceSessionId ?? ''}`])}
-          className="mt-1 block rounded-full border border-dashed border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 px-2.5 py-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-300 cursor-pointer"
+          className="mt-1 mx-auto block rounded-full border border-dashed border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 px-2.5 py-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-300 cursor-pointer"
         >
           Request pending
         </button>
@@ -1702,16 +1716,7 @@ export const AttendanceMonitoring: React.FC = () => {
           {!allSessionsHidden && (<>
           {/* Controls Bar: extra filters & bulk action (search and status filter live in the worksheet controls above) */}
           <div className="flex flex-col md:flex-row md:flex-wrap items-stretch md:items-center md:justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-            {worksheetIsReadOnly && !allSessionsHidden && (
-              <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-300 md:min-w-0 md:flex-1">
-                {selectedClassIsPast
-                  ? (isArchivedCurrentYear(selectedClass) ? 'Archived classes are view-only.' : 'Past school-year attendance is view-only.')
-                  : selectedDate > manilaDateToday() || worksheet.attendanceSession?.status === 'scheduled'
-                  ? 'Scheduled session: attendance opens at its chosen date/time in Asia/Manila.'
-                  : 'Choose a session to manage its attendance.'}
-              </p>
-            )}
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 md:ml-auto md:shrink-0">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
               <select
                 aria-label="Overridden"
                 value={overriddenFilter}
@@ -1733,18 +1738,27 @@ export const AttendanceMonitoring: React.FC = () => {
                 <option value="faculty">Faculty manual</option>
                 <option value="secretary">Secretary manual</option>
               </select>
-              {!revokedSessionOpen && (
+              {worksheetIsReadOnly && !allSessionsHidden && (
+                <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                  {selectedClassIsPast
+                    ? (isArchivedCurrentYear(selectedClass) ? 'Archived classes are view-only.' : 'Past school-year attendance is view-only.')
+                    : selectedDate > manilaDateToday() || worksheet.attendanceSession?.status === 'scheduled'
+                    ? 'Scheduled session: attendance opens at its chosen date/time in Asia/Manila.'
+                    : 'Choose a session to manage its attendance.'}
+                </p>
+              )}
+            </div>
+            {!revokedSessionOpen && (
               <button
                 type="button"
                 onClick={() => setIsBulkConfirmOpen(true)}
                 disabled={worksheetIsReadOnly || bulkMarking || worksheet.roster.every(r => r.status !== null)}
-                className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
+                className="w-full sm:w-auto md:ml-auto md:shrink-0 flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
               >
                 {bulkMarking ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                 <span>{bulkMarking ? 'Marking…' : 'Mark all unrecorded as present'}</span>
               </button>
-              )}
-            </div>
+            )}
           </div>
 
           {filteredRoster.length === 0 ? (
@@ -1762,7 +1776,7 @@ export const AttendanceMonitoring: React.FC = () => {
                       <th className="pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4" aria-sort={ariaSort(rosterSort, 'studentName')}><SortableHeader label="Student Details" sortKey="studentName" sort={rosterSort} onSort={setRosterSort} /></th>
                       <th className="border-l border-slate-200/70 px-2 py-2.5 dark:border-slate-800 xl:px-4">Check-In Time</th>
                       <th className="px-2 py-2.5 xl:px-4">Verification Method</th>
-                      <th className="px-2 py-2.5 xl:px-4" aria-sort={ariaSort(rosterSort, 'status')}><SortableHeader label="Attendance Status" sortKey="status" sort={rosterSort} onSort={setRosterSort} /></th>
+                      <th className="px-2 py-2.5 text-center xl:px-4" aria-sort={ariaSort(rosterSort, 'status')}><SortableHeader label="Attendance Status" sortKey="status" sort={rosterSort} onSort={setRosterSort} align="center" /></th>
                       <th className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 text-right dark:border-slate-800 xl:pl-4 xl:pr-5">Actions</th>
                     </tr>
                   </thead>
@@ -1797,7 +1811,7 @@ export const AttendanceMonitoring: React.FC = () => {
                         </td>
 
                         {/* Column 4: ATTENDANCE STATUS */}
-                        <td className="px-2 py-3 xl:px-4" data-testid="attendance-status">
+                        <td className="px-2 py-3 text-center xl:px-4" data-testid="attendance-status">
                           {statusChip(item)}
                         </td>
 
@@ -2185,21 +2199,25 @@ export const AttendanceMonitoring: React.FC = () => {
       )}
 
       {/* 7. Edit Session Modal */}
-      {isEditSessionOpen && editingSession && (
+      {isEditSessionOpen && editingSession && (() => {
+        const editLocked = editingSession.status !== 'scheduled' || editNotEditable;
+        const editAlertMessage = editLocked ? 'Only scheduled sessions can be edited.' : editError;
+        return (
         <Modal
           isOpen={isEditSessionOpen}
           onClose={() => {
             setIsEditSessionOpen(false);
             setEditingSession(null);
             setEditError(null);
+            setEditNotEditable(false);
           }}
           title={`Edit Attendance Session (${editingSession.sessionCode || ''})`}
         >
           <form onSubmit={handleUpdateSession} className="space-y-4 text-xs">
-            {editError && (
+            {editAlertMessage && (
               <div role="alert" className="flex items-start gap-3 rounded-xl border p-3 text-xs border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{editError}</span>
+                <span>{editAlertMessage}</span>
               </div>
             )}
 
@@ -2213,89 +2231,92 @@ export const AttendanceMonitoring: React.FC = () => {
               </p>
             </div>
 
-            <div>
-              <label htmlFor="edit-session-room" className="mb-1 block font-bold text-slate-700 dark:text-slate-300">Room or Session Location</label>
-              <RoomSelector
-                id="edit-session-room"
-                value={editRoom}
-                onChange={setEditRoom}
-                onPickRoom={picked => {
-                  // ATT-002: a picked room fills the location and radius; the geofence switch is left as it is.
-                  if (picked.latitude != null && picked.longitude != null) setEditLocation({ latitude: picked.latitude, longitude: picked.longitude });
-                  if (picked.radiusMeters != null) setEditGeofenceRadius(String(picked.radiusMeters));
-                }}
-                placeholder="Choose room"
-                fieldClassName="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-              <div className="mt-2"><RetiredRoomWarning rooms={rooms} names={[editRoom]} /></div>
-            </div>
-
-            <SessionTimeFields times={editTimes} onChange={setEditTimes} sessionDate={editingSession?.sessionDate ?? ''} openingLabel="Opening Time" accent="emerald" endHint="The session ends automatically at this time; unrecorded students are marked Absent." />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-                <input
-                  type="checkbox"
-                  checked={editBiometricRequired}
-                  onChange={(event) => setEditBiometricRequired(event.target.checked)}
-                  className="accent-emerald-600"
+            <fieldset disabled={editLocked || submittingEdit} className="space-y-4">
+              <div>
+                <label htmlFor="edit-session-room" className="mb-1 block font-bold text-slate-700 dark:text-slate-300">Room or Session Location</label>
+                <RoomSelector
+                  id="edit-session-room"
+                  value={editRoom}
+                  onChange={setEditRoom}
+                  onPickRoom={picked => {
+                    // ATT-002: a picked room fills the location and radius; the geofence switch is left as it is.
+                    if (picked.latitude != null && picked.longitude != null) setEditLocation({ latitude: picked.latitude, longitude: picked.longitude });
+                    if (picked.radiusMeters != null) setEditGeofenceRadius(String(picked.radiusMeters));
+                  }}
+                  placeholder="Choose room"
+                  fieldClassName="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 />
-                <span><strong className="block text-slate-700 dark:text-slate-200">Face biometric</strong><small className="text-slate-500 dark:text-slate-400">On: students check in with their face. Off: you mark attendance in the roll call.</small></span>
-              </label>
-              <label className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-                <input
-                  type="checkbox"
-                  checked={editGeofenceEnabled}
-                  onChange={(event) => setEditGeofenceEnabled(event.target.checked)}
-                  className="accent-emerald-600"
-                />
-                <span><strong className="block text-slate-700 dark:text-slate-200">Geofence</strong><small className="text-slate-500 dark:text-slate-400">Use a configured room radius</small></span>
-              </label>
-            </div>
-
-            {editGeofenceEnabled && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
-                <div className="flex items-center justify-between gap-3">
-                  <label className="block flex-1">
-                    <span className="mb-1 block font-bold text-slate-700 dark:text-slate-300">Allowed Radius (meters)</span>
-                    <input
-                      type="number"
-                      min={50}
-                      max={2000}
-                      value={editGeofenceRadius}
-                      onChange={(event) => setEditGeofenceRadius(cleanRadiusText(event.target.value))}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                    />
-                    <small className="mt-1 block text-[10px] text-slate-500 dark:text-slate-400">{RADIUS_HINT}</small>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleAcquireEditLocation}
-                    disabled={locatingEdit}
-                    className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-[11px] font-bold text-white disabled:opacity-50 cursor-pointer"
-                  >
-                    <Navigation className="w-3.5 h-3.5" />
-                    {locatingEdit ? 'Locating…' : 'Use device location'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowEditMap(shown => !shown)}
-                    className="mt-5 inline-flex items-center gap-1.5 rounded-xl border border-emerald-600 px-3 py-2.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer"
-                  >
-                    <MapPin className="w-3.5 h-3.5" />
-                    {showEditMap ? 'Hide map' : 'Pick on map'}
-                  </button>
-                </div>
-                {showEditMap && (
-                  <div className="mt-3">
-                    <LocationPicker value={editLocation} radiusMeters={parseRadius(editGeofenceRadius) ?? 100} onChange={setEditLocation} />
-                  </div>
-                )}
-                <p className="mt-2 text-[10px] text-slate-500 dark:text-slate-400">
-                  {editLocation ? `Location set: ${editLocation.latitude}, ${editLocation.longitude}` : 'Click "Pick on map" or "Use device location" to set room coordinates.'}
-                </p>
+                <div className="mt-2"><RetiredRoomWarning rooms={rooms} names={[editRoom]} /></div>
               </div>
-            )}
+
+              <SessionTimeFields times={editTimes} onChange={setEditTimes} sessionDate={editingSession?.sessionDate ?? ''} openingLabel="Opening Time" accent="emerald" endHint="The session ends automatically at this time; unrecorded students are marked Absent." />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={editBiometricRequired}
+                    onChange={(event) => setEditBiometricRequired(event.target.checked)}
+                    className="accent-emerald-600"
+                  />
+                  <span><strong className="block text-slate-700 dark:text-slate-200">Face biometric</strong><small className="text-slate-500 dark:text-slate-400">On: students check in with their face. Off: you mark attendance in the roll call.</small></span>
+                </label>
+                <label className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={editGeofenceEnabled}
+                    onChange={(event) => setEditGeofenceEnabled(event.target.checked)}
+                    className="accent-emerald-600"
+                  />
+                  <span><strong className="block text-slate-700 dark:text-slate-200">Geofence</strong><small className="text-slate-500 dark:text-slate-400">Use a configured room radius</small></span>
+                </label>
+              </div>
+
+              {editGeofenceEnabled && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="block flex-1">
+                      <span className="mb-1 block font-bold text-slate-700 dark:text-slate-300">Allowed Radius (meters)</span>
+                      <input
+                        type="number"
+                        min={50}
+                        max={2000}
+                        value={editGeofenceRadius}
+                        onChange={(event) => setEditGeofenceRadius(cleanRadiusText(event.target.value))}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                      <small className="mt-1 block text-[10px] text-slate-500 dark:text-slate-400">{RADIUS_HINT}</small>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleAcquireEditLocation}
+                      disabled={locatingEdit || editLocked}
+                      className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-[11px] font-bold text-white disabled:opacity-50 cursor-pointer"
+                    >
+                      <Navigation className="w-3.5 h-3.5" />
+                      {locatingEdit ? 'Locating…' : 'Use device location'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowEditMap(shown => !shown)}
+                      disabled={editLocked}
+                      className="mt-5 inline-flex items-center gap-1.5 rounded-xl border border-emerald-600 px-3 py-2.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 disabled:opacity-50 cursor-pointer"
+                    >
+                      <MapPin className="w-3.5 h-3.5" />
+                      {showEditMap ? 'Hide map' : 'Pick on map'}
+                    </button>
+                  </div>
+                  {showEditMap && (
+                    <div className="mt-3">
+                      <LocationPicker value={editLocation} radiusMeters={parseRadius(editGeofenceRadius) ?? 100} onChange={setEditLocation} />
+                    </div>
+                  )}
+                  <p className="mt-2 text-[10px] text-slate-500 dark:text-slate-400">
+                    {editLocation ? `Location set: ${editLocation.latitude}, ${editLocation.longitude}` : 'Click "Pick on map" or "Use device location" to set room coordinates.'}
+                  </p>
+                </div>
+              )}
+            </fieldset>
 
             <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
               <button
@@ -2304,6 +2325,7 @@ export const AttendanceMonitoring: React.FC = () => {
                   setIsEditSessionOpen(false);
                   setEditingSession(null);
                   setEditError(null);
+                  setEditNotEditable(false);
                 }}
                 disabled={submittingEdit}
                 className="rounded-xl bg-slate-100 px-4 py-2 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200 disabled:opacity-50 cursor-pointer"
@@ -2312,7 +2334,7 @@ export const AttendanceMonitoring: React.FC = () => {
               </button>
               <button
                 type="submit"
-                disabled={submittingEdit}
+                disabled={submittingEdit || editLocked}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 font-bold text-white shadow-md shadow-emerald-600/20 disabled:opacity-50 cursor-pointer"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -2321,7 +2343,8 @@ export const AttendanceMonitoring: React.FC = () => {
             </div>
           </form>
         </Modal>
-      )}
+        );
+      })()}
 
       {/* 8. Dedicated Session Management Modal (Current Session & Upcoming Sessions) */}
       {isSessionModalOpen && (
@@ -2556,16 +2579,18 @@ export const AttendanceMonitoring: React.FC = () => {
 
                     {/* Quick Session Actions */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditSession(liveCurrentSession)}
-                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-2xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold transition-colors shadow-xs cursor-pointer dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-200 dark:border-slate-700"
-                      >
-                        <Pencil className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300" />
-                        <span>Edit session parameters</span>
-                      </button>
+                      {liveCurrentSession.status === 'scheduled' && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditSession(liveCurrentSession)}
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-2xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold transition-colors shadow-xs cursor-pointer dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-200 dark:border-slate-700"
+                        >
+                          <Pencil className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300" />
+                          <span>Edit session parameters</span>
+                        </button>
+                      )}
 
-                      <div className="flex items-center justify-end gap-2 w-full sm:w-auto">
+                      <div className="flex items-center justify-end gap-2 w-full sm:w-auto sm:ml-auto">
                         {liveCurrentSession.status === 'active' && (
                           <button
                             type="button"

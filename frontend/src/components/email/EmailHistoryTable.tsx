@@ -115,7 +115,7 @@ export const EmailHistoryTable: React.FC<EmailHistoryTableProps> = ({
               <tr>
                 <th scope="col" className="pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4">Action</th>
                 <th scope="col" className="px-2 py-2.5 xl:px-4">Recipients</th>
-                <th scope="col" className="border-l border-slate-200/70 px-2 py-2.5 dark:border-slate-800 xl:px-4">Status</th>
+                <th scope="col" className="border-l border-slate-200/70 px-2 py-2.5 text-center dark:border-slate-800 xl:px-4">Status</th>
                 <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 text-right dark:border-slate-800 xl:pl-4 xl:pr-5">Date Sent</th>
               </tr>
             </thead>
@@ -144,8 +144,8 @@ export const EmailHistoryTable: React.FC<EmailHistoryTableProps> = ({
                           <span>{recipientsLabel(action.recipients)}</span>
                         </div>
                       </td>
-                      <td className="border-l border-slate-100 px-2 py-3 dark:border-slate-800/80 xl:px-4">
-                        <div className="flex flex-wrap gap-1">
+                      <td className="border-l border-slate-100 px-2 py-3 text-center dark:border-slate-800/80 xl:px-4">
+                        <div className="flex flex-wrap justify-center gap-1">
                           {summarizeStatuses(action.recipients).map(({ status, count }) => (
                             <span key={status} className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${statusChipClass(status)}`}>
                               {count} {status.toLowerCase()}

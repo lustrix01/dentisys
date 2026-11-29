@@ -50,7 +50,7 @@ const KNOWN_API_PATHS = new Set([
   '/api/secretary/attendance/session', '/api/secretary/attendance/session/active', '/api/secretary/attendance/session/end',
   '/api/secretary/profile', '/api/secretary/settings',
   '/api/faculty/dashboard/kpis', '/api/faculty/students', '/api/faculty/assessments', '/api/faculty/assessments/delete',
-  '/api/faculty/scores', '/api/faculty/grades/compute', '/api/faculty/attendance', '/api/faculty/attendance/session',
+  '/api/faculty/scores', '/api/faculty/grades/compute', '/api/faculty/attendance', '/api/faculty/attendance/session', '/api/faculty/attendance/sessions',
   '/api/faculty/attendance/override', '/api/faculty/retention', '/api/faculty/retention/remedial',
   '/api/faculty/profile', '/api/faculty/settings', '/api/faculty/send-email', '/api/faculty/email-logs', '/api/faculty/reports/summary',
   '/api/faculty/classes', '/api/faculty/courses', '/api/faculty/classes/available-students', '/api/faculty/classes/enroll',
@@ -74,7 +74,7 @@ const GET_ONLY_API_PATHS = new Set([
   '/api/secretary/dashboard/kpis', '/api/secretary/attendance', '/api/secretary/attendance/session/active', '/api/secretary/profile', '/api/secretary/settings',
   '/api/secretary/activity', '/api/faculty/activity',
   '/api/faculty/dashboard/kpis', '/api/faculty/students', '/api/faculty/assessments',
-  '/api/faculty/attendance', '/api/faculty/email-logs', '/api/faculty/reports/summary', '/api/faculty/courses', '/api/faculty/retention',
+  '/api/faculty/attendance', '/api/faculty/attendance/sessions', '/api/faculty/email-logs', '/api/faculty/reports/summary', '/api/faculty/courses', '/api/faculty/retention',
   '/api/faculty/classes/available-students',
   '/api/student/dashboard', '/api/student/classes', '/api/student/retention',
   '/api/student/attendance/logs', '/api/student/attendance/sessions/active', '/api/student/attendance/sessions/upcoming',
@@ -256,6 +256,7 @@ function responseFor(pathname: string, method: string): unknown {
   if (pathname === '/api/student/join-requests' || pathname === '/api/faculty/classes/join/requests') return { status: 'ok', requests: [] };
   if (pathname === '/api/faculty/classes/join') return { status: 'ok', csId: 1, code: 'K7M-4QX', link: 'http://localhost/student/classes?join=K7M4QX', enabled: true, open: true, autoApprove: false };
   if (pathname === '/api/faculty/classes/auto-sessions') return { status: 'ok', enabled: false, biometricRequired: true, geofenceEnabled: false, geofenceRadius: 100, missingRoomLocations: [] };
+  if (pathname === '/api/faculty/attendance/sessions') return { status: 'ok', sessions: [] };
   if (pathname === '/api/student/retention') return { status: 'ok', retention: { records: [], atRiskCount: 0, hasPendingGrades: false } };
   if (pathname === '/api/student/attendance/logs') return { status: 'ok', records: [], total: 0 };
   if (pathname === '/api/student/attendance/sessions/active') return { status: 'ok', activeSession: null };

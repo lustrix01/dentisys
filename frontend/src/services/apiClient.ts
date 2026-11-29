@@ -1318,6 +1318,23 @@ export function overrideFacultyAttendanceApi(data: {
   return request('POST', '/faculty/attendance/override', data);
 }
 
+export interface FacultyAttendanceSessionOption {
+  sessionId: string;
+  classId: string;
+  date: string;
+  sessionCode: string;
+  status: string;
+  openingTime: string | null;
+  classEndTime: string | null;
+}
+
+export function getFacultyAttendanceSessionsApi(csId: string | number): Promise<{
+  status: string;
+  sessions: FacultyAttendanceSessionOption[];
+}> {
+  return request('GET', `/faculty/attendance/sessions?csId=${encodeURIComponent(String(csId))}`);
+}
+
 export function createFacultyAttendanceSessionApi(data: {
   csId?: number;
   classSectionId?: number;

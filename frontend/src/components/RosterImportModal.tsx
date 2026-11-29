@@ -25,6 +25,7 @@ import {
   ParsedRosterStudent,
   parseCSVRoster,
   validateRosterStudents,
+  sortRosterPreviewRows,
   compareRosterHeader,
   findClassMatchingHeader,
   termForHeader,
@@ -117,6 +118,7 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
   const [isImporting, setIsImporting] = useState(false);
   const [importProgress, setImportProgress] = useState<{ current: number; total: number; name: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewListRef = useRef<HTMLDivElement>(null);
   const parseSequence = useRef(0);
   const runtime = useRuntimeConfig();
   const [targetReviewed, setTargetReviewed] = useState(false);
@@ -465,7 +467,7 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
       s.email.toLowerCase().includes(q)
     );
   });
-  const orderedPreview = [...filteredPreview].sort((a, b) => Number(b.status === 'error') - Number(a.status === 'error'));
+  const orderedPreview = sortRosterPreviewRows(filteredPreview);
   // Bulk selection covers the rows on screen. Rows with errors, ambiguous name splits or possible cross-outs are never
   // bulk-ticked: the Faculty ticks those one by one after checking the PDF (IMP-001).
   const filterActive = searchFilter.trim().length > 0;
@@ -488,6 +490,9 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
     setParsedStudents(previous => previous.map(student => selectableKeys.has(student.tempKey)
       ? { ...student, included: selected, reviewed: selected }
       : student));
+    if (selected && previewListRef.current) {
+      previewListRef.current.scrollTop = 0;
+    }
   };
 
   return (
@@ -764,7 +769,7 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
             )}
             <p className="text-xs text-amber-700 dark:text-amber-300">Check student names and exclusions against the original file before importing. Names that could be split more than one way are flagged on their row. Red strike-throughs are flagged; other colors may not be detected.</p>
             <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-300">{leftText && `Left for you to tick after checking the file: ${leftText}.`}</p>
-            <div role="table" aria-label="Student roster preview" className="max-h-96 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/30">
+            <div ref={previewListRef} role="table" aria-label="Student roster preview" className="max-h-96 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/30">
               <div role="rowgroup" className="divide-y divide-slate-200 dark:divide-slate-800">
                 {orderedPreview.map(st => (
                   <div role="row" key={st.tempKey} className="grid grid-cols-2 gap-x-3 gap-y-2.5 bg-white p-4 transition-colors hover:bg-emerald-50/40 dark:bg-slate-900 dark:hover:bg-slate-800/50 sm:grid-cols-6 lg:grid-cols-12 lg:gap-x-4">

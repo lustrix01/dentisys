@@ -1051,7 +1051,7 @@ export const Reports: React.FC = () => {
                         {isLectureLaboratoryMode && <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-right xl:px-4">Finals Laboratory</th>}
                         <th scope="col" className={`whitespace-nowrap px-2 py-2.5 text-right xl:px-4 ${!isLectureLaboratoryMode ? 'border-l border-slate-200/70 dark:border-slate-800' : ''}`}>{isLectureLaboratoryMode ? 'Finals' : 'Final'}</th>
                         <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 text-right dark:border-slate-800 xl:px-4" aria-sort={ariaSort(gradeSort, 'grade')}><SortableHeader label="Grade" sortKey="grade" sort={gradeSort} onSort={setGradeSort} align="right" /></th>
-                        <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 dark:border-slate-800 xl:pl-4 xl:pr-5">Remarks</th>
+                        <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 text-center dark:border-slate-800 xl:pl-4 xl:pr-5">Remarks</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1075,7 +1075,7 @@ export const Reports: React.FC = () => {
                             <td className="whitespace-nowrap border-l border-slate-100 px-2 py-3 text-right font-extrabold tabular-nums text-sm text-slate-800 dark:border-slate-800/80 dark:text-slate-100 xl:px-4">
                               {renderCourseGrade(evaluation)}
                             </td>
-                            <td className="border-l border-slate-100 pl-2 pr-3.5 py-3 dark:border-slate-800/80 xl:pl-4 xl:pr-5">
+                            <td className="border-l border-slate-100 pl-2 pr-3.5 py-3 text-center dark:border-slate-800/80 xl:pl-4 xl:pr-5">
                               {renderRemark(remark)}
                             </td>
                           </tr>
@@ -1194,7 +1194,7 @@ export const Reports: React.FC = () => {
                         <th scope="col" className="whitespace-nowrap pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4" aria-sort={ariaSort(retentionSort, 'name')}><SortableHeader label="Student Details" sortKey="name" sort={retentionSort} onSort={setRetentionSort} /></th>
                         <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 text-right dark:border-slate-800 xl:px-4" aria-sort={ariaSort(retentionSort, 'grade')}><SortableHeader label="Standing Grade" sortKey="grade" sort={retentionSort} onSort={setRetentionSort} align="right" /></th>
                         <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-right xl:px-4">Courses in Remedial</th>
-                        <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 dark:border-slate-800 xl:pl-4 xl:pr-5">Remedial Program Status</th>
+                        <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 text-center dark:border-slate-800 xl:pl-4 xl:pr-5">Remedial Program Status</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1218,11 +1218,11 @@ export const Reports: React.FC = () => {
                             <td className={`whitespace-nowrap px-2 py-3 text-right font-semibold tabular-nums xl:px-4 ${!retentionUnavailable && warnings.length > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
                               {retentionUnavailable ? 'Unavailable' : warnings.length}
                             </td>
-                            <td className="border-l border-slate-100 pl-2 pr-3.5 py-3 dark:border-slate-800/80 dark:text-slate-300 xl:pl-4 xl:pr-5">
+                            <td className="border-l border-slate-100 pl-2 pr-3.5 py-3 text-center dark:border-slate-800/80 dark:text-slate-300 xl:pl-4 xl:pr-5">
                               {remedialStatus === 'No remedial' || remedialStatus === 'Unavailable' ? (
                                 <span className="font-medium text-slate-500 dark:text-slate-400">{remedialStatus}</span>
                               ) : (
-                                <span className="font-semibold flex items-center gap-1 whitespace-nowrap">
+                                <span className="font-semibold inline-flex items-center gap-1 whitespace-nowrap">
                                   <Clock className="w-3.5 h-3.5 shrink-0" /> {remedialStatus}
                                 </span>
                               )}
@@ -1392,7 +1392,7 @@ export const Reports: React.FC = () => {
                         <th scope="col" className="whitespace-nowrap pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4">Date</th>
                         <th scope="col" className="px-2 py-2.5 xl:px-4">Student Details</th>
                         <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 dark:border-slate-800 xl:px-4">Subject Code</th>
-                        <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 dark:border-slate-800 xl:pl-4 xl:pr-5">Recorded Status</th>
+                        <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 text-center dark:border-slate-800 xl:pl-4 xl:pr-5">Recorded Status</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1404,7 +1404,7 @@ export const Reports: React.FC = () => {
                             <span className="whitespace-nowrap text-[11px] font-bold text-clinical-800 dark:text-clinical-300">{record.studentNumber || 'Student number unavailable'}</span>
                           </td>
                           <td className="whitespace-nowrap border-l border-slate-100 px-2 py-3 font-bold text-clinical-800 dark:border-slate-800/80 dark:text-clinical-300 xl:px-4">{selectedClass?.courseCode || 'Course unavailable'}</td>
-                          <td className="border-l border-slate-100 pl-2 pr-3.5 py-3 dark:border-slate-800/80 xl:pl-4 xl:pr-5">
+                          <td className="border-l border-slate-100 pl-2 pr-3.5 py-3 text-center dark:border-slate-800/80 xl:pl-4 xl:pr-5">
                             <span className={`whitespace-nowrap px-2 py-0.5 rounded font-extrabold uppercase text-[9px] ${
                               record.status === 'present' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' :
                               record.status === 'late' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' :

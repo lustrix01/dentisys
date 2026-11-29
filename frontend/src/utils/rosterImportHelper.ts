@@ -424,3 +424,18 @@ export function parsePDFRoster(pages: RosterPDFPage[]): RosterPDFResult {
   const header = parsePDFHeader(headerText, headerLines);
   return { students, total, header, official: hasProgram || Boolean(header.courseCode) };
 }
+
+function rosterPreviewTier(row: ParsedRosterStudent): number {
+  if (row.status === 'error') return 0;
+  if (!row.included && Boolean(row.possibleCrossedOut || row.requiresNameReview)) return 1;
+  if (!row.included) return 2;
+  return 3;
+}
+
+/** 4-tier stable sort for roster import preview: errors, unselected flagged, other unselected, selected. */
+export function sortRosterPreviewRows(rows: ParsedRosterStudent[]): ParsedRosterStudent[] {
+  return rows
+    .map((row, index) => ({ row, index, tier: rosterPreviewTier(row) }))
+    .sort((a, b) => a.tier - b.tier || a.index - b.index)
+    .map(entry => entry.row);
+}

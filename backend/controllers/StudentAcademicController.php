@@ -146,18 +146,21 @@ function student_academic_class_rows(PDO $pdo, int $studentId): array
         $gradesSubmitted = $row['grades_submitted_at'] !== null;
         $submittedGwa = $gradesSubmitted && $row['final_gwa'] !== null ? (float) $row['final_gwa'] : null;
         $submittedPercentage = $gradesSubmitted && $row['final_percentage'] !== null ? (float) $row['final_percentage'] : null;
-        $midterm = grade_release_midterm_entry_from_snapshot($row, $enrollmentId, $pdo, $readCache);
+        $midterm = $gradesSubmitted
+            ? faculty_watchlist_midterm($pdo, $row + ['enrollment_id' => $enrollmentId], $readCache, true)
+            : grade_release_midterm_entry_from_snapshot($row, $enrollmentId, $pdo, $readCache);
         $midtermEvaluation = [
-            'published' => (bool) ($midterm['published'] ?? false),
-            'complete' => (bool) $midterm['complete'],
-            'percentage' => $midterm['percentage'] !== null ? round((float) $midterm['percentage'], 2) : null,
-            'rawPercentage' => $midterm['percentage'] !== null ? ($midterm['rawPercentage'] ?? null) : null,
-            'grade' => $midterm['complete'] && $midterm['percentage'] !== null
-                ? ($midterm['gwa'] !== null ? (float) $midterm['gwa'] : faculty_percentage_to_gwa((float) $midterm['percentage'], 'Midterm'))
+            'published' => $gradesSubmitted ? false : (bool) ($midterm['published'] ?? false),
+            'complete' => (bool) ($midterm['complete'] ?? false),
+            'percentage' => ($midterm['percentage'] ?? null) !== null ? round((float) $midterm['percentage'], 2) : null,
+            'rawPercentage' => ($midterm['percentage'] ?? null) !== null ? ($midterm['rawPercentage'] ?? null) : null,
+            'grade' => !empty($midterm['complete']) && ($midterm['percentage'] ?? null) !== null
+                ? (($midterm['gwa'] ?? null) !== null ? (float) $midterm['gwa'] : faculty_percentage_to_gwa((float) $midterm['percentage'], 'Midterm'))
                 : null,
             'gradedCount' => (int) ($midterm['gradedCount'] ?? 0),
             'totalCount' => (int) ($midterm['totalCount'] ?? 0),
-            'isAtRisk' => academic_school_year_is_current($pdo, (string) $row['school_year'])
+            'isAtRisk' => !$gradesSubmitted
+                && academic_school_year_is_current($pdo, (string) $row['school_year'])
                 && faculty_midterm_at_risk(
                     $midterm,
                     $submittedGwa,
