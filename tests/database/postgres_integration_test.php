@@ -8192,4 +8192,8 @@ integration_only_after('notifications_per_role');
 require __DIR__ . '/faculty_attendance_sessions_integration.php';
 integration_only_after('faculty_attendance_sessions');
 
+if ($integrationOnly !== '') {
+    fwrite(STDERR, "INTEGRATION_ONLY={$integrationOnly}: the run never reached a stop point for this file; add integration_only_after('{$integrationOnly}') after its require.\n");
+    exit(1);
+}
 echo "ALL POSTGRESQL INTEGRATION TESTS PASSED.\n";
