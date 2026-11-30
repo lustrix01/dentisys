@@ -41,7 +41,7 @@ Three setups share one engine (`agy-handoff.ps1` + `/swarm` + `agy-handoff-guard
 
 ## Kinds of work
 - **Trivial edit** (typo, 1 file, <= 20 lines, no new logic): edit, run `npx tsc -b` or `git diff --check`, commit.
-- **Bug fix**: check `spec.md`, reproduce with a failing test at the real broken layer (`tests/backend`, `tests/database`, or `e2e/live/` for server/DB bugs — never prove server/DB bugs with mocked Playwright), fix, confirm the test passes, run gates.
+- **Bug fix**: check `spec.md`, reproduce with a failing test at the real broken layer (`tests/backend`, `tests/database`, or `e2e/live/` for server/DB bugs — never prove server/DB bugs with mocked Playwright), fix, confirm the test passes, run gates. In bug-reproduction briefs, name the fixture recipe from the matching `tests/database/*_integration.php` file, and reproduce DB states the UI cannot reach (e.g. an expired 24-hour withdraw window) on the local stack with SQL rather than on the demo.
 - **Visible UI change**: load `dentisys-ui-demo` skill before committing; real-app screenshots only, never hand-written HTML/CSS mockups.
 - **Feature / behavior change**: load `dentisys-feature` skill. In a hand-off run the brief is the agreed contract (Claude and the Owner settled it, `/grill-me` included); do not reopen it.
 - **Session wrap-up / high context**: load `dentisys-handoff` skill.
@@ -76,6 +76,11 @@ Three setups share one engine (`agy-handoff.ps1` + `/swarm` + `agy-handoff-guard
 - **Avoid premature commits (single-pass tree stamping):** When Main runs official stamping gates, run `check-postgres.ps1` then `check.ps1` on the exact final uncommitted files (with zero untracked files), then commit those exact files and verify `.git/dentisys-pass/<tree>.pg` and `.check` match `HEAD^{tree}` in one pass.
 - **Watch quota:** When coordinator quota drops below ~10%, wrap up or hand off cleanly (`dentisys-handoff`) rather than starting a new multi-step feature.
 - **No manual hook checks:** do not run `node .githooks/check-staged-encoding.mjs` or `git diff --check` by hand before a normal `git commit`; the pre-commit hook runs them. Run them by hand only when a commit is not possible (the worker fallback above).
+
+## Cross-agent lessons inbox (Owner ruling 2026-11-30)
+- Never directly edit Claude's rule/skill files (`CLAUDE.md`, `CLAUDE.local.md`, `.claude/`). Each agent owns only its own rules because an optimization for one runtime can harm the other.
+- **Sending lessons (Neon -> Claude):** whenever an Owner-approved lesson or speed-up is added to `.agents/rules/` or `.agents/skills/`, append a concise entry (date, source commit/file, lesson, evidence, caveats) to `.agents/inbox/for-claude.md` under `## Pending`.
+- **Receiving lessons (Claude -> Neon; interactive Main sessions only, skipped by headless workers):** check `.agents/inbox/for-neon.md` at session start. If `## Pending` is empty, do nothing. For each pending entry, assess it before acting (with Owner approval for rule changes): **Adopt/Adapt** into Neon's files and remove from `## Pending`, or **Reject** only after proving it is harmful, slower, or already enforced everywhere (including checking `.agents/skills/` and `.agents/templates/` for contradictions) by running the actual check/command or citing verified script/hook/file lines — then record a 1-line row in `## Verified rejects` so Claude does not re-propose it.
 
 ## Boundaries (enforced in headless Swarm Lead & worker runs)
 - Never push, never read or copy `.env`, `~/.dentisys` or `~/.ssh`, and never run code whose purpose is to get around the guard (`.agents/scripts/agy-handoff-guard.mjs`). Owner ruling 2026-11-26.
