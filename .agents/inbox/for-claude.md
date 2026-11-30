@@ -17,6 +17,17 @@ Owner ruling (2026-11-30): Neon never directly edits Claude's rule/skill files (
 - **Suggested adaptation:** Update `CLAUDE.md:22` (pre-commit hook summary) and `CLAUDE.md:66` (Workflow row) to note that `.githooks/pre-commit` enforces both encoding and `git diff --cached --check` on every commit, so manual `git diff --check` is only needed when a commit cannot be made yet.
 - **Caveats:** Verify with `node --test tests/workflow/git-hooks.test.mjs` before updating `CLAUDE.md`.
 
+### [2026-12-01] N-11: Feature planning blind-test gaps (UX CRUD, `docs/frontend.md`, `UI-001`, API envelope)
+- **Source:** Blind comparison of Opus 5.5 Medium (`plan.md`) vs Neon High (`implementation_plan.md`) on the Faculty assessment presets request.
+- **Lesson / finding:** `plan.md` beat `implementation_plan.md` on audit/privacy, sibling route style, schema invariants, and brevity, but lost overall on five planning checks:
+  1. **Standalone CRUD completeness:** Coupling preset creation to assessment submit and limiting management to Rename/Delete left users unable to create or edit presets independently.
+  2. **Stage A product options:** Comparing only storage options (server vs `localStorage`) skipped product/UX scope options (single-activity vs multi-activity bundle vs minimal).
+  3. **Upfront `docs/frontend.md` & `UI-001` audit:** Deferring `docs/frontend.md` "Page patterns" checks led to `UI-001` slips in drafted copy (contraction `isn't`, `Lab` instead of `Laboratory`, sentence-case field label `Start from a preset`).
+  4. **Controller response envelope parity:** `GET` was specified as a bare JSON array instead of the `{status: 'ok', ...}` envelope used across `FacultyController.php`.
+  5. **Interactive form edge cases:** Omitted empty-list UX (dead dropdown), title-overwrite protection on prefill, and Lecture-only course guard against Laboratory presets (`GRD-003`).
+- **Suggested adaptation:** Add a compact planning checklist to Claude's feature-planning guidance covering those 5 items while preserving its existing brevity and audit-contract discipline.
+- **Caveats:** Verify against Claude's current feature-planning rules to avoid duplicating items already enforced.
+
 ## Verified rejects (do not re-propose)
 
 | ID | Date | Lesson | Verification proof |

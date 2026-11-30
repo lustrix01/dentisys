@@ -10,6 +10,12 @@ description: Contract-first feature and behavior change workflow for DentiSys in
 2. If the task conflicts with `spec.md`, stop and surface a `SPEC CHANGE REQUIRED` block (`SPEC-001`) before coding.
 3. **Stage A — Concept alignment first (plain prose):** Before asking multiple-choice API/implementation questions, discuss the core product tension and 2–3 high-level options (trade-offs, privacy/UX impact, no HTTP codes or DB column details yet). Wait for the Owner to pick the conceptual direction.
 4. **Stage B — Specifics & contract (`/grill-me`):** Only after the conceptual direction is settled, lock API/error/edge-case specifics, draft the contract (endpoints, fields, validation errors, role/permission checks, audit events, edge cases), and present a crisp "what changes vs. user-facing impact" summary plus any `SPEC-001` block for Owner approval before coding.
+5. **Contract pre-flight checks (before presenting Stage B):**
+   - **Audit privacy:** Check `docs/contracts/audit-logging.md` §1 & §3 before adding audit events. Never log personal/non-audit actions, and never place private data in `AUDIT_AREA_GRADING`, `ATTENDANCE`, or `RETENTION` (Superadmin `scope=class_work` reads all rows in those areas).
+   - **Sibling route conventions:** Inspect the nearest route in `backend/routes/api.php` first; match its `GET` / `POST` / `POST .../delete` (`has_params: false`) style unless path parameters or `PUT`/`DELETE` are required.
+   - **Schema & UI parity:** Enforce pair constraints on coupled nullable columns (`both NULL or both set`), match live UI field types/defaults (e.g., `parseInt`, `GRD-001` defaults), and set one concrete row cap instead of a vague range.
+   - **`UI-001` copy scan:** Check every drafted label, option, chip, and notice against `spec.md` `UI-001` (no `"Any …"`, no contractions, no `"Please"`, Title Case for field labels, sentence case for actions/options/notices).
+   - **Concise pre-approval plans:** Keep initial plans under ~150 lines; omit swarm worker tables and gate boilerplate until Stage A scope is approved.
 
 ## 2. Implementation split (Swarm)
 1. Implement directly **only** when the change is `<= 3 files AND <= 150 total changed lines` AND introduces no new behavior tests.
