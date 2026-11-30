@@ -30,7 +30,7 @@ description: Contract-first feature and behavior change workflow for DentiSys in
 ## 4. Validation gates
 1. Run the full fast sweep first (UTF-8 no-BOM check, `php -l`, **all** `tests/backend/*_test.php` in Docker `web`, `doc_contract_test.php`, `npx tsc -b`, `npm test`, and any new/edited mocked E2E spec via `scripts/test-e2e.ps1`) before launching `check-postgres.ps1`.
 2. On the exact final files (zero untracked files), run gates in order so both stamps record the final tree in one pass:
-   - `pwsh -ExecutionPolicy Bypass -File scripts/check-postgres.ps1` first (required whenever backend, database, migrations, Docker, or `e2e/live` changed).
+   - `pwsh -ExecutionPolicy Bypass -File scripts/check-postgres.ps1` first (required whenever backend, database, migrations, Docker, or `e2e/live` changed). Before that, iterate on a `tests/database/<name>_integration.php` check with `scripts/check-postgres.ps1 -Only <name>` (about 1–2 min, no stamp); it never replaces this full run.
    - `pwsh -ExecutionPolicy Bypass -File scripts/check.ps1` second.
 3. Commit those exact tested files with author `Light505 <181879156+Light505@users.noreply.github.com>`, backlog ID in subject `(X.Y)`, and no AI trailers.
 4. Verify `.git/dentisys-pass/<HEAD^{tree}>.check` (and `.pg` when required) match `HEAD^{tree}`.

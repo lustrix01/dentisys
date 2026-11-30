@@ -43,6 +43,8 @@ the agreed contract. Main reviews, merges, and runs the final stamping gates.
 2. **Isolated PostgreSQL gate (only when backend, database, migrations, auth, or `e2e/live` changed):**
    `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check-postgres.ps1 -ComposeProject $env:DENTISYS_COMPOSE_PROJECT -BackendHttpPort $env:DENTISYS_BACKEND_PORT -FrontendHttpPort $env:DENTISYS_FRONTEND_PORT -MailpitUiPort $env:DENTISYS_MAILPIT_PORT`
    (`$env:INTEGRATION_CONTINUE_ON_FAIL = '1'` for the first run, then one clean confirming run).
+   While fixing a `tests/database/<name>_integration.php` check, iterate with the same command plus
+   `-Only <name>` (about 1–2 min, no stamp, no live Playwright); only the full run above is the gate.
 3. Do **not** run full `scripts/check.ps1` in this worktree — Main runs the official stamping gates once on
    the merged tree.
 

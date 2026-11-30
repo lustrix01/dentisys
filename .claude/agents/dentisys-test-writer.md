@@ -32,7 +32,7 @@ You write the tests that prove a DentiSys change matches its contract. You did n
 2. `npx tsc -b` from `frontend/` (it includes tests), then the frontend unit tests you touched.
 3. Mocked Playwright: only your spec files: `pwsh -NoProfile -File ./scripts/test-e2e.ps1 e2e/<file>.spec.ts` (it starts Vite on port 15174 and stops it after).
 4. Live Playwright: only your new live spec, if the repo has a way to run it against the local stack.
-5. Integration (`scripts/check-postgres.ps1`) only when the brief lists integration files: follow `CLAUDE.md` "Running tests". One run with `$env:INTEGRATION_CONTINUE_ON_FAIL='1'`, read the whole failure list, fix everything in one pass, then one confirming run. Run it in the foreground with timeout 600000 and output to a log file; never with `sleep` or a loop that re-reads the log. A failing confirming run starts a new round. Stop and report on a timeout, or when the same failure survives two rounds.
+5. Integration (`scripts/check-postgres.ps1`) only when the brief lists integration files: follow `CLAUDE.md` "Running tests". Iterate with `-Only <name>` (the `tests/database/<name>_integration.php` you changed; about 2 minutes, no stamp, never the gate), then one full run with `$env:INTEGRATION_CONTINUE_ON_FAIL='1'`, read the whole failure list, fix everything in one pass, then one confirming run. Run it in the foreground with timeout 600000 and output to a log file; never with `sleep` or a loop that re-reads the log. A failing confirming run starts a new round. Stop and report on a timeout, or when the same failure survives two rounds.
 6. Do not run the full mocked e2e suite unless the brief asks for it.
 
 ## Report (short)
