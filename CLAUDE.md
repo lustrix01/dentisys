@@ -59,11 +59,25 @@ row). The checks are defined in `AGENTS.md` "Validation".
 | Dependency, Dockerfile or Compose change | | `docker compose config --quiet`, build the service, `./scripts/check-postgres.ps1` |
 | Performance | Measure with `scripts/benchmark.ps1` ([docs/benchmark.md](docs/benchmark.md)) before and after. | as for the code it touches |
 | Tests only | | `npx tsc -b` and the changed tests |
-| Docs only | Edit current docs in place; dated records go to `docs/archive/`. | `./scripts/check.ps1 -DocsOnly` (`git diff --check` and the documentation contract, ~25 s; carries a prior `check.ps1` pass forward) |
+| Docs only | Edit current docs in place; dated records go to `docs/archive/`. | `./scripts/check.ps1 -DocsOnly` (`git diff --check` and the documentation contract, ~25 s; carries a prior `check.ps1` pass forward only when every file changed since that pass is under `docs/`, `spec.md`, `README.md`, `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` (`scripts/test-stamp.ps1` `$CheckDocPaths`); `.env*.example`, `.claude/` and `.agents/` need the full `check.ps1`) |
 | A colleague's branch | `colleague-merge` skill. | as the skill says |
 | Whole-app user audit | `user-walkthrough-audit` skill. | as the skill says |
 | Release to demo, then production (a production hotfix too) | [docs/release-guide.md](docs/release-guide.md). | the scripts refuse a commit that has not passed the checks |
-| Workflow: skills, hooks, scripts and these instruction files | When a project skill or script falls short, fix it in the same task instead of working around it, test it once on a real case, and commit it as `chore(workflow)`. | `git diff --check`; `node .githooks/check-staged-encoding.mjs` after `git add` |
+| Workflow: skills, hooks, scripts and these instruction files | When a project skill or script falls short, fix it in the same task instead of working around it, test it once on a real case, and commit it as `chore(workflow)`. | `git diff --check` (the `pre-commit` hook runs the encoding check on every commit, but not `git diff --check`) |
+
+## Cross-agent lessons inbox
+
+Owner ruling (2026-11-30): Neon owns `.agents/rules/` and `.agents/skills/`; Claude owns
+`CLAUDE.md`, `CLAUDE.local.md` and `.claude/`. Neither edits the other's rule or skill files.
+- Never edit `.agents/rules/` or `.agents/skills/`. Append each new Owner-approved lesson
+  for Neon to `## Pending` in `.agents/inbox/for-neon.md`: date, source commit or file,
+  lesson, evidence, caveats.
+- At session start, read `## Pending` in `.agents/inbox/for-claude.md`; if it is empty, do
+  nothing. For each entry, Adopt or Adapt it into Claude's files, or Reject it only after
+  verifying it yourself: run the command or check, or cite the exact script, hook or file
+  lines, and search every `.claude/` skill and agent for contradictions. A reject gets a
+  one-line proof row in `## Verified rejects`. Then remove the entry from `## Pending`, and
+  commit the changes as `chore(workflow)`.
 
 ## Running tests
 
@@ -86,10 +100,16 @@ Owner ruling (2026-11-18): never fix failures one run at a time.
 Order of a gate run (Owner ruling 2026-11-30):
 1. `docker info --format '{{.ServerVersion}}'` first. If Docker is down, finish all work
    that needs no Docker and list the gates not run in the report; do not wait.
-2. Fast sweep before any slow gate: `npx tsc -b` and `npm test` in `frontend/`; every
-   `tests/backend/*_test.php` and the documentation contract in the `web` container
-   (`docker compose run --rm --no-deps` with the same read-only mounts as `check.ps1`);
-   each new or changed mocked spec with `scripts/test-e2e.ps1 e2e/<spec>.spec.ts`.
+2. Fast sweep before any slow gate: `npx tsc -b` and `npm test` in `frontend/`; `php -l`,
+   every `tests/backend/*_test.php`, `tests/database/academic_notifications_migration_test.php`
+   and the documentation contract in one `docker compose run --rm --no-deps ... web sh -lc`
+   call with the same five read-only mounts and the same `$phpChecksScript` as `check.ps1`
+   (`xargs -0 -n1 -P4`; without the `frontend` mount, contract tests that read `frontend/src`
+   skip those checks and still pass); each new or changed mocked spec with
+   `scripts/test-e2e.ps1 e2e/<spec>.spec.ts` (port 15174, `--strictPort`: one e2e run at a
+   time; `E2E_USE_DIST=1` only right after a `frontend` build of the current edits).
+   An `e2e/live/`-only change needs only `check-postgres.ps1`: the last `check.ps1` pass
+   carries forward (`$CheckIgnoredPaths` in `scripts/test-stamp.ps1`).
 3. Run the gates on the final uncommitted files, with no stray untracked files (the
    stamp hashes the working tree, untracked files included): `check-postgres.ps1` first
    when it is needed, then `check.ps1`. A failure is fixed before anything is committed.

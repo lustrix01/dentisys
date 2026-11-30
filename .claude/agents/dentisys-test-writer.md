@@ -23,16 +23,16 @@ You write the tests that prove a DentiSys change matches its contract. You did n
 - Never weaken an existing assertion. Update one only when the contract changes that behaviour.
 - If a test shows a product bug, do not fix it: keep the failing test and report how to reproduce it.
 - Failure cases use nonexistent or throwaway accounts. Five failed sign-ins in 15 minutes lock an email, so never fail against the seeded Superadmin or other seeded accounts.
-- Git Bash mangles container paths: prefix `MSYS_NO_PATHCONV=1` to any `docker` command that has a container path. A backend test runs with `MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -v "$(pwd -W)/tests:/var/www/html/tests:ro" -v "$(pwd -W)/docs:/var/www/html/docs:ro" -v "$(pwd -W)/database:/var/www/html/database:ro" web php /var/www/html/tests/backend/<file>.php`.
+- Git Bash mangles container paths: prefix `MSYS_NO_PATHCONV=1` to any `docker` command that has a container path. A backend test runs with `MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -v "$(pwd -W)/tests:/var/www/html/tests:ro" -v "$(pwd -W)/docs:/var/www/html/docs:ro" -v "$(pwd -W)/database:/var/www/html/database:ro" -v "$(pwd -W)/frontend:/var/www/html/frontend:ro" web php /var/www/html/tests/backend/<file>.php`. Keep all four mounts: a contract test that reads `frontend/src` skips those assertions and still prints PASS when `frontend` is not mounted.
 - Long output goes to a log file under the scratchpad folder the brief names. Read the exit code and the failing lines (or the last ~40 lines); open the whole log only on failure.
 
 ## Running (cheapest first)
 
 1. Your backend test file, alone.
 2. `npx tsc -b` from `frontend/` (it includes tests), then the frontend unit tests you touched.
-3. Mocked Playwright: only your spec files: `pwsh -NoProfile -File ./scripts/test-e2e.ps1 e2e/<file>.spec.ts` (it starts Vite on port 15174 and stops it after).
+3. Mocked Playwright: only your spec files: `pwsh -NoProfile -File ./scripts/test-e2e.ps1 e2e/<file>.spec.ts` (it starts Vite on port 15174 with `--strictPort` and stops it after, so it fails while another e2e run holds 15174: run one at a time). `$env:E2E_USE_DIST='1'` serves `frontend/dist` instead, only right after `npm --prefix frontend run build` of the current edits; otherwise it tests a stale bundle.
 4. Live Playwright: only your new live spec, if the repo has a way to run it against the local stack.
-5. Integration (`scripts/check-postgres.ps1`) only when the brief lists integration files: follow `CLAUDE.md` "Running tests". Iterate with `-Only <name>` (the `tests/database/<name>_integration.php` you changed; about 2 minutes, no stamp, never the gate), then one full run with `$env:INTEGRATION_CONTINUE_ON_FAIL='1'`, read the whole failure list, fix everything in one pass, then one confirming run. Run it in the foreground with timeout 600000 and output to a log file; never with `sleep` or a loop that re-reads the log. A failing confirming run starts a new round. Stop and report on a timeout, or when the same failure survives two rounds.
+5. Integration (`scripts/check-postgres.ps1`) only when the brief lists integration files: follow `CLAUDE.md` "Running tests". Iterate with `-Only <name>` (the `tests/database/<name>_integration.php` you changed; about 2 minutes, no stamp, never the gate), then one full run with `$env:INTEGRATION_CONTINUE_ON_FAIL='1'`, read the whole failure list, fix everything in one pass. Keep the flag on for every retry until no failure is left; only the confirming run goes without it. Run it in the foreground with timeout 600000 and output to a log file; never with `sleep` or a loop that re-reads the log. A failing confirming run starts a new round. Stop and report on a timeout, or when the same failure survives two rounds.
 6. Do not run the full mocked e2e suite unless the brief asks for it.
 
 ## Report (short)

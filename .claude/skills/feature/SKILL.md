@@ -32,7 +32,7 @@ The Owner decides what DentiSys does; Claude makes it real without surprises. Ev
   - Mocked E2E and unit wiring: register a new `/api/...` route in `e2e/fixtures.ts` (`KNOWN_API_PATHS`, `GET_ONLY_API_PATHS`, `responseFor`); add a new `frontend/src/tests/*.test.ts` file to the `"test"` script in `frontend/package.json`; mocked `/api/faculty/classes` entries carry a numeric `csId`, not only `id`; mock `scheduled` attendance sessions on a far-future date (`2099-10-02`), never today with fixed times.
   - Live E2E: names are stored in Title Case (`AtRisk` becomes `Atrisk`); assert the stored form. An `afterEach` that archives a class with a possible pending remedial falls back from `cancelled` to `submit` + `finished` (CLS-003).
 - Update the current-reference docs the change affects (`AGENTS.md` "Documentation") in the same commit, and `spec.md` only with the Owner's approval. Each backlog id gets a `docs/features.md` line ending `— backlog <id>`; a look-only item gets none and its commit says so (`scripts/release-items.ps1 -LookOnly` at release).
-- Work handed to the Owner's Gemini (Antigravity) orchestrator: write the brief from [references/gemini-swarm-brief.md](references/gemini-swarm-brief.md).
+- Work handed to Neon (Gemini): fill [.agents/templates/brief.md](../../../.agents/templates/brief.md) into `docs/archive/brief-<batch>.md`; the run, the worktree setup and the gate split follow `.agents/rules/dentisys-neon.md` and the "Neon hand-off" section of `CLAUDE.local.md`.
 - Review every diff against the contract; look for shared callers and the second copy of student pages (`frontend/src/pages/student/RealStudentSurfaces.tsx`).
 
 ## 4. Real-app review

@@ -22,7 +22,7 @@ Repo `C:\Users\decha\Desktop\Github\dentisys`. Rules in `AGENTS.md` and `CLAUDE.
 
 ## Gates
 - While iterating: `npx tsc -b` from `frontend/`.
-- Before a commit: run `./scripts/check.ps1` with the PowerShell tool in the background. Never pipe or redirect it.
+- Before a commit: run `pwsh -NoProfile -File ./scripts/check.ps1 *> "<scratchpad>\check.log"` with the PowerShell tool in the background, as a child `-File` process (an in-process `& script *> log` dies on Node's stderr warning). Read the exit code and the failing lines (or the last ~40 lines); open the whole log only on failure.
 
 ## Standing Owner rulings (UI)
 - Keep items on their old line by tightening padding or gaps. Never split a label. Move a whole group down only when it cannot fit.
