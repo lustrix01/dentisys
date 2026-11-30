@@ -14,7 +14,7 @@ Owner, 2026-11-23. Full text of each item is in its section below; P1–P3 (2026
 
 **Highest** (agreed with the users and the Owner on 2026-11-23): 14.1 to 14.10, all on production (2026-11-24).
 
-**Not yet prioritised** (the Owner ranks these next): 9.19, 9.20, 9.21, 9.28, 9.32, 9.33, 9.34, 9.35, 12.6, 12.7, 12.11, 12.14, 12.15, 13.4, 13.10, 13.11.
+**Not yet prioritised** (the Owner ranks these next): 9.19, 9.20, 9.21, 9.28, 9.32, 9.33, 9.34, 9.35, 9.36, 12.6, 12.7, 12.11, 12.14, 12.15, 13.4, 13.10, 13.11.
 
 ---
 
@@ -41,6 +41,7 @@ Owner, 2026-11-23. Full text of each item is in its section below; P1–P3 (2026
 - **9.33** Faculty Reports school-year select cuts off "(Current)" (found 2026-11-25 by `responsive-check`; screenshots on the [proof page](https://claude.ai/artifact/So5Cm2XgXaYnCGGdBTWEHu)): it reads "S.Y. 2026–2027 (Current" at Desktop 1920 and "(Curr" at 1440, light and dark. Cause: the box is `xl:w-56` (`frontend/src/pages/faculty/Reports.tsx:885`), leaving about 148 px for a label of about 160 px. Fix: widen it (for example `xl:w-60`); 1920 changes because it is broken there. `SchoolYearFilter` is not the fix: it is the dashboard control with its own label and values. `ui-fix-demo` Route C; about 15 minutes.
 - **9.34** Faculty Reports class select cuts the course title mid-word on phones (found 2026-11-25; [proof page](https://claude.ai/artifact/So5Cm2XgXaYnCGGdBTWEHu)): at iPhone 393 it reads "DNUTRI 222 · DNUTRI 222-2A · Nutritio" with no ellipsis, light and dark (`Reports.tsx:908–921`). Fix to pick on a `ui-fix-demo`: an ellipsis on the closed select, or code and section only when closed.
 - **9.35** Faculty Reports remark and attendance pills stay light-pastel in dark mode (found 2026-11-25 by `ui-review`, captured on class CLINIC-4A; [proof page](https://claude.ai/artifact/So5Cm2XgXaYnCGGdBTWEHu)): `Reports.tsx:864–872` (remarks) and `1305–1309` (attendance status) set `bg-*-100 text-*-700` with no `dark:` pair, and no global style overrides them. Fix: the `dark:` pairs the Retention Monitoring status chips use; check light and dark. About 20 minutes.
+- **9.36** Flaky 2FA recovery-code integration check (found 2026-11-30): "The account regenerates its recovery codes" (`tests/database/trusted_devices_integration.php` ~line 398) failed once in `check-postgres.ps1` with 401 instead of 200, then passed on the next run with the same files; it stops the gate and costs a 10-minute rerun. Likely cause: `$tdRemember($tdRegen, -1)` signs in with the previous 30-second window's TOTP code, so a window boundary during the request makes the code two windows old, the sign-in fails silently and the next call gets 401. Fix the test only (never the server's TOTP window or an assertion); check the file's other offset `-1` sign-ins for the same risk. About 30 minutes plus one gate run.
 
 ---
 
