@@ -59,7 +59,7 @@ row). The checks are defined in `AGENTS.md` "Validation".
 | Dependency, Dockerfile or Compose change | | `docker compose config --quiet`, build the service, `./scripts/check-postgres.ps1` |
 | Performance | Measure with `scripts/benchmark.ps1` ([docs/benchmark.md](docs/benchmark.md)) before and after. | as for the code it touches |
 | Tests only | | `npx tsc -b` and the changed tests |
-| Docs only | Edit current docs in place; dated records go to `docs/archive/`. | `git diff --check` and the documentation contract |
+| Docs only | Edit current docs in place; dated records go to `docs/archive/`. | `./scripts/check.ps1 -DocsOnly` (`git diff --check` and the documentation contract, ~25 s; carries a prior `check.ps1` pass forward) |
 | A colleague's branch | `colleague-merge` skill. | as the skill says |
 | Whole-app user audit | `user-walkthrough-audit` skill. | as the skill says |
 | Release to demo, then production (a production hotfix too) | [docs/release-guide.md](docs/release-guide.md). | the scripts refuse a commit that has not passed the checks |
@@ -73,6 +73,26 @@ Owner ruling (2026-11-18): never fix failures one run at a time.
 - When a suite stops at its first failure (`tests/database/postgres_integration_test.php`
   under `check-postgres.ps1`: `$env:INTEGRATION_CONTINUE_ON_FAIL = '1'`), switch it to record every failure for that run, read
   the whole list, fix everything in one pass, then run the normal gate once to confirm.
+  Keep it on for every retry until no failure is left (or retry the one file in the
+  running container with `docker compose exec web php ...`); only the confirming run
+  goes without it.
+
+Order of a gate run (Owner ruling 2026-11-30):
+1. `docker info --format '{{.ServerVersion}}'` first. If Docker is down, finish all work
+   that needs no Docker and list the gates not run in the report; do not wait.
+2. Fast sweep before any slow gate: `npx tsc -b` and `npm test` in `frontend/`; every
+   `tests/backend/*_test.php` and the documentation contract in the `web` container
+   (`docker compose run --rm --no-deps` with the same read-only mounts as `check.ps1`);
+   each new or changed mocked spec with `scripts/test-e2e.ps1 e2e/<spec>.spec.ts`.
+3. Run the gates on the final uncommitted files, with no stray untracked files (the
+   stamp hashes the working tree, untracked files included): `check-postgres.ps1` first
+   when it is needed, then `check.ps1`. A failure is fixed before anything is committed.
+4. Commit exactly those files, then confirm `.git/dentisys-pass/` holds the stamps for
+   `HEAD^{tree}`.
+- A Playwright failure in `check-postgres.ps1`: read
+  `test-results/e2e-live/<case>/error-context.md` (and its `trace.zip`) before any rerun;
+  never rerun a 10-minute gate hoping it was a flake. Mocked runs write to
+  `test-results/e2e-mocked/`.
 
 ## Fixing bugs
 

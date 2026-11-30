@@ -10,7 +10,8 @@ The Owner decides what DentiSys does; Claude makes it real without surprises. Ev
 ## 1. Contract
 
 - Read only the `spec.md` sections the feature touches, and the nearest existing page or endpoint that does the same kind of job (`docs/frontend.md` "Page patterns" for screens).
-- Write the contract in chat: the rule in one sentence; per-role behaviour; data and migration (additive); API fields, errors and examples; each screen part and the existing part it copies; what the audit log records; spec lines it conflicts with, with the exact amendment proposed.
+- Idea first: in plain words, name the product tension and 2–3 high-level options with their trade-offs (privacy, ease of use), no HTTP codes or columns yet. Wait for the Owner to pick a direction.
+- Then write the contract in chat: the rule in one sentence; per-role behaviour; data and migration (additive); API fields, errors and examples; each screen part and the existing part it copies; what the audit log records; spec lines it conflicts with, with the exact amendment proposed.
 - Ask the Owner to run `/grill-me` on the draft contract before any code, for every feature, unless the Owner says in chat that this one doesn't need it. Claude never decides to skip it. Settle every product question before code; facts are Claude's to look up.
 
 ## 2. Proposal demo (only when something is visible)
@@ -25,9 +26,11 @@ The Owner decides what DentiSys does; Claude makes it real without surprises. Ev
 - Tests at the layer that holds the logic: unit tests for frontend logic, `tests/backend` for server rules, `tests/database` for queries and migrations, the mocked `e2e/*.spec.ts` for screens, `e2e/live/` for flows that need the real backend. Tests that assert old behaviour are updated to the agreed behaviour, never weakened.
 - Before running new or changed tests (and in every test-writer brief):
   - When visibility, permissions or grading/retention rules change, search all `tests/backend/*_test.php`, `tests/database/` and `e2e/live/*.spec.ts` for the affected endpoints and update every test that asserts the old rule.
-  - Check raw SQL in tests against the migrations: column names, NOT NULL and CHECK constraints.
-  - PHP: assert a null value with `array_key_exists`, never `$a['k'] ?? 'x'`; scope `notifications` queries by title or dedup prefix when a type is shared.
-  - Live E2E: names are stored in Title Case (`AtRisk` becomes `Atrisk`); assert the stored form.
+  - Check raw SQL in tests against the migrations: column names, NOT NULL and CHECK constraints. Known ones: `courses` uses `name` (not `course_name`) with `semester` and `grading_config`; an `attendance_sessions` row with `opening_time` must also satisfy `ck_attendance_sessions_timing_order` (`present_cutoff_time`, `late_cutoff_time`, `class_end_time`) and its lifecycle columns; delete a `students` row and its `user_accounts` row in one transaction, because the deferred trigger `trg_students_identity_link` checks after both are gone.
+  - PHP: assert a null value with `array_key_exists`, never `$a['k'] ?? 'x'`; scope `notifications` queries by title or dedup prefix when a type is shared; never pass courses still referenced by `grading_configs` to `integration_retire_fixture_classes()`.
+  - Errors: match the backend error `code` (for example `ATTENDANCE_SESSION_NOT_EDITABLE`), not a bare HTTP 409, so sibling 409 flows keep working. When a dropdown or read source changes, check its save-side validation too.
+  - Mocked E2E and unit wiring: register a new `/api/...` route in `e2e/fixtures.ts` (`KNOWN_API_PATHS`, `GET_ONLY_API_PATHS`, `responseFor`); add a new `frontend/src/tests/*.test.ts` file to the `"test"` script in `frontend/package.json`; mocked `/api/faculty/classes` entries carry a numeric `csId`, not only `id`; mock `scheduled` attendance sessions on a far-future date (`2099-10-02`), never today with fixed times.
+  - Live E2E: names are stored in Title Case (`AtRisk` becomes `Atrisk`); assert the stored form. An `afterEach` that archives a class with a possible pending remedial falls back from `cancelled` to `submit` + `finished` (CLS-003).
 - Update the current-reference docs the change affects (`AGENTS.md` "Documentation") in the same commit, and `spec.md` only with the Owner's approval. Each backlog id gets a `docs/features.md` line ending `— backlog <id>`; a look-only item gets none and its commit says so (`scripts/release-items.ps1 -LookOnly` at release).
 - Work handed to the Owner's Gemini (Antigravity) orchestrator: write the brief from [references/gemini-swarm-brief.md](references/gemini-swarm-brief.md).
 - Review every diff against the contract; look for shared callers and the second copy of student pages (`frontend/src/pages/student/RealStudentSurfaces.tsx`).
@@ -38,7 +41,7 @@ The proposal demo approved the idea; the Owner now approves the real built scree
 
 ## 5. Gates and commit
 
-- `./scripts/check.ps1`; add `./scripts/check-postgres.ps1` when backend, database, authentication, sidecar or Docker files changed.
+- Gate order from `CLAUDE.md` "Running tests": fast sweep, then on the uncommitted final files `./scripts/check-postgres.ps1` (when backend, database, authentication, sidecar, Docker or `e2e/live` files changed) before `./scripts/check.ps1`; commit only after both pass.
 - One commit per feature: `feat(<area>): <what users can now do> (<backlog id>)`, with the `Demo:` line when `frontend/src` .tsx/.css changed.
 - Push and release only when the Owner says so: `docs/release-guide.md`.
 - Rewrite the `dentisys-current-state` memory note.
