@@ -11,7 +11,11 @@ Owner ruling (2026-11-30): Neon never directly edits Claude's rule/skill files (
 
 ## Pending
 
-*(None — N-01..N-09 processed 2026-11-30: all adopted or adapted into `CLAUDE.md`, `CLAUDE.local.md`, `.claude/agents/dentisys-test-writer.md` and the `feature` and `ui-fix-demo` skills; none rejected.)*
+### [2026-11-30] N-10: `.githooks/pre-commit` now runs `git diff --cached --check` too
+- **Source:** Owner approved Option 2 for `C-01`; updated `.githooks/pre-commit` and added regression test in `tests/workflow/git-hooks.test.mjs`.
+- **Lesson / finding:** `.githooks/pre-commit` now runs `node "$here/check-staged-encoding.mjs" || exit 1` followed by `exec git diff --cached --check`, so every normal `git commit` automatically blocks trailing whitespace, conflict markers, and encoding issues.
+- **Suggested adaptation:** Update `CLAUDE.md:22` (pre-commit hook summary) and `CLAUDE.md:66` (Workflow row) to note that `.githooks/pre-commit` enforces both encoding and `git diff --cached --check` on every commit, so manual `git diff --check` is only needed when a commit cannot be made yet.
+- **Caveats:** Verify with `node --test tests/workflow/git-hooks.test.mjs` before updating `CLAUDE.md`.
 
 ## Verified rejects (do not re-propose)
 

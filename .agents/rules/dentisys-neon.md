@@ -75,7 +75,7 @@ Three setups share one engine (`agy-handoff.ps1` + `/swarm` + `agy-handoff-guard
 - **Limit multimodal PNGs in coordinator:** Have the `gemini-4-neon-low` demo worker open and verify **every** PNG via `read_file` with exact `scrollWidth <= innerWidth` metrics; coordinator opens only the 4–6 highest-risk PNGs (mobile 393, modals, primary After screens).
 - **Avoid premature commits (single-pass tree stamping):** When Main runs official stamping gates, run `check-postgres.ps1` then `check.ps1` on the exact final uncommitted files (with zero untracked files), then commit those exact files and verify `.git/dentisys-pass/<tree>.pg` and `.check` match `HEAD^{tree}` in one pass.
 - **Watch quota:** When coordinator quota drops below ~10%, wrap up or hand off cleanly (`dentisys-handoff`) rather than starting a new multi-step feature.
-- **No manual hook checks:** do not run `node .githooks/check-staged-encoding.mjs` or `git diff --check` by hand before a normal `git commit`; the pre-commit hook runs them. Run them by hand only when a commit is not possible (the worker fallback above).
+- **No manual hook checks:** do not run `node .githooks/check-staged-encoding.mjs` or `git diff --cached --check` by hand before a normal `git commit`; `.githooks/pre-commit` runs both. Run them by hand only when a commit is not possible (the worker fallback above).
 
 ## Cross-agent lessons inbox (Owner ruling 2026-11-30)
 - Never directly edit Claude's rule/skill files (`CLAUDE.md`, `CLAUDE.local.md`, `.claude/`). Each agent owns only its own rules because an optimization for one runtime can harm the other.

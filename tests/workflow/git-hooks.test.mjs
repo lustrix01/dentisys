@@ -151,3 +151,41 @@ test('guard-no-verify', () => {
     assert.equal(spawnSync(process.execPath, [guard], { input, encoding: 'utf8' }).status, 0, `fails open on ${input}`);
   }
 });
+
+test('pre-commit hook blocks encoding issues, trailing whitespace, and conflict markers', () => {
+  const { repo, git } = tempRepo();
+  const hooksDir = join(root, '.githooks');
+  const tryCommit = (message) => spawnSync(
+    'git',
+    ['-c', `core.hooksPath=${hooksDir}`, '-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', message],
+    { cwd: repo, encoding: 'utf8', env },
+  );
+  try {
+    writeFileSync(join(repo, 'clean.txt'), 'clean line\n');
+    git('add', 'clean.txt');
+    let run = tryCommit('chore(workflow): clean file');
+    assert.equal(run.status, 0, `clean file should pass:\n${run.stdout}\n${run.stderr}`);
+
+    writeFileSync(join(repo, 'trailing.txt'), 'trailing spaces   \n');
+    git('add', 'trailing.txt');
+    run = tryCommit('chore(workflow): trailing spaces');
+    assert.notEqual(run.status, 0, 'trailing whitespace must be blocked by pre-commit');
+    assert.match(`${run.stdout}\n${run.stderr}`, /trailing whitespace/i);
+    git('reset', '-q');
+
+    writeFileSync(join(repo, 'conflict.txt'), '<<<<<<< HEAD\na\n=======\nb\n>>>>>>> other\n');
+    git('add', 'conflict.txt');
+    run = tryCommit('chore(workflow): conflict marker');
+    assert.notEqual(run.status, 0, 'conflict markers must be blocked by pre-commit');
+    assert.match(`${run.stdout}\n${run.stderr}`, /conflict marker/i);
+    git('reset', '-q');
+
+    writeFileSync(join(repo, 'bom.txt'), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('bom\n')]));
+    git('add', 'bom.txt');
+    run = tryCommit('chore(workflow): utf8 bom');
+    assert.notEqual(run.status, 0, 'UTF-8 BOM must still be blocked by pre-commit');
+    assert.match(`${run.stdout}\n${run.stderr}`, /UTF-8 BOM/);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
