@@ -70,6 +70,22 @@ if (getenv('INTEGRATION_CONTINUE_ON_FAIL') === '1') {
     });
 }
 
+// INTEGRATION_ONLY=<name> (e.g. grade_change): a fix-time shortcut that stops the run right after <name>_integration.php.
+// The main file and every included file before it still run, because later files reuse their fixtures and helpers.
+// check-postgres.ps1 -Only <name> sets it and writes no pass stamp: a partial run never counts as the gate.
+$integrationOnly = (string) getenv('INTEGRATION_ONLY');
+if ($integrationOnly !== '' && !is_file(__DIR__ . "/{$integrationOnly}_integration.php")) {
+    fwrite(STDERR, "INTEGRATION_ONLY={$integrationOnly}: no tests/database/{$integrationOnly}_integration.php\n");
+    exit(1);
+}
+
+function integration_only_after(string $name): void
+{
+    if (getenv('INTEGRATION_ONLY') !== $name) return;
+    echo "INTEGRATION_ONLY={$name}: stopped after {$name}_integration.php; later checks were skipped. This is not a gate run.\n";
+    exit(0); // the INTEGRATION_CONTINUE_ON_FAIL shutdown handler still turns recorded failures into exit 1
+}
+
 function expect_true(bool $condition, string $label): void
 {
     if (!$condition) {
@@ -1854,9 +1870,13 @@ $facultyAccessToken = (string) ($facultyLoginBody['access_token'] ?? '');
 $seedFacultyAccessToken = $facultyAccessToken;
 
 require __DIR__ . '/academic_terms_integration.php';
+integration_only_after('academic_terms');
 require __DIR__ . '/rooms_integration.php';
+integration_only_after('rooms');
 require __DIR__ . '/session_overlap_integration.php';
+integration_only_after('session_overlap');
 require __DIR__ . '/schedule_session_integration.php';
+integration_only_after('schedule_session');
 
 $facultyGeofenceClassStmt = $pdo->prepare(
     "SELECT cs.cs_id FROM class_sections cs JOIN user_accounts ua ON ua.user_id = cs.instructor_user_id
@@ -8144,18 +8164,32 @@ $endedAuditStmt->execute();
 expect_true((int) $endedAuditStmt->fetchColumn() >= 4, 'Appointments and their end are audited');
 
 require __DIR__ . '/grouped_grading_integration.php';
+integration_only_after('grouped_grading');
 require __DIR__ . '/lecture_only_grading_integration.php';
+integration_only_after('lecture_only_grading');
 require __DIR__ . '/audit_read_integration.php';
+integration_only_after('audit_read');
 require __DIR__ . '/superadmin_integration.php';
+integration_only_after('superadmin');
 require __DIR__ . '/superadmin_split_integration.php';
+integration_only_after('superadmin_split');
 require __DIR__ . '/superadmin_classes_integration.php';
+integration_only_after('superadmin_classes');
 require __DIR__ . '/grade_submission_integration.php';
+integration_only_after('grade_submission');
 require __DIR__ . '/grade_change_integration.php';
+integration_only_after('grade_change');
 require __DIR__ . '/grade_release_gates_integration.php';
+integration_only_after('grade_release_gates');
 require __DIR__ . '/face_flags_integration.php';
+integration_only_after('face_flags');
 require __DIR__ . '/audit_chain_integration.php';
+integration_only_after('audit_chain');
 require __DIR__ . '/trusted_devices_integration.php';
+integration_only_after('trusted_devices');
 require __DIR__ . '/notifications_per_role_integration.php';
+integration_only_after('notifications_per_role');
 require __DIR__ . '/faculty_attendance_sessions_integration.php';
+integration_only_after('faculty_attendance_sessions');
 
 echo "ALL POSTGRESQL INTEGRATION TESTS PASSED.\n";

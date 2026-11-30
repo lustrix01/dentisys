@@ -4,6 +4,8 @@
 # for inspection; -ComposeProject, -BackendHttpPort, -FrontendHttpPort and -MailpitUiPort change names and ports.
 # With $env:INTEGRATION_CONTINUE_ON_FAIL = '1' the PHP integration test lists every failed check instead of stopping at
 # the first (it still fails the run); use it to collect failures, then run the gate without it.
+# -Only <name> (e.g. grade_change) is for fixing, never the gate: it builds the same fresh stack, runs the PHP suite up to
+# and including tests/database/<name>_integration.php, skips the audit-chain check, smoke and live Playwright, and writes no pass stamp.
 [CmdletBinding()]
 param(
     [switch] $KeepStack,
@@ -11,7 +13,9 @@ param(
     [string] $ComposeProject = 'dentisys-integration',
     [int] $BackendHttpPort = 18080,
     [int] $FrontendHttpPort = 15173,
-    [int] $MailpitUiPort = 18025
+    [int] $MailpitUiPort = 18025,
+    [ValidatePattern('^[a-z_]+$')]
+    [string] $Only = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,6 +46,8 @@ $env:STUDENT_AUTH_ENABLED = 'true'
 # Keep the disposable browser gate deterministic and offline. Real Google
 # provider acceptance is intentionally a separate manual/provider check.
 $env:GOOGLE_CLIENT_ID = ''
+# Always set from -Only, so a value left in the shell can never shorten a full gate run.
+$env:INTEGRATION_ONLY = $Only
 
 function Invoke-Compose {
     param([string[]] $Arguments)
@@ -131,8 +137,8 @@ try {
     # server is the test surface. Wait for the actual HTTP entrypoint before
     # launching live Playwright so a cold-start race cannot invalidate the
     # entire browser gate.
-    $frontendReady = $false
-    for ($attempt = 0; $attempt -lt 60; $attempt++) {
+    $frontendReady = [bool] $Only  # -Only runs no browser test
+    for ($attempt = 0; $attempt -lt 60 -and -not $frontendReady; $attempt++) {
         try {
             $frontendReady = $true
             foreach ($warmupUri in @(
@@ -293,7 +299,11 @@ FROM (
     }
 
     Invoke-Compose @('exec', '-T', 'web', 'php', '/var/www/html/tests/database/ui_migration_test.php')
-    Invoke-Compose @('exec', '-T', '-e', 'INTEGRATION_CONTINUE_ON_FAIL', '-e', 'DB_TEST_HOST=db', '-e', 'DB_TEST_PORT=5432', '-e', 'DB_TEST_NAME=dentisys', '-e', 'DB_TEST_USER=dentisys', '-e', 'DB_TEST_PASS=integration-development-password', 'web', 'php', '/var/www/html/tests/database/postgres_integration_test.php')
+    Invoke-Compose @('exec', '-T', '-e', 'INTEGRATION_CONTINUE_ON_FAIL', '-e', 'INTEGRATION_ONLY', '-e', 'DB_TEST_HOST=db', '-e', 'DB_TEST_PORT=5432', '-e', 'DB_TEST_NAME=dentisys', '-e', 'DB_TEST_USER=dentisys', '-e', 'DB_TEST_PASS=integration-development-password', 'web', 'php', '/var/www/html/tests/database/postgres_integration_test.php')
+    if ($Only) {
+        Write-Host "PARTIAL: -Only $Only passed up to tests/database/${Only}_integration.php. No pass stamp written; run the full gate before committing."
+        return  # the finally block still removes the stack
+    }
     Invoke-Compose @('exec', '-T', 'web', 'php', '/var/www/html/backend/bin/audit-verify-chain.php', '--strict')
 
     & (Join-Path $PSScriptRoot 'smoke.ps1') -BackendUrl $backendBaseUrl

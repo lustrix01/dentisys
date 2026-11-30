@@ -76,6 +76,12 @@ Owner ruling (2026-11-18): never fix failures one run at a time.
   Keep it on for every retry until no failure is left (or retry the one file in the
   running container with `docker compose exec web php ...`); only the confirming run
   goes without it.
+- While fixing one included file of that suite (e.g. a failing test written before the
+  fix), run `check-postgres.ps1 -Only <name>` (`grade_change` for
+  `tests/database/grade_change_integration.php`): the same fresh stack, the PHP suite up to
+  and including that file (earlier files run too, as its setup), no smoke or live
+  Playwright, and no pass stamp; about 2 minutes instead of 10. Never use it as the
+  gate: the full run still confirms before any commit.
 
 Order of a gate run (Owner ruling 2026-11-30):
 1. `docker info --format '{{.ServerVersion}}'` first. If Docker is down, finish all work
