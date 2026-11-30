@@ -111,18 +111,18 @@ function grade_submission_retention_impact(PDO $pdo, int $csId): array
     return $impact;
 }
 
-/** The batch of the Faculty object: the open one, or the latest decided one when it was rejected and the class has had no new submission since. */
+/** The batch of the Faculty object: the open one, or the latest decided one when it was approved or rejected and the class has had no new submission since. */
 function grade_change_batch_payload(PDO $pdo, int $csId, ?string $submittedAt): ?array
 {
     $stmt = $pdo->prepare('SELECT batch_id, status, reason, sent_at, decided_at, decision_reason FROM grade_change_batches WHERE cs_id = ? ORDER BY batch_id DESC LIMIT 1');
     $stmt->execute([$csId]);
     $batch = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$batch || !(in_array($batch['status'], ['draft', 'pending'], true)
-        || ($batch['status'] === 'rejected' && $submittedAt !== null && new DateTimeImmutable($batch['decided_at']) >= new DateTimeImmutable($submittedAt)))) {
+        || (in_array($batch['status'], ['approved', 'rejected'], true) && $submittedAt !== null && new DateTimeImmutable($batch['decided_at']) >= new DateTimeImmutable($submittedAt)))) {
         return null;
     }
     return ['batchId' => (int) $batch['batch_id'], 'status' => $batch['status'], 'reason' => $batch['reason'],
-        'sentAt' => grade_submission_time($batch['sent_at']), 'decisionReason' => $batch['decision_reason']];
+        'sentAt' => grade_submission_time($batch['sent_at']), 'decidedAt' => grade_submission_time($batch['decided_at']), 'decisionReason' => $batch['decision_reason']];
 }
 
 /** The Faculty object of the contract API. */
@@ -704,6 +704,7 @@ function grade_change_faculty_apply(PDO $pdo, array $config, array $authCtx, str
         $reason = is_string($data['reason'] ?? null) ? trim($data['reason']) : '';
         if (mb_strlen($reason) < 8) { return ['Give a reason of at least 8 characters.', 422]; }
         if ($batch['status'] !== 'draft') { return ['This grade change is already sent.', 409]; }
+        if (grade_change_diff($pdo, $batch) === []) { return ['Change at least one score before sending.', 409]; }
         $pdo->prepare("UPDATE grade_change_batches SET status = 'pending', reason = ?, sent_at = ? WHERE batch_id = ?")->execute([$reason, $now->format('Y-m-d H:i:sO'), $batch['batch_id']]);
         $deans = $pdo->query("SELECT user_id FROM user_accounts WHERE role = 'admin' AND status = 'Active'")->fetchAll(PDO::FETCH_COLUMN);
         foreach ($deans as $deanId) {

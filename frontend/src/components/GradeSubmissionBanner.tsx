@@ -173,7 +173,7 @@ export const GradeSubmissionBanner: React.FC<{
   let buttons: React.ReactNode;
   if (batch?.status === 'draft') {
     tone = 'amber';
-    text = 'Grade change draft.';
+    text = 'Grade change draft. Edit scores, then send for Dean approval.';
     buttons = (
       <>
         {discard('amber')}
@@ -195,6 +195,10 @@ export const GradeSubmissionBanner: React.FC<{
     tone = 'rose';
     text = `Grade change rejected: ${batch.decisionReason ?? ''}`;
     buttons = requestChange('rose');
+  } else if (batch?.status === 'approved') {
+    tone = 'emerald';
+    text = `Grade change approved on ${batch.decidedAt ? formatShortDate(batch.decidedAt.slice(0, 10)) : ''}.`;
+    buttons = requestChange('emerald');
   } else if (state.status === 'submitted') {
     tone = 'emerald';
     if (state.graceUntil && new Date(state.graceUntil) > new Date()) {

@@ -348,6 +348,8 @@ $gdBColumns = $gsRows('SELECT grades_submitted_at, grades_grace_until FROM class
 expect_true($gdBColumns['grades_submitted_at'] !== null && $gdBColumns['grades_grace_until'] === null, 'Approve: the class is submitted again with no new grace');
 [, $gdBRead] = $gsFacultyGet($gdBCs, $gdTokenFa);
 expect_true(($gdBRead['status'] ?? null) === 'submitted' && array_key_exists('graceUntil', $gdBRead) && $gdBRead['graceUntil'] === null, 'Approve: the Faculty read shows submitted with no grace');
+expect_same('approved', $gdBRead['batch']['status'] ?? null, 'Approve: the Faculty read shows the approved batch (' . json_encode($gdBRead['batch'] ?? null) . ')');
+expect_true(is_string($gdBRead['batch']['decidedAt'] ?? null), 'Approve: the Faculty read carries the approval date');
 expect_same(409, $gdSave($gdBExam, $gdBS1['studentId'], 55.0, $gdTokenFa)[0], 'Approve: the class is locked again');
 expect_same($gdBApproveAudit + 1, $gsAuditCount('grade_change_approved', $gdBCs), 'Approve: one grade_change_approved audit row');
 expect_true($gdNotes($gdFa) >= $gdBFacultyNotes + 1, 'Approve: the Faculty member gets an in-app notification');
@@ -359,6 +361,8 @@ expect_same(409, $gdDecide('reject', $gdBBatchId, $adminAccessToken, ['reason' =
 
 // Race: sent, then pulled back, then the Dean approves.
 expect_same(200, $gdOpen($gdBCs, $gdTokenFa)[0], 'Race setup: a new draft opens right after an approval (no grace)');
+expect_same('draft', $gsFacultyGet($gdBCs, $gdTokenFa)[1]['batch']['status'] ?? null, 'Race setup: the new draft replaces the approved batch in the Faculty read');
+expect_same(200, $gdSave($gdBExam, $gdBS1['studentId'], 50.0, $gdTokenFa)[0], 'Race setup: a score change succeeds');
 [, $gdRaceSent] = $gdSend($gdBCs, $gdTokenFa);
 $gdRaceBatch = (int) ($gdRaceSent['batch']['batchId'] ?? 0);
 expect_true($gdRaceBatch > 0 && $gdRaceBatch !== $gdBBatchId, 'Race setup: the new batch has its own id');
@@ -379,6 +383,16 @@ $gdCBefore = $gdGradeDb($gdCS1['enrollmentId']);
 $gdCAssessmentCount = (int) $gsOne('SELECT count(*) FROM assessments WHERE cs_id = ?', [$gdCCs]);
 $gdCDiscardAudit = $gsAuditCount('grade_change_discarded', $gdCCs);
 expect_same(200, $gdOpen($gdCCs, $gdTokenFa)[0], 'Discard setup: the draft opens');
+// An empty draft cannot be sent: not untouched, and not after a score is changed back to its old value.
+$gdCDeanNotes = $gdNotes($gdDeanId);
+[$gdEmptyStatus, $gdEmpty] = $gdSend($gdCCs, $gdTokenFa);
+expect_same(409, $gdEmptyStatus, 'Send empty: an untouched draft is refused (' . json_encode($gdEmpty) . ')');
+expect_same('Change at least one score before sending.', $gsMessage($gdEmpty), 'Send empty: the message');
+expect_same(200, $gdSave($gdCExam, $gdCS1['studentId'], 40.0, $gdTokenFa)[0], 'Send empty setup: a score change succeeds');
+expect_same(200, $gdSave($gdCExam, $gdCS1['studentId'], 90.0, $gdTokenFa)[0], 'Send empty setup: the score is changed back');
+expect_same(409, $gdSend($gdCCs, $gdTokenFa)[0], 'Send empty: a draft changed back to the old values is refused');
+expect_same('draft', $gsFacultyGet($gdCCs, $gdTokenFa)[1]['batch']['status'] ?? null, 'Send empty: the batch stays a draft');
+expect_same($gdCDeanNotes, $gdNotes($gdDeanId), 'Send empty: the Dean gets no notification');
 expect_same(200, $gdSave($gdCExam, $gdCS1['studentId'], 40.0, $gdTokenFa)[0], 'Discard setup: a score change succeeds');
 [$gdAddStatus, $gdAdd] = integration_http_json('/api/faculty/assessments', $gdTokenFa, [[
     'classId' => (string) $gdCCs, 'title' => "Gd Added {$gdTag}", 'type' => 'Quiz', 'gradingPeriod' => 'Final', 'maxScore' => 20,

@@ -77,3 +77,11 @@ test('12.12 + 12.13: Midterm advisory is a menu in the class-picker bar (no sepa
   assert.match(submitFn, /outcome === 'irregular_reenrollment' \? 'Irregular reenrollment' : 'Remedial'/);
   assert.match(submitFn, /Submitted grades activate Retention Status and notify Remedial students in-app\./);
 });
+
+test('GRD-004: the draft banner says to edit first, and an approved grade change shows its date with Request grade change', () => {
+  const banner = fs.readFileSync(path.join(here, '../components/GradeSubmissionBanner.tsx'), 'utf8');
+  assert.match(banner, /text = 'Grade change draft\. Edit scores, then send for Dean approval\.';/);
+  const approved = banner.slice(banner.indexOf("batch?.status === 'approved'"), banner.indexOf("state.status === 'submitted'"));
+  assert.match(approved, /Grade change approved on \$\{batch\.decidedAt/);
+  assert.match(approved, /buttons = requestChange\('emerald'\);/);
+});

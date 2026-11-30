@@ -2019,7 +2019,7 @@ export interface GradeSubmissionState {
   submittedAt: string | null;
   graceUntil: string | null;
   missing: { name: string; studentNumber: string; missingCount: number }[];
-  batch: { batchId: number; status: 'draft' | 'pending' | 'rejected'; reason: string | null; sentAt: string | null; decisionReason: string | null } | null;
+  batch: { batchId: number; status: 'draft' | 'pending' | 'approved' | 'rejected'; reason: string | null; sentAt: string | null; decidedAt: string | null; decisionReason: string | null } | null;
   retentionImpact?: GradeSubmissionRetentionImpact[];
   midterm?: GradeSubmissionMidtermState;
 }

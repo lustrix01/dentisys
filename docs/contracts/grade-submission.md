@@ -43,7 +43,7 @@ Deadline status, computed on every read from the current deadline and the latest
 11. Remedials after an approved change: standing recomputes as today; recorded attempts are never deleted; a student who no longer needs a remedial but has attempts shows "Grade changed after remedial was recorded" to the Faculty on that row.
 12. A draft never expires (Q21). The class card chip shows "Grade change draft".
 13. Secretary attendance requests: on a submitted class refused with "Grades for this class are submitted. Ask your Faculty."; requests pending from before the lock can be decided by Faculty only during the grace.
-14. Reasons (Send for Dean approval, Reject) need at least 8 characters, shown before the button is pressed (Q8).
+14. Reasons (Send for Dean approval, Reject) need at least 8 characters, shown before the button is pressed (Q8). Send is refused while the draft lists no student (rule 7), including a draft whose changes were set back to the old values: "Change at least one score before sending."; the Dean never receives an empty batch.
 15. Existing data: classes of past school years that are not archived count as submitted when 13.8 ships (submitted at their term end, no grace). Current-year classes start Not submitted (Q9).
 
 ## Draft mechanism (Q1, Q2, Q10, Q20, Q24)
@@ -80,7 +80,7 @@ Faculty (own classes only; others 403):
 
 | Method | Path | Input | Output |
 |---|---|---|---|
-| GET | `/api/faculty/classes/grade-submission` | `csId` | `{status, deadlineStatus, deadline, submittedAt, graceUntil, missing:[{name, studentNumber, missingCount}], retentionImpact, midterm, batch:{batchId, status, reason, sentAt, decisionReason}\|null}` |
+| GET | `/api/faculty/classes/grade-submission` | `csId` | `{status, deadlineStatus, deadline, submittedAt, graceUntil, missing:[{name, studentNumber, missingCount}], retentionImpact, midterm, batch:{batchId, status, reason, sentAt, decidedAt, decisionReason}\|null}`; `batch` is the open (`draft`/`pending`) batch, else the latest batch when it is `approved` or `rejected` since the latest submission |
 | POST | `/api/faculty/classes/midterm-advisory/publish` | `{csId}` | same object (`midterm.published = true`, `dirty = false`) |
 | POST | `/api/faculty/classes/midterm-advisory/unpublish` | `{csId}` | same object (`midterm.published = false`) |
 | POST | `/api/faculty/classes/grade-submission` | `{csId}` | same object |
@@ -112,6 +112,7 @@ Errors (409 unless stated):
 - "Grades for this class are submitted." (any locked mutation)
 - "Grades for <course> (<section>) are submitted; weights are locked."
 - "This class already has an open grade change."
+- "Change at least one score before sending." (Send with no changed student)
 - "Send or discard the grade change first." (archive)
 - "This request was pulled back by the Faculty." / "Only a pending request can be decided."
 - 422: "Give a reason of at least 8 characters." · "The deadline must be on or after the term end (<date>)."
@@ -136,7 +137,7 @@ POST /api/faculty/classes/grade-change/send
 
 ## Screens (parts confirmed in the ui-fix-demo Stage 1 demo, approved 2026-11-21: https://claude.ai/artifact/M9dwYpjY5NLAXW6gS4hUX3)
 
-- Faculty class: status chip on the class card (`Not submitted`, `Midterm published`, `Late`, `Submitted`, `Submitted late`, `Grade change draft`, `Awaiting Dean approval`); pre-submit Midterm advisory lifecycle in the class picker's `Midterm advisory ▾` menu (`Publish Midterm advisory` / `Update advisory` / `Unpublish` in `periods` mode); banner per state (Q5, Q22): in grace "Submitted. You can withdraw until <date, time>." + Withdraw; submitted "Grades submitted on <date>." + Request grade change; draft "Grade change draft." + Send for Dean approval / Discard; pending "Sent for Dean approval on <date>." + Pull back; rejected "Grade change rejected: <reason>." Submit confirmation lists missing scores and Remedial/Irregular reenrollment impact. Grade Weights shows the weights-locked message (rule 4). See [grade-release-gates.md](grade-release-gates.md) for the Retention Monitoring and Email Management signpost banners.
+- Faculty class: status chip on the class card (`Not submitted`, `Midterm published`, `Late`, `Submitted`, `Submitted late`, `Grade change draft`, `Awaiting Dean approval`); pre-submit Midterm advisory lifecycle in the class picker's `Midterm advisory ▾` menu (`Publish Midterm advisory` / `Update advisory` / `Unpublish` in `periods` mode); banner per state (Q5, Q22): in grace "Submitted. You can withdraw until <date, time>." + Withdraw; submitted "Grades submitted on <date>." + Request grade change; draft "Grade change draft. Edit scores, then send for Dean approval." + Send for Dean approval / Discard; pending "Sent for Dean approval on <date>." + Pull back; rejected "Grade change rejected: <reason>." + Request grade change; approved "Grade change approved on <date>." + Request grade change, until the next grade change opens. Submit confirmation lists missing scores and Remedial/Irregular reenrollment impact. Grade Weights shows the weights-locked message (rule 4). See [grade-release-gates.md](grade-release-gates.md) for the Retention Monitoring and Email Management signpost banners.
 - Dean: sidebar item "Grade Submissions" with a pending count badge; tabs, filter bar and table copy the Attendance Monitoring Secretary requests tab; batch rows expand to their changes.
 - Superadmin: same page in Superadmin mode, without Approve / Reject.
 
