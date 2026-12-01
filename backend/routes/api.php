@@ -23,6 +23,7 @@ require_once dirname(__DIR__) . '/controllers/FacultyController.php';
 require_once dirname(__DIR__) . '/controllers/ClassJoinController.php';
 require_once dirname(__DIR__) . '/controllers/AutoSessionsController.php';
 require_once dirname(__DIR__) . '/controllers/GradeSubmissionController.php';
+require_once dirname(__DIR__) . '/controllers/AssessmentPresetController.php';
 
 return [
     ['method' => 'GET', 'path' => '/api/admin/academic-terms', 'handler' => 'handle_admin_academic_terms'],
@@ -541,6 +542,30 @@ return [
         'method' => 'POST',
         'path' => '/api/faculty/assessments/delete',
         'handler' => 'handle_faculty_assessment_delete',
+        'has_params' => false,
+    ],
+    [
+        'method' => 'GET',
+        'path' => '/api/faculty/assessment-presets',
+        'handler' => 'handle_faculty_assessment_presets_get',
+        'has_params' => false,
+    ],
+    [
+        'method' => 'POST',
+        'path' => '/api/faculty/assessment-presets',
+        'handler' => 'handle_faculty_assessment_presets_create',
+        'has_params' => false,
+    ],
+    [
+        'method' => 'POST',
+        'path' => '/api/faculty/assessment-presets/update',
+        'handler' => 'handle_faculty_assessment_presets_update',
+        'has_params' => false,
+    ],
+    [
+        'method' => 'POST',
+        'path' => '/api/faculty/assessment-presets/delete',
+        'handler' => 'handle_faculty_assessment_presets_delete',
         'has_params' => false,
     ],
     [

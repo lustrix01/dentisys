@@ -73,9 +73,9 @@ function json_response(array $payload, int $statusCode = 200): void
     emit_response(build_json_response($payload, $statusCode));
 }
 
-function safe_error_response(string $message, int $statusCode = 500): void
+function safe_error_response(string $message, int $statusCode = 500, ?string $code = null): void
 {
-    emit_response(build_error_response($message, $statusCode));
+    emit_response(build_error_response($message, $statusCode, $code));
 }
 
 function auth_error_response(string $message, int $statusCode = 401): void

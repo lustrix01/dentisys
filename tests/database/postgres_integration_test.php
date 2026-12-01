@@ -344,6 +344,7 @@ $expectedMigrations = [
     '071_grade_submission.sql',
     '072_face_revoke_requests.sql',
     '073_grade_release_gates.sql',
+    '074_faculty_assessment_presets.sql',
 ];
 $appliedMigrations = $pdo->query('SELECT version FROM _schema_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN);
 expect_same($expectedMigrations, $appliedMigrations, 'PostgreSQL migrations are applied in the expected order');
@@ -8191,6 +8192,8 @@ require __DIR__ . '/notifications_per_role_integration.php';
 integration_only_after('notifications_per_role');
 require __DIR__ . '/faculty_attendance_sessions_integration.php';
 integration_only_after('faculty_attendance_sessions');
+require __DIR__ . '/assessment_presets_integration.php';
+integration_only_after('assessment_presets');
 
 if ($integrationOnly !== '') {
     fwrite(STDERR, "INTEGRATION_ONLY={$integrationOnly}: the run never reached a stop point for this file; add integration_only_after('{$integrationOnly}') after its require.\n");

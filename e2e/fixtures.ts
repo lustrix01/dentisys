@@ -50,6 +50,7 @@ const KNOWN_API_PATHS = new Set([
   '/api/secretary/attendance/session', '/api/secretary/attendance/session/active', '/api/secretary/attendance/session/end',
   '/api/secretary/profile', '/api/secretary/settings',
   '/api/faculty/dashboard/kpis', '/api/faculty/students', '/api/faculty/assessments', '/api/faculty/assessments/delete',
+  '/api/faculty/assessment-presets', '/api/faculty/assessment-presets/update', '/api/faculty/assessment-presets/delete',
   '/api/faculty/scores', '/api/faculty/grades/compute', '/api/faculty/attendance', '/api/faculty/attendance/session', '/api/faculty/attendance/sessions',
   '/api/faculty/attendance/override', '/api/faculty/retention', '/api/faculty/retention/remedial',
   '/api/faculty/profile', '/api/faculty/settings', '/api/faculty/send-email', '/api/faculty/email-logs', '/api/faculty/reports/summary',
@@ -89,7 +90,7 @@ const MULTI_METHOD_API_PATHS = new Set([
   '/api/admin/faculty-invitations',
   '/api/admin/academic-terms', '/api/admin/retention/criteria', '/api/admin/profile', '/api/admin/settings',
   '/api/secretary/profile', '/api/secretary/settings', '/api/faculty/scores', '/api/faculty/profile',
-  '/api/faculty/settings', '/api/faculty/classes',
+  '/api/faculty/settings', '/api/faculty/classes', '/api/faculty/assessment-presets',
   '/api/notifications', '/api/faculty/excused-requests', '/api/secretary/excused-requests',
   '/api/faculty/attendance/sheet', '/api/admin/reports/attendance-sheet',
 ]);
@@ -184,6 +185,7 @@ function responseFor(pathname: string, method: string): unknown {
   if (pathname.endsWith('/admin/academic-terms')) return { status: 'ok', currentSchoolYear: '2026-2027', today: '2026-10-10', terms: [] };
   if (pathname.endsWith('/admin/settings')) return { status: 'ok', settings: { theme: 'light', retentionThreshold: 2.5, weights: { quizzes: 20, exams: 30, practicum: 40, attendance: 10 }, transmutationDefaults: { minimumPercentage: 50, maximumPercentage: 100 } } };
   if (pathname.endsWith('/faculty/settings')) return { status: 'ok', settings: { theme: 'light', transmutationDefaults: { minimumPercentage: 50, maximumPercentage: 100 } } };
+  if (pathname === '/api/faculty/assessment-presets' && method === 'GET') return { status: 'ok', presets: [] };
   if (pathname.endsWith('/faculty/students') || pathname.endsWith('/faculty/assessments')) return [];
   if (pathname.endsWith('/faculty/courses')) return { status: 'ok', courses: [] };
   if (pathname.endsWith('/faculty/classes')) return { status: 'ok', classes: [] };

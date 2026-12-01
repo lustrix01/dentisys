@@ -9792,6 +9792,19 @@ FROM (VALUES
 JOIN user_accounts ua ON ua.user_id = v.user_id::integer AND ua.status = 'Pending Activation'
 WHERE (SELECT go FROM seed_run);
 
+-- 10b. Sample personal assessment presets for the primary demo faculty account
+INSERT INTO faculty_assessment_presets (instructor_user_id, preset_name, title_template, grading_period,
+                                        category_component, category_name, max_score, transmutation_enabled, instructions)
+SELECT ua.user_id, v.preset_name, v.title_template, v.grading_period::varchar(16),
+       v.category_component, v.category_name, v.max_score::integer, v.transmutation_enabled::boolean, v.instructions
+FROM (VALUES
+    (2, 'Lecture Quiz', 'Quiz', NULL, 'Lecture', 'Quizzes', 20, NULL, 'Closed notes. Show complete work.'),
+    (2, 'Lab Practical', 'Practical Exam', NULL, 'Laboratory', 'Practical Exam', 50, TRUE, 'Bring typodont and handpiece.')
+) AS v(user_id, preset_name, title_template, grading_period, category_component, category_name, max_score, transmutation_enabled, instructions)
+JOIN user_accounts ua ON ua.user_id = v.user_id::integer AND ua.role = 'faculty'
+WHERE (SELECT go FROM seed_run)
+ON CONFLICT (instructor_user_id, lower(btrim(preset_name))) DO NOTHING;
+
 -- 11. Keep identity sequences ahead of the explicit ids
 DO $seq$
 BEGIN

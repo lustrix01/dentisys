@@ -32,7 +32,8 @@ import {
   Filter,
   Inbox,
   Info,
-  Lock
+  Lock,
+  Bookmark
 } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { PrintStyle, PrintHeader, PrintCaption, PrintLegend, PrintSignatures, formatPrintedAt, printCellClass } from '../../components/PrintSheet';
@@ -48,6 +49,7 @@ import { Student, EnrolledSubject, GradeComponents, Assessment, AssessmentScore 
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/Card';
 import { GradebookMatrix } from '../../components/GradebookMatrix';
 import { Modal } from '../../components/Modal';
+import { AssessmentPresetsModal } from '../../components/AssessmentPresetsModal';
 import { GradeSubmissionBanner, MidtermAdvisoryButton, SubmitGradesButton } from '../../components/GradeSubmissionBanner';
 import Tabs from '../../components/Tabs';
 import { requestConfirmation, showFeedback } from '../../components/FeedbackCenter';
@@ -58,6 +60,9 @@ import {
   getFacultyAssessmentScoresApi,
   getFacultyAttendanceSessionsApi,
   deleteFacultyAssessmentApi,
+  getFacultyAssessmentPresets,
+  createFacultyAssessmentPreset,
+  type AssessmentPreset,
   getFacultyClassesApi,
   saveFacultyAssessmentScoresApi,
   saveFacultyScoreBatchesApi,
@@ -104,6 +109,13 @@ import type {
 import GradeValue from '../../components/GradeValue';
 import { isViewOnlyClass, isArchivedCurrentYear, orderCurrentYearClasses } from '../../utils/classArchiving';
 import { invalidScoresMessage, focusInvalidScore, type InvalidScoreEntry } from './gradeScoreErrors';
+import {
+  computeAutoNumberedTitle,
+  eligibleCategoriesForPeriod,
+  formatPresetOptionLabel,
+  matchPresetCategory,
+  validatePresetDraft,
+} from './assessmentPresets';
 import type { XlsxSheet } from '../../utils/xlsxDownload';
 
 export interface EditorCategoryRow {
@@ -721,6 +733,41 @@ export const GradeComputation: React.FC = () => {
   const [isTransmutationSectionOpen, setIsTransmutationSectionOpen] = useState(false);
   const [assessmentAttempted, setAssessmentAttempted] = useState(false);
 
+  // Personal Assessment Presets State (GRD-005 / 12.16)
+  const [assessmentPresets, setAssessmentPresets] = useState<AssessmentPreset[]>([]);
+  const [presetsStatus, setPresetsStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
+  const [presetsError, setPresetsError] = useState<string | null>(null);
+  const [isPresetsModalOpen, setIsPresetsModalOpen] = useState(false);
+  const [selectedPresetId, setSelectedPresetId] = useState<string>('');
+  const [titleSource, setTitleSource] = useState<'empty' | 'preset' | 'user'>('empty');
+  const [presetNotice, setPresetNotice] = useState<string | null>(null);
+  const [presetCategoryMismatch, setPresetCategoryMismatch] = useState<string | null>(null);
+  const [transmutationLockedByPreset, setTransmutationLockedByPreset] = useState(false);
+  const [isSavePresetOpen, setIsSavePresetOpen] = useState(false);
+  const [savePresetName, setSavePresetName] = useState('');
+  const [savePresetError, setSavePresetError] = useState<string | null>(null);
+  const [savingCurrentAsPreset, setSavingCurrentAsPreset] = useState(false);
+
+  const reloadPresets = useCallback(async () => {
+    if (user?.role !== 'faculty') return;
+    setPresetsStatus('loading');
+    setPresetsError(null);
+    try {
+      const res = await getFacultyAssessmentPresets();
+      setAssessmentPresets(Array.isArray(res.presets) ? res.presets : []);
+      setPresetsStatus('loaded');
+    } catch (err) {
+      setPresetsStatus('error');
+      setPresetsError(err instanceof Error ? err.message : 'Failed to load assessment presets.');
+    }
+  }, [user?.role]);
+
+  useEffect(() => {
+    if (user?.role === 'faculty') {
+      void reloadPresets();
+    }
+  }, [user?.role, reloadPresets]);
+
   const loadModalConfigForOffering = async (offering: FacultyOffering): Promise<FacultyGradingConfiguration | null> => {
     setModalConfigStatus('loading');
     setModalConfigError(null);
@@ -1093,6 +1140,15 @@ export const GradeComputation: React.FC = () => {
 
     setEditingAssessment(null);
     setAssessmentAttempted(false);
+    setAssTitle('');
+    setTitleSource('empty');
+    setSelectedPresetId('');
+    setPresetNotice(null);
+    setPresetCategoryMismatch(null);
+    setTransmutationLockedByPreset(false);
+    setIsSavePresetOpen(false);
+    setSavePresetName('');
+    setSavePresetError(null);
     setAssClassId(initialClassId);
     setAssGradingCategoryId('');
     setAssType('');
@@ -1124,6 +1180,14 @@ export const GradeComputation: React.FC = () => {
     setEditingAssessment(ass);
     setAssessmentAttempted(false);
     setAssTitle(ass.title);
+    setTitleSource('user');
+    setSelectedPresetId('');
+    setPresetNotice(null);
+    setPresetCategoryMismatch(null);
+    setTransmutationLockedByPreset(false);
+    setIsSavePresetOpen(false);
+    setSavePresetName('');
+    setSavePresetError(null);
     const targetClassId = ass.classId;
     setAssClassId(targetClassId);
     setAssPeriod(ass.gradingPeriod);
@@ -1170,6 +1234,156 @@ export const GradeComputation: React.FC = () => {
       setAssGradingCategoryId('');
       setAssType(ass.type || 'Quiz');
       setModalCategoryWarning(false);
+    }
+  };
+
+  const handleApplyPreset = (presetId: string) => {
+    setSelectedPresetId(presetId);
+    if (!presetId) {
+      setPresetNotice(null);
+      setPresetCategoryMismatch(null);
+      setTransmutationLockedByPreset(false);
+      return;
+    }
+    const preset = assessmentPresets.find((p) => p.id === presetId);
+    if (!preset) return;
+
+    const targetPeriod: 'Midterm' | 'Final' = preset.gradingPeriod ?? assPeriod;
+    const targetCategories =
+      modalConfigStatus === 'configured' && modalConfig
+        ? eligibleCategoriesForPeriod(modalConfig, targetPeriod)
+        : modalEligibleCategories;
+
+    setAssPeriod(targetPeriod);
+    setModalCategoryWarning(false);
+
+    let matchedCatName: string | null = null;
+    if (preset.categoryComponent && preset.categoryName) {
+      const activeComponentMode = modalConfig?.componentMode ?? 'combined';
+      const { matchedCategory, mismatchNotice } = matchPresetCategory(
+        preset,
+        targetCategories,
+        activeComponentMode,
+      );
+      if (matchedCategory) {
+        setAssGradingCategoryId(categoryOptionKey(matchedCategory, targetPeriod));
+        setAssType(matchedCategory.name);
+        setPresetCategoryMismatch(null);
+        matchedCatName = matchedCategory.name;
+      } else {
+        setAssGradingCategoryId('');
+        setAssType('');
+        setPresetCategoryMismatch(mismatchNotice);
+      }
+    } else {
+      setPresetCategoryMismatch(null);
+      if (targetPeriod !== assPeriod && assGradingCategoryId) {
+        const stillValid = targetCategories.find(
+          (c) => String(c.id) === assGradingCategoryId || categoryOptionKey(c, targetPeriod) === assGradingCategoryId,
+        );
+        if (!stillValid) {
+          setAssGradingCategoryId('');
+          setAssType('');
+        } else {
+          matchedCatName = stillValid.name;
+        }
+      } else {
+        matchedCatName = assType || null;
+      }
+    }
+
+    if (titleSource !== 'user' && preset.titleTemplate) {
+      const nextTitle = computeAutoNumberedTitle(
+        preset.titleTemplate,
+        assessments,
+        assClassId,
+        targetPeriod,
+      );
+      setAssTitle(nextTitle);
+      setTitleSource('preset');
+    }
+
+    if (preset.maxScore !== null && preset.maxScore !== undefined) {
+      setAssMaxScore(preset.maxScore);
+    }
+
+    if (preset.instructions !== null && preset.instructions !== undefined) {
+      setAssInstructions(preset.instructions);
+    }
+
+    if (preset.transmutationEnabled !== null && preset.transmutationEnabled !== undefined) {
+      setAssTransmutationEnabled(preset.transmutationEnabled);
+      setTransmutationLockedByPreset(true);
+    } else {
+      setTransmutationLockedByPreset(false);
+      setAssTransmutationEnabled(defaultTransmutationEnabled(matchedCatName ?? (assType || null)));
+    }
+
+    setPresetNotice(`Applied preset "${preset.name}". Every field remains editable.`);
+  };
+
+  const handleSaveCurrentAsPreset = async () => {
+    const selectedCategory = modalEligibleCategories.find(
+      (c) =>
+        assGradingCategoryId !== '' &&
+        (String(c.id) === assGradingCategoryId || categoryOptionKey(c, assPeriod) === assGradingCategoryId),
+    );
+    const rawMaxScore = assMaxScore === '' ? null : assMaxScore;
+
+    const validationErrors = validatePresetDraft(
+      {
+        name: savePresetName.trim(),
+        titleTemplate: assTitle.trim() || null,
+        gradingPeriod: assPeriod,
+        categoryComponent: selectedCategory ? ((selectedCategory.component ?? 'Lecture') as 'Lecture' | 'Laboratory') : null,
+        categoryName: selectedCategory ? selectedCategory.name.trim() : null,
+        maxScore: rawMaxScore,
+        transmutationEnabled: assTransmutationEnabled,
+        instructions: assInstructions.trim() || null,
+      },
+      assessmentPresets,
+      null,
+    );
+    const firstError =
+      validationErrors.limit ??
+      validationErrors.name ??
+      validationErrors.titleTemplate ??
+      validationErrors.categoryComponent ??
+      validationErrors.categoryName ??
+      validationErrors.maxScore ??
+      validationErrors.instructions ??
+      null;
+    if (firstError) {
+      setSavePresetError(firstError);
+      return;
+    }
+
+    const payload = {
+      name: savePresetName.trim(),
+      titleTemplate: assTitle.trim() || null,
+      gradingPeriod: assPeriod,
+      categoryComponent: selectedCategory ? ((selectedCategory.component ?? 'Lecture') as 'Lecture' | 'Laboratory') : null,
+      categoryName: selectedCategory ? selectedCategory.name.trim() : null,
+      maxScore: typeof rawMaxScore === 'number' ? rawMaxScore : null,
+      transmutationEnabled: assTransmutationEnabled,
+      instructions: assInstructions.trim() || null,
+    };
+
+    setSavingCurrentAsPreset(true);
+    setSavePresetError(null);
+    try {
+      const res = await createFacultyAssessmentPreset(payload);
+      setAssessmentPresets((prev) => [res.preset, ...prev.filter((item) => item.id !== res.preset.id)]);
+      setPresetsStatus('loaded');
+      setSelectedPresetId(res.preset.id);
+      setIsSavePresetOpen(false);
+      setSavePresetName('');
+      setSavePresetError(null);
+      setPresetNotice('Preset saved to your account.');
+    } catch (err) {
+      setSavePresetError(err instanceof Error ? err.message : 'Could not save assessment preset.');
+    } finally {
+      setSavingCurrentAsPreset(false);
     }
   };
 
@@ -4035,6 +4249,14 @@ export const GradeComputation: React.FC = () => {
                 </button>
               )}
               <button
+                type="button"
+                onClick={() => setIsPresetsModalOpen(true)}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-semibold text-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              >
+                <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
+                Presets
+              </button>
+              <button
                 onClick={openNewAssessmentModal}
                 disabled={availableClasses.length === 0 && (!currentAssessmentOffering || currentAssessmentOffering.sections.length === 0)}
                 className="flex items-center gap-1 whitespace-nowrap px-3 py-2 rounded-xl bg-clinical-600 hover:bg-clinical-700 text-white font-bold text-xs transition-colors shadow-sm disabled:opacity-50"
@@ -6042,6 +6264,67 @@ export const GradeComputation: React.FC = () => {
         title={editingAssessment ? 'Edit Assessment Spec' : 'Create New Assessment Activity'}
       >
         <form onSubmit={handleAssessmentSubmit} noValidate className="space-y-4">
+          {!editingAssessment && (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="assessment-use-preset" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Use Preset
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setIsPresetsModalOpen(true)}
+                  className="text-xs font-semibold text-clinical-700 hover:text-clinical-800 dark:text-clinical-400 dark:hover:text-clinical-300 underline-offset-2 hover:underline"
+                >
+                  Manage presets
+                </button>
+              </div>
+              {presetsStatus === 'loading' && assessmentPresets.length === 0 ? (
+                <p role="status" className="text-xs text-slate-500 dark:text-slate-400">
+                  Loading assessment presets...
+                </p>
+              ) : presetsStatus === 'error' ? (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200 flex items-center justify-between gap-2">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                    <span>Could not load assessment presets. Select Retry.</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void reloadPresets()}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700"
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    Retry
+                  </button>
+                </div>
+              ) : assessmentPresets.length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  No presets saved yet. Select Manage presets to create one.
+                </p>
+              ) : (
+                <select
+                  id="assessment-use-preset"
+                  value={selectedPresetId}
+                  onChange={(e) => handleApplyPreset(e.target.value)}
+                  className="w-full min-w-0 pl-3.5 pr-9 truncate py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-clinical-500"
+                >
+                  <option value="">Choose a preset (optional)</option>
+                  {assessmentPresets.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {formatPresetOptionLabel(preset)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {presetNotice && (
+                <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200 flex items-start gap-2">
+                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <span>{presetNotice}</span>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <label htmlFor="assessment-title" className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-500">
               Assessment Title / Activity Name
@@ -6054,7 +6337,11 @@ export const GradeComputation: React.FC = () => {
               {...assessmentFieldAria('title')}
               placeholder="e.g. Molar Crown Prep quiz"
               value={assTitle}
-              onChange={(e) => setAssTitle(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setAssTitle(val);
+                setTitleSource(val.trim() === '' ? 'empty' : 'user');
+              }}
               className={`w-full px-4 py-2.5 rounded-xl border text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-clinical-500 ${assessmentFieldCls('title', 'dark:border-slate-800 bg-white dark:bg-slate-900')}`}
             />
             {assessmentFieldErr('title')}
@@ -6129,6 +6416,12 @@ export const GradeComputation: React.FC = () => {
                       <div>This assessment requires a valid grading category assignment configured in grade weights.</div>
                     </div>
                   )}
+                  {!editingAssessment && presetCategoryMismatch && (
+                    <div role="status" className="rounded-xl border p-3 text-xs border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200 flex items-start gap-3">
+                      <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true" />
+                      <div>{presetCategoryMismatch}</div>
+                    </div>
+                  )}
                   <select
                     id="assessment-category"
                     value={assGradingCategoryId || assType}
@@ -6144,8 +6437,11 @@ export const GradeComputation: React.FC = () => {
                         setAssGradingCategoryId('');
                         setAssType(selectedVal);
                       }
-                      if (!editingAssessment) setAssTransmutationEnabled(defaultTransmutationEnabled(found?.name ?? selectedVal));
+                      if (!transmutationLockedByPreset) {
+                        if (!editingAssessment) setAssTransmutationEnabled(defaultTransmutationEnabled(found?.name ?? selectedVal));
+                      }
                       setModalCategoryWarning(false);
+                      setPresetCategoryMismatch(null);
                     }}
                     required
                     {...assessmentFieldAria('category')}
@@ -6293,7 +6589,10 @@ export const GradeComputation: React.FC = () => {
                   <input
                     type="checkbox"
                     checked={assTransmutationEnabled}
-                    onChange={(event) => setAssTransmutationEnabled(event.target.checked)}
+                    onChange={(event) => {
+                      setAssTransmutationEnabled(event.target.checked);
+                      setTransmutationLockedByPreset(false);
+                    }}
                     className="h-4 w-4 rounded border-slate-300 text-clinical-600 focus:ring-clinical-500 cursor-pointer"
                   />
                 </label>
@@ -6387,27 +6686,122 @@ export const GradeComputation: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex space-x-3 pt-3 justify-end">
-            <button
-              type="button"
-              onClick={() => setIsAssessmentModalOpen(false)}
-              className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 dark:text-slate-400 font-semibold text-xs hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={
-                modalConfigStatus === 'loading' ||
-                modalConfigStatus === 'error'
-              }
-              className="px-4 py-2.5 rounded-xl bg-clinical-600 hover:bg-clinical-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs shadow-md"
-            >
-              Confirm assessment
-            </button>
+          {!editingAssessment && isSavePresetOpen && (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3 space-y-2.5">
+              <div className="space-y-1.5">
+                <label htmlFor="save-as-preset-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Preset Name
+                </label>
+                <input
+                  id="save-as-preset-name"
+                  type="text"
+                  maxLength={80}
+                  value={savePresetName}
+                  onChange={(e) => {
+                    setSavePresetName(e.target.value);
+                    if (savePresetError) setSavePresetError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      void handleSaveCurrentAsPreset();
+                    }
+                  }}
+                  placeholder="e.g. Weekly lecture quiz"
+                  aria-invalid={Boolean(savePresetError)}
+                  aria-describedby={savePresetError ? 'save-as-preset-err' : undefined}
+                  className={`w-full min-w-0 px-3.5 py-2 rounded-xl border text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-clinical-500 ${
+                    savePresetError
+                      ? 'border-rose-300 dark:border-rose-700 bg-rose-50/60 dark:bg-rose-950/30'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+                  }`}
+                />
+                {savePresetError && (
+                  <p id="save-as-preset-err" role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                    {savePresetError}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSavePresetOpen(false);
+                    setSavePresetName('');
+                    setSavePresetError(null);
+                  }}
+                  disabled={savingCurrentAsPreset}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSaveCurrentAsPreset()}
+                  disabled={savingCurrentAsPreset}
+                  className="px-3.5 py-1.5 rounded-xl bg-clinical-600 hover:bg-clinical-700 text-white text-xs font-semibold shadow-sm disabled:opacity-50"
+                >
+                  {savingCurrentAsPreset ? 'Saving...' : 'Save preset'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
+            <div>
+              {!editingAssessment && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSavePresetOpen((prev) => !prev);
+                    setSavePresetError(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-semibold text-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                >
+                  <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
+                  Save as preset
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsAssessmentModalOpen(false)}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 dark:text-slate-400 font-semibold text-xs hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  modalConfigStatus === 'loading' ||
+                  modalConfigStatus === 'error'
+                }
+                className="px-4 py-2.5 rounded-xl bg-clinical-600 hover:bg-clinical-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs shadow-md"
+              >
+                Confirm assessment
+              </button>
+            </div>
           </div>
         </form>
       </Modal>
+
+      <AssessmentPresetsModal
+        isOpen={isPresetsModalOpen}
+        onClose={() => setIsPresetsModalOpen(false)}
+        presets={assessmentPresets}
+        status={presetsStatus}
+        error={presetsError}
+        onRetry={() => void reloadPresets()}
+        onPresetsChange={setAssessmentPresets}
+        onPresetDeleted={(deletedId) => {
+          if (selectedPresetId === deletedId) {
+            setSelectedPresetId('');
+            setPresetNotice(null);
+          }
+        }}
+      />
 
     </div>
   );

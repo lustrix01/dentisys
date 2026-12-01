@@ -161,6 +161,9 @@ function validationFieldLabel(field: string): string {
     sessionDate: 'Session date', meetingDay: 'Class meeting', classEndTime: 'Class end time',
     openingTime: 'Opening time', presentCutoff: 'Present cutoff', lateCutoff: 'Late cutoff',
     geofenceRadius: 'Allowed radius', academicTermId: 'Academic term', general: 'Input',
+    titleTemplate: 'Default Activity Title', gradingPeriod: 'Grading Period',
+    categoryComponent: 'Category Component', categoryName: 'Category Name', maxScore: 'Maximum Score',
+    transmutationEnabled: 'Transmutation', instructions: 'Instructions',
   };
   if (known[field]) return known[field];
   return field.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^./, value => value.toUpperCase());
@@ -238,6 +241,9 @@ function mapError(status: number, backendMessage: string, responseData?: unknown
         geofence_failed: 'You are outside the designated attendance area for this session.',
         already_recorded: 'Attendance has already been recorded for this session.',
         biometric_service_unavailable: 'Biometric verification is temporarily unavailable. Request manual attendance.',
+        PRESET_NAME_EXISTS: 'A preset with this name already exists. Choose another name.',
+        PRESET_LIMIT_REACHED: 'Maximum of 30 presets reached. Delete one before saving a new preset.',
+        PRESET_NOT_FOUND: 'Assessment preset not found.',
       };
       if (codeMessages[code]) {
         return codeMessages[code];
@@ -1121,6 +1127,46 @@ export function deleteFacultyAssessmentApi(assessmentId: string): Promise<{
   deletedScoreCount: number;
 }> {
   return request('POST', '/faculty/assessments/delete', { assessmentId });
+}
+
+export interface AssessmentPreset {
+  id: string;
+  name: string;
+  titleTemplate: string | null;
+  gradingPeriod: 'Midterm' | 'Final' | null;
+  categoryComponent: 'Lecture' | 'Laboratory' | null;
+  categoryName: string | null;
+  maxScore: number | null;
+  transmutationEnabled: boolean | null;
+  instructions: string | null;
+  updatedAt: string;
+}
+
+export interface AssessmentPresetInput {
+  name: string;
+  titleTemplate: string | null;
+  gradingPeriod: 'Midterm' | 'Final' | null;
+  categoryComponent: 'Lecture' | 'Laboratory' | null;
+  categoryName: string | null;
+  maxScore: number | null;
+  transmutationEnabled: boolean | null;
+  instructions: string | null;
+}
+
+export function getFacultyAssessmentPresets(): Promise<{ status: string; presets: AssessmentPreset[] }> {
+  return request('GET', '/faculty/assessment-presets');
+}
+
+export function createFacultyAssessmentPreset(input: AssessmentPresetInput): Promise<{ status: string; preset: AssessmentPreset }> {
+  return request('POST', '/faculty/assessment-presets', input);
+}
+
+export function updateFacultyAssessmentPreset(id: string, input: AssessmentPresetInput): Promise<{ status: string; preset: AssessmentPreset }> {
+  return request('POST', '/faculty/assessment-presets/update', { id, ...input });
+}
+
+export function deleteFacultyAssessmentPreset(id: string): Promise<{ status: string; presetId: string }> {
+  return request('POST', '/faculty/assessment-presets/delete', { id });
 }
 
 export function getFacultyAttendanceApi(): Promise<{ status: string; records: Array<{

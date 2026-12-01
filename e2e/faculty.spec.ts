@@ -5807,3 +5807,356 @@ test.describe('Past Sessions tab (13.6)', () => {
     await expect(dialog.getByRole('button', { name: /Upcoming Sessions/ })).toHaveCount(0);
   });
 });
+
+test.describe('Personal Faculty Assessment Presets (GRD-005 / 12.16)', () => {
+  const lectureClass = {
+    id: '1',
+    csId: 1,
+    csName: 'CLIN401 - Section A',
+    courseId: 101,
+    courseCode: 'CLIN401',
+    courseName: 'Clinical Dentistry I',
+    units: 3.0,
+    schoolYear: '2026-2027',
+    semester: '1st Semester',
+    yearLevel: 4,
+    block: 'A',
+    schedule: 'Room 101',
+    enrolledCount: 25,
+    instructorName: 'Prof. Jane Doe',
+    status: 'Active',
+  };
+
+  const lectureOnlyConfig = {
+    id: '10',
+    course: { id: 101, code: 'CLIN401', name: 'Clinical Dentistry I' },
+    semester: '1st Semester',
+    schoolYear: '2026-2027',
+    version: 1,
+    componentMode: 'lecture',
+    categories: [
+      { id: 11, name: 'Quizzes', weight: '30', gradingPeriod: 'Midterm', sourceKind: 'manual', component: 'Lecture', sortOrder: 1, inUse: true },
+      { id: 12, name: 'Major Exams', weight: '70', gradingPeriod: 'Midterm', sourceKind: 'manual', component: 'Lecture', sortOrder: 2, inUse: false },
+      { id: 13, name: 'Quizzes', weight: '30', gradingPeriod: 'Final', sourceKind: 'manual', component: 'Lecture', sortOrder: 3, inUse: false },
+      { id: 14, name: 'Final Exam', weight: '70', gradingPeriod: 'Final', sourceKind: 'manual', component: 'Lecture', sortOrder: 4, inUse: false },
+    ],
+  };
+
+  const setupFacultyGrades = async (
+    page: Page,
+    opts: {
+      presets?: Array<Record<string, unknown>>;
+      assessments?: Array<Record<string, unknown>>;
+      config?: Record<string, unknown>;
+    } = {},
+  ) => {
+    const presetStore = [...(opts.presets ?? [])];
+    const assessmentPosts: Array<Record<string, unknown>> = [];
+    const presetCreates: Array<Record<string, unknown>> = [];
+    const presetUpdates: Array<Record<string, unknown>> = [];
+    const presetDeletes: Array<Record<string, unknown>> = [];
+    let nextId = 100;
+
+    await page.route('**/api/auth/login', route =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ type: 'direct_login', access_token: 'mock-faculty-token' }) }),
+    );
+    await page.route('**/api/auth/me', route =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 200, login_email: 'faculty@bicol-u.edu.ph', display_name: 'Prof. Jane Doe', role: 'faculty' }) }),
+    );
+    await page.route('**/api/faculty/classes', route =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', currentSchoolYear: '2026-2027', classes: [lectureClass] }) }),
+    );
+    await page.route('**/api/faculty/settings', route =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', settings: { theme: 'light', transmutationDefaults: { minimumPercentage: 50, maximumPercentage: 100 } } }) }),
+    );
+    await page.route('**/api/faculty/grading-config?*', route =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', configuration: opts.config ?? lectureOnlyConfig }) }),
+    );
+    await page.route('**/api/faculty/assessments', route => {
+      if (route.request().method() === 'POST') {
+        assessmentPosts.push(route.request().postDataJSON() as Record<string, unknown>);
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', message: 'Assessment persisted successfully.', assessments: [] }) });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(opts.assessments ?? []) });
+    });
+    await page.route('**/api/faculty/assessment-presets', route => {
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON() as Record<string, unknown>;
+        presetCreates.push(body);
+        const created = {
+          id: String(++nextId),
+          name: body.name,
+          titleTemplate: body.titleTemplate ?? null,
+          gradingPeriod: body.gradingPeriod ?? null,
+          categoryComponent: body.categoryComponent ?? null,
+          categoryName: body.categoryName ?? null,
+          maxScore: body.maxScore ?? null,
+          transmutationEnabled: body.transmutationEnabled ?? null,
+          instructions: body.instructions ?? null,
+          createdAt: '2026-10-01T00:00:00Z',
+          updatedAt: '2026-10-01T00:00:00Z',
+        };
+        presetStore.unshift(created);
+        return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ status: 'ok', preset: created }) });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', presets: presetStore }) });
+    });
+    await page.route('**/api/faculty/assessment-presets/update', route => {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      presetUpdates.push(body);
+      const updated = {
+        id: String(body.id),
+        name: body.name,
+        titleTemplate: body.titleTemplate ?? null,
+        gradingPeriod: body.gradingPeriod ?? null,
+        categoryComponent: body.categoryComponent ?? null,
+        categoryName: body.categoryName ?? null,
+        maxScore: body.maxScore ?? null,
+        transmutationEnabled: body.transmutationEnabled ?? null,
+        instructions: body.instructions ?? null,
+        createdAt: '2026-10-01T00:00:00Z',
+        updatedAt: '2026-10-02T00:00:00Z',
+      };
+      const idx = presetStore.findIndex(p => p.id === updated.id);
+      if (idx >= 0) presetStore[idx] = updated;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', preset: updated }) });
+    });
+    await page.route('**/api/faculty/assessment-presets/delete', route => {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      presetDeletes.push(body);
+      const idx = presetStore.findIndex(p => p.id === String(body.id));
+      if (idx >= 0) presetStore.splice(idx, 1);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', presetId: String(body.id) }) });
+    });
+
+    await page.goto('/login');
+    await page.fill('input[inputmode="email"]', 'faculty@bicol-u.edu.ph');
+    await page.fill('input[type="password"]', 'Password123!');
+    await page.click('button[type="submit"]');
+    await expect(page).toHaveURL('/');
+    await page.goto('/grades?tab=assessments');
+    await expect(page.getByRole('heading', { name: 'Active Course Assessments' })).toBeVisible();
+
+    return { assessmentPosts, presetCreates, presetUpdates, presetDeletes };
+  };
+
+  test('standalone Presets modal supports create, edit, and confirmed delete', async ({ page }) => {
+    const { presetCreates, presetUpdates, presetDeletes } = await setupFacultyGrades(page);
+
+    await page.getByRole('button', { name: 'Presets', exact: true }).click();
+    const presetsDialog = page.getByRole('dialog', { name: 'Assessment Presets' });
+    await expect(presetsDialog).toBeVisible();
+    await expect(presetsDialog.getByText('No assessment presets yet')).toBeVisible();
+
+    // Create a preset
+    await presetsDialog.getByRole('button', { name: 'New preset', exact: true }).first().click();
+    await presetsDialog.locator('#preset-name').fill('Weekly Lecture Quiz');
+    await presetsDialog.locator('#preset-title-template').fill('Quiz');
+    await presetsDialog.locator('#preset-grading-period').selectOption('Midterm');
+    await presetsDialog.locator('#preset-max-score').fill('25');
+    await presetsDialog.locator('#preset-category-component').selectOption('Lecture');
+    await presetsDialog.locator('#preset-category-name').fill('Quizzes');
+    await presetsDialog.locator('#preset-transmutation').selectOption('off');
+    await presetsDialog.locator('#preset-instructions').fill('Closed notes.');
+    await presetsDialog.getByRole('button', { name: 'Save preset', exact: true }).click();
+
+    await expect.poll(() => presetCreates.length).toBe(1);
+    await expect(presetsDialog.getByText('Weekly Lecture Quiz')).toBeVisible();
+    await expect(presetsDialog.getByText('1 of 30 presets')).toBeVisible();
+    await expect(presetsDialog.getByText('Transmutation off')).toBeVisible();
+
+    // Edit the preset
+    await presetsDialog.getByRole('button', { name: 'Edit Weekly Lecture Quiz', exact: true }).click();
+    await presetsDialog.locator('#preset-name').fill('Short Lecture Quiz');
+    await presetsDialog.locator('#preset-max-score').fill('30');
+    await presetsDialog.getByRole('button', { name: 'Save preset', exact: true }).click();
+
+    await expect.poll(() => presetUpdates.length).toBe(1);
+    await expect(presetsDialog.getByText('Short Lecture Quiz')).toBeVisible();
+    await expect(presetsDialog.getByText('30 pts')).toBeVisible();
+
+    // Delete with confirmation dialog
+    await presetsDialog.getByRole('button', { name: 'Delete Short Lecture Quiz', exact: true }).click();
+    const confirmDialog = page.getByRole('dialog', { name: 'Delete assessment preset' });
+    await expect(confirmDialog).toBeVisible();
+    await confirmDialog.getByRole('button', { name: 'Delete preset', exact: true }).click();
+
+    await expect.poll(() => presetDeletes.length).toBe(1);
+    await expect(presetsDialog.getByText('Short Lecture Quiz')).toHaveCount(0);
+    await expect(presetsDialog.getByText('No assessment presets yet')).toBeVisible();
+  });
+
+  test('Create modal Use Preset auto-numbers titles, switches period, preserves transmutation off, and protects user-typed titles', async ({ page }) => {
+    const presetA = {
+      id: 'p-a',
+      name: 'Final Quiz Template',
+      titleTemplate: 'Quiz',
+      gradingPeriod: 'Final',
+      categoryComponent: 'Lecture',
+      categoryName: 'Quiz',
+      maxScore: 20,
+      transmutationEnabled: false,
+      instructions: 'Final quiz rules.',
+      createdAt: '2026-10-01T00:00:00Z',
+      updatedAt: '2026-10-01T00:00:00Z',
+    };
+    const presetB = {
+      id: 'p-b',
+      name: 'Midterm Major Exam',
+      titleTemplate: 'Midterm Exam',
+      gradingPeriod: 'Midterm',
+      categoryComponent: 'Lecture',
+      categoryName: 'Major Exams',
+      maxScore: 100,
+      transmutationEnabled: true,
+      instructions: 'Blue book required.',
+      createdAt: '2026-10-01T00:00:00Z',
+      updatedAt: '2026-10-01T00:00:00Z',
+    };
+    const existingAssessments = [
+      {
+        id: 'a-1',
+        classId: '1',
+        title: 'Quiz 1',
+        gradingPeriod: 'Final',
+        type: 'Quizzes',
+        gradingCategoryId: 13,
+        maxScore: 20,
+        status: 'Active',
+      },
+    ];
+
+    await setupFacultyGrades(page, { presets: [presetA, presetB], assessments: existingAssessments });
+    await page.getByRole('button', { name: 'Add assessment' }).click();
+
+    const modal = page.getByRole('dialog', { name: 'Create New Assessment Activity' });
+    await expect(modal).toBeVisible();
+    await expect(modal.locator('#assessment-use-preset')).toBeVisible();
+
+    // Apply Preset A: switches to Final, auto-numbers Quiz -> Quiz 2, matches Final Quizzes (id 13), sets score/instructions, locks transmutation Off
+    await modal.locator('#assessment-use-preset').selectOption('p-a');
+    await expect(modal.locator('#assessment-title')).toHaveValue('Quiz 2');
+    await expect(modal.locator('#assessment-period')).toHaveValue('Final');
+    await expect(modal.locator('#assessment-category')).toHaveValue('13');
+    await expect(modal.locator('#assessment-max-score')).toHaveValue('20');
+    await expect(modal.locator('#assessment-instructions')).toHaveValue('Final quiz rules.');
+
+    // Expand transmutation section to verify explicit transmutationEnabled: false is preserved even after changing category
+    await modal.getByRole('button', { name: /Attendance Linking & Transmutation/ }).click();
+    const transmutationCheckbox = modal.getByRole('checkbox', { name: 'Enable attendance-linked transmutation' });
+    await expect(transmutationCheckbox).not.toBeChecked();
+    await modal.locator('#assessment-category').selectOption('14');
+    await expect(transmutationCheckbox).not.toBeChecked();
+
+    // Switching Preset A -> Preset B updates preset-filled title
+    await modal.locator('#assessment-use-preset').selectOption('p-b');
+    await expect(modal.locator('#assessment-title')).toHaveValue('Midterm Exam 1');
+    await expect(modal.locator('#assessment-period')).toHaveValue('Midterm');
+    await expect(modal.locator('#assessment-category')).toHaveValue('12');
+    await expect(transmutationCheckbox).toBeChecked();
+
+    // User-typed title is NEVER overwritten when applying another preset
+    await modal.locator('#assessment-title').fill('Custom Faculty Title');
+    await modal.locator('#assessment-use-preset').selectOption('p-a');
+    await expect(modal.locator('#assessment-title')).toHaveValue('Custom Faculty Title');
+    await expect(modal.locator('#assessment-period')).toHaveValue('Final');
+  });
+
+  test('applying a Laboratory preset on a Lecture-only course leaves category unselected and shows inline amber mismatch notice', async ({ page }) => {
+    const labPreset = {
+      id: 'p-lab',
+      name: 'Lab Practical',
+      titleTemplate: 'Practical',
+      gradingPeriod: 'Midterm',
+      categoryComponent: 'Laboratory',
+      categoryName: 'Practical Exam',
+      maxScore: 50,
+      transmutationEnabled: null,
+      instructions: null,
+      createdAt: '2026-10-01T00:00:00Z',
+      updatedAt: '2026-10-01T00:00:00Z',
+    };
+
+    await setupFacultyGrades(page, { presets: [labPreset] });
+    await page.getByRole('button', { name: 'Add assessment' }).click();
+
+    const modal = page.getByRole('dialog', { name: 'Create New Assessment Activity' });
+    await expect(modal.locator('#assessment-use-preset')).toBeVisible();
+
+    await modal.locator('#assessment-use-preset').selectOption('p-lab');
+    await expect(modal.locator('#assessment-category')).toHaveValue('');
+    await expect(
+      modal.getByText('Category "Laboratory · Practical Exam" is not in this course\'s grade weights. Choose a category below.'),
+    ).toBeVisible();
+  });
+
+  test('inline Save as preset saves on Enter without closing Create modal or submitting assessment', async ({ page }) => {
+    const { assessmentPosts, presetCreates } = await setupFacultyGrades(page);
+    await page.getByRole('button', { name: 'Add assessment' }).click();
+
+    const modal = page.getByRole('dialog', { name: 'Create New Assessment Activity' });
+    await expect(modal.locator('#assessment-category option', { hasText: 'Quizzes (30%)' })).toBeAttached();
+
+    await modal.locator('#assessment-title').fill('Pop Quiz');
+    await modal.locator('#assessment-category').selectOption('11');
+    await modal.locator('#assessment-max-score').fill('15');
+    await modal.locator('#assessment-instructions').fill('10 minutes.');
+
+    await modal.getByRole('button', { name: 'Save as preset', exact: true }).click();
+    const presetNameInput = modal.locator('#save-as-preset-name');
+    await expect(presetNameInput).toBeVisible();
+    await presetNameInput.fill('Pop Quiz Default');
+    await presetNameInput.press('Enter');
+
+    await expect.poll(() => presetCreates.length).toBe(1);
+    expect(presetCreates[0]).toMatchObject({
+      name: 'Pop Quiz Default',
+      titleTemplate: 'Pop Quiz',
+      gradingPeriod: 'Midterm',
+      categoryComponent: 'Lecture',
+      categoryName: 'Quizzes',
+      maxScore: 15,
+      instructions: '10 minutes.',
+    });
+    expect(assessmentPosts).toHaveLength(0);
+    await expect(modal).toBeVisible();
+    await expect(modal.getByText('Preset saved to your account.')).toBeVisible();
+  });
+
+  test('Use Preset and Save as preset are hidden when editing an existing assessment', async ({ page }) => {
+    const existing = {
+      id: 'a-99',
+      classId: '1',
+      title: 'Existing Quiz',
+      gradingPeriod: 'Midterm',
+      type: 'Quizzes',
+      gradingCategoryId: 11,
+      maxScore: 25,
+      status: 'Active',
+    };
+    const preset = {
+      id: 'p-1',
+      name: 'Weekly Quiz',
+      titleTemplate: 'Quiz',
+      gradingPeriod: 'Midterm',
+      categoryComponent: 'Lecture',
+      categoryName: 'Quizzes',
+      maxScore: 20,
+      transmutationEnabled: null,
+      instructions: null,
+      createdAt: '2026-10-01T00:00:00Z',
+      updatedAt: '2026-10-01T00:00:00Z',
+    };
+
+    await setupFacultyGrades(page, { presets: [preset], assessments: [existing] });
+    const row = page.getByRole('row').filter({ hasText: 'Existing Quiz' });
+    await expect(row).toBeVisible();
+    await row.getByRole('button', { name: 'Edit' }).click();
+
+    const editModal = page.getByRole('dialog', { name: 'Edit Assessment Spec' });
+    await expect(editModal).toBeVisible();
+    await expect(editModal.locator('#assessment-use-preset')).toHaveCount(0);
+    await expect(editModal.getByText('Use Preset')).toHaveCount(0);
+    await expect(editModal.getByRole('button', { name: 'Save as preset' })).toHaveCount(0);
+  });
+});

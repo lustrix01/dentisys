@@ -573,6 +573,13 @@ After the 24 hours, Faculty change grades only through a grade change: the class
 
 The Dean's Grade Submissions page lists the term's classes with their submission status (Cancelled and Created-by-mistake classes excluded), a count of Late classes from earlier terms, and the pending and decided grade changes. The Superadmin sees it read-only. Classes of past school years count as submitted from the release of 13.8. Details: `docs/contracts/grade-submission.md` and `docs/contracts/grade-release-gates.md`.
 
+---
+
+## GRD-005 - Personal assessment presets
+
+**Status: APPROVED**
+
+Owner decision (2026-12-02, backlog 12.16): Faculty may save up to 30 personal assessment presets in PostgreSQL, scoped strictly to their own instructor account. A preset stores optional form defaults (title template, grading period, paired category component and name, maximum score, transmutation preference, and instructions) and prefills the Create New Assessment Activity dialog without bypassing server-authoritative assessment validation (ACA-001, GRD-001 to GRD-003). Applying a preset preserves any title Faculty already typed, supports optional sequential auto-numbering for the active class and period when blank, never maps a Laboratory preset onto a Lecture-only course, never alters existing assessments, never stores target class/section, due date, or attendance session links, and is not written to the audit trail.
 
 ---
 

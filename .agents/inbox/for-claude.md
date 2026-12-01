@@ -28,6 +28,16 @@ Owner ruling (2026-11-30): Neon never directly edits Claude's rule/skill files (
 - **Suggested adaptation:** Add a compact planning checklist to Claude's feature-planning guidance covering those 5 items while preserving its existing brevity and audit-contract discipline.
 - **Caveats:** Verify against Claude's current feature-planning rules to avoid duplicating items already enforced.
 
+### [2026-12-02] N-12: Pre-build Critic + Verifier checks (error pipeline, PG DDL/seed, existing modal state & regex contracts, `MULTI_METHOD_API_PATHS`)
+- **Source:** Owner-approved Critic + Verifier plan audit on Personal Faculty Assessment Presets (PostgreSQL, `12.16`); added to `.agents/skills/dentisys-feature/SKILL.md`.
+- **Lesson / finding:** Two read-only verification passes on a multi-layer Stage B plan caught 12 concrete bugs + 4 guardrails before any code was written:
+  1. **Error/validator helpers:** `safe_error_response()` has no `$code` arg unless extended; `apiClient.ts` appends `" Review the information and try again."` to unmapped `422`s (register custom codes in `codeMessages` and exact JSON keys in `validationFieldLabel`); `validate_optional_string()` rejects JSON `null`/blank strings; unique constraints need row-lock + SQLSTATE `23505` catch on both create and update.
+  2. **PG DDL & generated seeds:** Expression uniqueness requires standalone `CREATE UNIQUE INDEX ...` (not inline table `UNIQUE (expr)`); `database/seeds/development-demo.sql` is generated from `database/seeds/generate_development_demo.py` (use `WHERE (SELECT go FROM seed_run)`, omit `GENERATED ALWAYS` PKs, and `ON CONFLICT ... DO NOTHING` for idempotent double-seeding).
+  3. **Existing modal state & regex contract tests:** Inspect open/reset handlers (e.g. `openNewAssessmentModal` never cleared `assTitle`), `useMemo` dependencies before synchronous state switches, enclosing `<form>` (sub-panels use `<div>` + `type="button"` + `Enter` prevention), `<Modal>` sibling portal order (`z-50`), async loading (`role="status"`)/Retry/empty states, and source-scanning regex tests (`fieldLimitsContract.test.ts`, `gradeHelperTransmutation.test.ts`, `tableHeaderContract.test.ts`).
+  4. **Mocked E2E wiring:** Paths serving both `GET` and `POST` must be registered in `MULTI_METHOD_API_PATHS` in `e2e/fixtures.ts` (not just `KNOWN_API_PATHS` / `GET_ONLY_API_PATHS`) or teardown fails with `599`.
+- **Suggested adaptation:** Fold the 4 concrete checks (especially `MULTI_METHOD_API_PATHS`, `generate_development_demo.py`, and existing-modal/regex-contract checks) into Claude's feature-planning checklist, and consider a Critic -> Verifier pass on multi-layer plans before coding.
+- **Caveats:** Verify against Claude's current feature-planning skill/rules so nothing is duplicated.
+
 ## Verified rejects (do not re-propose)
 
 | ID | Date | Lesson | Verification proof |
