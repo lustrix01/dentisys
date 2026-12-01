@@ -112,3 +112,17 @@ test('Form inputs carry the server limits: auth, faculty invitation, roster impo
   assert.match(classes, /list="course-catalog-codes-edit" maxLength=\{50\}/);
   assert.match(classes, /maxLength=\{50\} value=\{editBlock\}/);
 });
+
+test('apiClient validationFieldLabel does not override generic global keys with feature-specific labels', () => {
+  const src = read('services/apiClient.ts');
+  const match = src.match(/function validationFieldLabel[\s\S]*?const known:\s*Record<string,\s*string>\s*=\s*\{([\s\S]*?)\};/);
+  assert.ok(match, 'validationFieldLabel known map must exist in apiClient.ts');
+  const knownBlock = match[1];
+  for (const key of ['name', 'status', 'title', 'id']) {
+    assert.doesNotMatch(
+      knownBlock,
+      new RegExp(`(?:^|[,{\\s])['"]?${key}['"]?\\s*:`),
+      `validationFieldLabel must not override generic global field "${key}"`,
+    );
+  }
+});

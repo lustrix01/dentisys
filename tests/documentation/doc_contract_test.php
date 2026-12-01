@@ -49,6 +49,30 @@ foreach ($migrations as $migration) {
     $prefixes[$matches[1]] = true;
 }
 
+$activeMigrationNames = array_map('basename', $migrations);
+sort($activeMigrationNames);
+$pgIntegrationPath = "{$root}/tests/database/postgres_integration_test.php";
+if (is_file($pgIntegrationPath)) {
+    $pgSrc = (string) file_get_contents($pgIntegrationPath);
+    if (!preg_match('/\$expectedMigrations\s*=\s*\[(.*?)\];/s', $pgSrc, $migBlock)) {
+        fwrite(STDERR, "FAIL: Could not locate \$expectedMigrations array in tests/database/postgres_integration_test.php.\n");
+        exit(1);
+    }
+    preg_match_all("/'([^']+\\.sql)'/", $migBlock[1], $listedMatches);
+    $listedMigrations = $listedMatches[1];
+    $missingFromPgTest = array_values(array_diff($activeMigrationNames, $listedMigrations));
+    $extraInPgTest = array_values(array_diff($listedMigrations, $activeMigrationNames));
+    if ($missingFromPgTest !== [] || $extraInPgTest !== []) {
+        if ($missingFromPgTest !== []) {
+            fwrite(STDERR, 'FAIL: Migration(s) missing from $expectedMigrations in tests/database/postgres_integration_test.php: ' . implode(', ', $missingFromPgTest) . "\n");
+        }
+        if ($extraInPgTest !== []) {
+            fwrite(STDERR, 'FAIL: Unknown migration(s) listed in $expectedMigrations in tests/database/postgres_integration_test.php: ' . implode(', ', $extraInPgTest) . "\n");
+        }
+        exit(1);
+    }
+}
+
 function contract_fail(string $message): void
 {
     fwrite(STDERR, "FAIL: {$message}\n");

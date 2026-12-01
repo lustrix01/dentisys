@@ -77,6 +77,13 @@ Three setups share one engine (`agy-handoff.ps1` + `/swarm` + `agy-handoff-guard
 - **Watch quota:** When coordinator quota drops below ~10%, wrap up or hand off cleanly (`dentisys-handoff`) rather than starting a new multi-step feature.
 - **No manual hook checks:** do not run `node .githooks/check-staged-encoding.mjs` or `git diff --cached --check` by hand before a normal `git commit`; `.githooks/pre-commit` runs both. Run them by hand only when a commit is not possible (the worker fallback above).
 
+## Lesson quality gate (`/learn` and cross-agent inbox)
+Before proposing or keeping any lesson, prove it passes all four checks (if any fails, drop it):
+1. **Enforce structurally first:** Prefer fixing the trap in code, a `.githooks/` check, a script, a `<5s` contract test, or a 1-line comment at the edit site. Add prose ONLY when no deterministic check can catch it cheaply, and delete any prose rule already enforced by a hook, compiler, or fast test.
+2. **Measurable gain:** Prevents a real defect or saves minutes of rework on future tasks — net positive against its token and latency cost.
+3. **Still true & repo-specific:** Verified against current `HEAD` after the fix landed (never codify a fixed bug or generic SQL/React/Git basics).
+4. **Prune-on-add:** Condense or delete overlapping/stale lines whenever adding a new one so rule and skill files stay lean.
+
 ## Cross-agent lessons inbox (Owner ruling 2026-11-30)
 - Never directly edit Claude's rule/skill files (`CLAUDE.md`, `CLAUDE.local.md`, `.claude/`). Each agent owns only its own rules because an optimization for one runtime can harm the other.
 - **Sending lessons (Neon -> Claude):** whenever an Owner-approved lesson or speed-up is added to `.agents/rules/` or `.agents/skills/`, append a concise entry (date, source commit/file, lesson, evidence, caveats) to `.agents/inbox/for-claude.md` under `## Pending`.
