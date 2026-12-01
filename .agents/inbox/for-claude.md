@@ -38,6 +38,16 @@ Owner ruling (2026-11-30): Neon never directly edits Claude's rule/skill files (
 - **Suggested adaptation:** Fold the 4 concrete checks (especially `MULTI_METHOD_API_PATHS`, `generate_development_demo.py`, and existing-modal/regex-contract checks) into Claude's feature-planning checklist, and consider a Critic -> Verifier pass on multi-layer plans before coding.
 - **Caveats:** Verify against Claude's current feature-planning skill/rules so nothing is duplicated.
 
+### [2026-12-02] N-13: Build & gate closeout traps (hardcoded migration array, global `validationFieldLabel` collisions, CRLF vs `reject_control_chars`, `Spec-approved:` trailer)
+- **Source:** 12.16 (`ee9dc903`) build, `check-postgres.ps1`, and commit closeout; applied to `.agents/skills/dentisys-feature/SKILL.md` and `.agents/skills/dentisys-ui-demo/SKILL.md`.
+- **Lesson / finding:**
+  1. **Hardcoded expected-migrations array:** `tests/database/postgres_integration_test.php:346` asserts the full ordered list of migration filenames (`001`..`074`). Adding a new migration without appending it there fails `check-postgres.ps1` ~3 min in.
+  2. **Global `validationFieldLabel` collisions:** `frontend/src/services/apiClient.ts` shares one `validationFieldLabel` map across all endpoints; never map generic keys (`name`, `status`, `title`, `id`) to feature-specific labels (e.g. `Preset Name`).
+  3. **Textarea CRLF vs `reject_control_chars()`:** `backend/app/validation.php:493` allows `\t`/`\n` (`0x09`/`0x0A`) but rejects `\r` (`0x0D`), so normalize `\r\n`/`\r` → `\n` on multi-line textarea fields before calling `reject_control_chars()`.
+  4. **Single-pass stamping & commit trailers:** Set final doc wording (`docs/features.md` `implemented, tests passing`) and remove stray untracked files *before* running `check-postgres.ps1` + `check.ps1` so both stamps match `HEAD^{tree}` in one pass; include `Spec-approved: <YYYY-MM-DD>` whenever `spec.md` is staged.
+- **Suggested adaptation:** Add the hardcoded migration array check and CRLF/global-field-label traps to Claude's feature/test checklists if not already present.
+- **Caveats:** Verify against `CLAUDE.md` and `.claude/` skills to avoid duplication.
+
 ## Verified rejects (do not re-propose)
 
 | ID | Date | Lesson | Verification proof |
