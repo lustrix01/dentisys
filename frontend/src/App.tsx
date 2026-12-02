@@ -78,7 +78,10 @@ function RoleDashboard() {
   if (!user) return <Navigate to="/login" replace />;
   if (user.role === 'superadmin') return <Navigate to="/superadmin/overview" replace />;
   if (user.role === 'admin') return <DeanDashboard />;
-  if (user.role === 'secretary') return <SecretaryDashboard />;
+  if (user.role === 'secretary') {
+    const joinReturn = peekJoinReturn(); // CLS-004: back to the join link opened before sign-in
+    return joinReturn ? <Navigate to={joinReturn} replace /> : <SecretaryDashboard />;
+  }
   if (user.role === 'student') {
     const joinReturn = peekJoinReturn(); // CLS-004: back to the join link opened before sign-in
     return joinReturn ? <Navigate to={joinReturn} replace /> : <StudentDashboardRoute />;

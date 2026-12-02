@@ -78,10 +78,24 @@ test('12.12 + 12.13: Midterm advisory is a menu in the class-picker bar (no sepa
   assert.match(submitFn, /Submitted grades activate Retention Status and notify Remedial students in-app\./);
 });
 
-test('GRD-004: the draft banner says to edit first, and an approved grade change shows its date with Request grade change', () => {
+test('GRD-004 + 9.38 + 9.39: draft/pending Discard is rose, Pull back is primary green, and approved shows submitted + approved dates with Request another grade change', () => {
   const banner = fs.readFileSync(path.join(here, '../components/GradeSubmissionBanner.tsx'), 'utf8');
+  assert.match(banner, /const PRIMARY = '[^']*bg-clinical-600/);
   assert.match(banner, /text = 'Grade change draft\. Edit scores, then send for Dean approval\.';/);
+  const draft = banner.slice(banner.indexOf("batch?.status === 'draft'"), banner.indexOf("batch?.status === 'pending'"));
+  assert.match(draft, /\{discard\('rose'\)\}/);
+  const pending = banner.slice(banner.indexOf("batch?.status === 'pending'"), banner.indexOf("batch?.status === 'rejected'"));
+  assert.match(pending, /\{discard\('rose'\)\}/);
+  assert.match(pending, /className=\{PRIMARY\}[\s\S]*?>Pull back<\/button>/);
   const approved = banner.slice(banner.indexOf("batch?.status === 'approved'"), banner.indexOf("state.status === 'submitted'"));
+  assert.match(approved, /Grades submitted on \$\{formatShortDate\(state\.submittedAt\.slice\(0, 10\)\)\}/);
   assert.match(approved, /Grade change approved on \$\{batch\.decidedAt/);
-  assert.match(approved, /buttons = requestChange\('emerald'\);/);
+  assert.match(approved, /buttons = requestChange\('emerald', 'Request another grade change'\);/);
+});
+
+test('9.37: Dean GradeSubmissions Approve uses accent-600 and Change Requests tab badge uses amber tone when pending > 0', () => {
+  const dean = fs.readFileSync(path.join(here, '../pages/admin/GradeSubmissions.tsx'), 'utf8');
+  assert.match(dean, /const approveBtn = `\$\{btn\} bg-accent-600\b/);
+  assert.doesNotMatch(dean, /const approveBtn = [^;]*bg-emerald-600/);
+  assert.match(dean, /id: 'changes',[\s\S]*?count: pendingCount,\s*countTone: pendingCount > 0 \? 'amber' : undefined/);
 });

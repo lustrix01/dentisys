@@ -298,16 +298,6 @@ export const AssessmentPresetsModal: React.FC<AssessmentPresetsModalProps> = ({
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Save reusable defaults for title, grading period, category, score, and instructions.
               </p>
-              <div className="mt-4 flex justify-center">
-                <button
-                  type="button"
-                  onClick={openCreateView}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-clinical-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-clinical-700"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  New preset
-                </button>
-              </div>
             </div>
           )}
 

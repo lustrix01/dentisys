@@ -47,16 +47,22 @@ test('Faculty correction reason: 500 characters, counter and inline server error
   assert.match(src, /id="err-correction-reason"/);
 });
 
-test('Secretary reason and Admin revoke reason show the server field error inline', () => {
+test('Secretary reason shows the server field error inline; Dean SystemAudit no longer exposes biometric revocation (9.40)', () => {
   const secretary = read('pages/secretary/AttendanceList.tsx');
   assert.match(secretary, /apiFieldErrors\(err\)\.reason/);
   assert.match(secretary, /id="err-override-reason"/);
+
   const audit = read('pages/admin/SystemAudit.tsx');
-  assert.match(audit, /setRevokeError\(apiFieldErrors\(err\)\.reason \?\?/);
-  assert.match(audit, /Reason \(8 to 240 characters\)/);
-  const revokeTextarea = audit.match(/<textarea value=\{revokeReason\}[\s\S]*?\/>/)?.[0] ?? '';
-  assert.ok(revokeTextarea && !/\brequired\b/.test(revokeTextarea), 'Revoke reason textarea must not use HTML5 required');
-  assert.match(audit, /disabled=\{revoking\}[^>]*>\{revoking \? 'Revoking…' : 'Revoke enrollment'\}/);
+  assert.doesNotMatch(audit, /Revoke Biometric Enrollment/);
+  assert.doesNotMatch(audit, /revokeStudentBiometricApi/);
+  assert.doesNotMatch(audit, /Revoke enrollment/);
+
+  const people = read('pages/admin/PeopleAndAccounts.tsx');
+  assert.match(people, /revokeStudentBiometricApi/);
+  assert.match(people, /Revoke enrollment/);
+  const flags = read('pages/admin/FaceEnrolmentFlags.tsx');
+  assert.match(flags, /revokeStudentBiometricApi/);
+  assert.match(flags, /Revoke enrollment/);
 });
 
 test('Grade change Send and Reject modals label the 8-character minimum, keep submit clickable, and validate inline', () => {

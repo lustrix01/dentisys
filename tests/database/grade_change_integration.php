@@ -372,6 +372,9 @@ expect_same(409, $gdRaceStatus, 'Race: the Dean approve of a pulled-back request
 expect_same('This request was pulled back by the Faculty.', $gsMessage($gdRace), 'Race: the message');
 expect_same('draft', (string) ($gdBatchRow($gdRaceBatch)['status'] ?? ''), 'Race: the batch is still a draft');
 expect_same(200, $gdDiscard($gdBCs, $gdTokenFa)[0], 'Race cleanup: discard');
+[, $gdBAfterRaceDiscard] = $gsFacultyGet($gdBCs, $gdTokenFa);
+expect_same('approved', $gdBAfterRaceDiscard['batch']['status'] ?? null, 'Race cleanup: discarding a later draft preserves the prior approved batch');
+expect_same($gdBBatchId, (int) ($gdBAfterRaceDiscard['batch']['batchId'] ?? 0), 'Race cleanup: restored batch id matches the prior approved batch');
 
 // ======== Flow C: discard restores scores and removes added assessments ========
 $gdC = $gdFixture('C');
@@ -404,6 +407,8 @@ $gdCBatchId = (int) ($gsFacultyGet($gdCCs, $gdTokenFa)[1]['batch']['batchId'] ??
 [$gdDiscardStatus, $gdDiscarded] = $gdDiscard($gdCCs, $gdTokenFa);
 expect_same(200, $gdDiscardStatus, 'Discard: 200 (' . json_encode($gdDiscarded) . ')');
 expect_true(array_key_exists('batch', $gdDiscarded) && $gdDiscarded['batch'] === null,'Discard: the answer has no batch');
+[, $gdCAfterDiscard] = $gsFacultyGet($gdCCs, $gdTokenFa);
+expect_true(array_key_exists('batch', $gdCAfterDiscard) && $gdCAfterDiscard['batch'] === null, 'Discard: Faculty read has no batch when no prior approved/rejected batch exists');
 expect_same(90.0, $gdScoreDb($gdCExam, $gdCS1['studentId']), 'Discard: the score is restored');
 expect_same($gdCAssessmentCount, (int) $gsOne('SELECT count(*) FROM assessments WHERE cs_id = ?', [$gdCCs]), 'Discard: the added assessment is gone');
 expect_same(0, (int) $gsOne('SELECT count(*) FROM assessments WHERE cs_id = ? AND title = ?', [$gdCCs, "Gd Added {$gdTag}"]), 'Discard: no assessment with the added title remains');

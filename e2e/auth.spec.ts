@@ -81,6 +81,148 @@ test.describe('Auth Module E2E Tests', () => {
       .toHaveText('Sign in to join the class. No account yet? Accept the invitation email from your Faculty first, then open the join link again.');
   });
 
+  test('student signing in from a hyphenated join link lands on /student/classes with Join a Class prefilled (9.41)', async ({ page }) => {
+    await page.route('**/api/auth/refresh', route => route.fulfill({ status: 401, json: { status: 'error', message: 'Not signed in.' } }));
+    await page.route('**/api/auth/login', route =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ type: 'direct_login', access_token: 'mock-student-join-token' }) }),
+    );
+    await page.route('**/api/auth/me', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 301,
+          user_id: 301,
+          login_email: 'student@bicol-u.edu.ph',
+          display_name: 'Juan Dela Cruz',
+          role: 'student',
+          authentication_source: 'password',
+          student: { student_id: 301, student_number: '2024-0011', status: 'active' },
+        }),
+      }),
+    );
+    await page.route('**/api/student/classes/join/preview**', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          status: 'ok',
+          class: { csId: 41, courseCode: 'DENT 101', title: 'Oral Anatomy', section: 'A', semester: '1ST', schoolYear: '2026-2027', facultyName: 'Dr. Faculty Example' },
+          alreadyEnrolled: false,
+          pending: false,
+          autoApprove: false,
+        }),
+      }),
+    );
+
+    await page.goto('/student/classes?join=K7M-4QX');
+    await expect(page).toHaveURL('/login');
+    await expect(page.getByRole('status').filter({ hasText: 'Sign in to join the class.' })).toBeVisible();
+
+    await page.fill('input[inputmode="email"]', 'student@bicol-u.edu.ph');
+    await page.fill('input[type="password"]', 'Password123!');
+    await page.click('button[type="submit"]');
+
+    await expect(page).toHaveURL('/student/classes?join=K7M-4QX');
+    const dialog = page.getByRole('dialog', { name: 'Join a Class' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('Class Code')).toHaveValue('K7M-4QX');
+  });
+
+  test('student with 2FA signing in from a join link returns to /student/classes after 2FA verification (9.41)', async ({ page }) => {
+    await page.route('**/api/auth/refresh', route => route.fulfill({ status: 401, json: { status: 'error', message: 'Not signed in.' } }));
+    await page.route('**/api/auth/login', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          type: 'two_factor_required',
+          two_factor_required: true,
+          two_factor_enrolled: true,
+          two_factor_challenge_token: 'mock-student-2fa-challenge',
+          expires_in: 300,
+        }),
+      }),
+    );
+    await page.route('**/api/auth/mfa/verify', route =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access_token: 'mock-student-mfa-token' }) }),
+    );
+    await page.route('**/api/auth/me', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 302,
+          user_id: 302,
+          login_email: 'student2fa@bicol-u.edu.ph',
+          display_name: 'Maria Santos',
+          role: 'student',
+          authentication_source: 'password',
+          student: { student_id: 302, student_number: '2024-0012', status: 'active' },
+        }),
+      }),
+    );
+    await page.route('**/api/student/classes/join/preview**', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          status: 'ok',
+          class: { csId: 41, courseCode: 'DENT 101', title: 'Oral Anatomy', section: 'A', semester: '1ST', schoolYear: '2026-2027', facultyName: 'Dr. Faculty Example' },
+          alreadyEnrolled: false,
+          pending: false,
+          autoApprove: false,
+        }),
+      }),
+    );
+
+    await page.goto('/student/classes?join=K7M4QX');
+    await expect(page).toHaveURL('/login');
+    await page.fill('input[inputmode="email"]', 'student2fa@bicol-u.edu.ph');
+    await page.fill('input[type="password"]', 'Password123!');
+    await page.click('button[type="submit"]');
+
+    await expect(page).toHaveURL('/2fa/verify');
+    await page.fill('input[placeholder="000000"]', '123456');
+    await page.click('button[type="submit"]');
+
+    await expect(page).toHaveURL('/student/classes?join=K7M4QX');
+    const dialog = page.getByRole('dialog', { name: 'Join a Class' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('Class Code')).toHaveValue('K7M-4QX');
+  });
+
+  test('faculty signing in after opening a join link clears stored join return and lands on / (9.41)', async ({ page }) => {
+    await page.route('**/api/auth/refresh', route => route.fulfill({ status: 401, json: { status: 'error', message: 'Not signed in.' } }));
+    await page.route('**/api/auth/login', route =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ type: 'direct_login', access_token: 'mock-faculty-join-token' }) }),
+    );
+    await page.route('**/api/auth/me', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 21,
+          user_id: 21,
+          login_email: 'faculty@bicol-u.edu.ph',
+          display_name: 'Dr. Faculty Example',
+          role: 'faculty',
+          authentication_source: 'password',
+        }),
+      }),
+    );
+
+    await page.goto('/student/classes?join=K7M4QX');
+    await expect(page).toHaveURL('/login');
+    await page.fill('input[inputmode="email"]', 'faculty@bicol-u.edu.ph');
+    await page.fill('input[type="password"]', 'Password123!');
+    await page.click('button[type="submit"]');
+
+    await expect(page).toHaveURL('/');
+    const storedJoinReturn = await page.evaluate(() => sessionStorage.getItem('dentisys:joinReturn'));
+    expect(storedJoinReturn).toBeNull();
+  });
+
   test('login card with join or invitation notice keeps all sections visible without clipping or overlap', async ({ page }) => {
     await page.route('**/api/auth/refresh', route => route.fulfill({ status: 401, json: { status: 'error', message: 'Not signed in.' } }));
 

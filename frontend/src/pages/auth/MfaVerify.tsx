@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, ArrowLeft, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { signInPath } from '../../utils/signInPage';
+import { resolvePostLoginPath } from '../../utils/classJoinCode';
 import { verifyMfa, recoverMfa, getMe, setAccessToken as setApiAccessToken, ApiError } from '../../services/apiClient';
 
 type Mode = 'totp' | 'recovery';
@@ -53,7 +54,7 @@ export function MfaVerify() {
       const user = await getMe();
       setUser(user);
       setAuthenticated();
-      navigate(user.role === 'student' ? '/student/dashboard' : '/', { replace: true });
+      navigate(resolvePostLoginPath(user.role), { replace: true });
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 401) {
         clearAuth();

@@ -37,7 +37,7 @@ const shown = (value: string | number | null | undefined) => value ?? '—';
 
 const fieldBase = 'h-9 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs leading-4 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-accent-500';
 const btn = 'rounded-lg px-2.5 py-1 text-xs font-bold whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed';
-const approveBtn = `${btn} bg-emerald-600 text-white disabled:bg-slate-300 disabled:text-slate-500 disabled:opacity-100 disabled:cursor-not-allowed dark:disabled:bg-slate-700 dark:disabled:text-slate-400`;
+const approveBtn = `${btn} bg-accent-600 hover:bg-accent-700 text-white cursor-pointer transition-colors disabled:bg-slate-300 disabled:text-slate-500 disabled:opacity-100 disabled:cursor-not-allowed dark:disabled:bg-slate-700 dark:disabled:text-slate-400`;
 const rejectBtn = `${btn} border border-rose-300 text-rose-700 dark:border-rose-800 dark:text-rose-300`;
 const plainBtn = `${btn} border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200`;
 
@@ -188,7 +188,7 @@ export const GradeSubmissions: React.FC = () => {
         onChange={setTab}
         tabs={[
           { id: 'submissions', label: 'Submissions', icon: <ClipboardCheck className="w-4 h-4" />, count: classes.length },
-          { id: 'changes', label: 'Change Requests', shortLabel: 'Changes', icon: <FileClock className="w-4 h-4" />, count: pendingCount },
+          { id: 'changes', label: 'Change Requests', shortLabel: 'Changes', icon: <FileClock className="w-4 h-4" />, count: pendingCount, countTone: pendingCount > 0 ? 'amber' : undefined },
         ]}
       />
 

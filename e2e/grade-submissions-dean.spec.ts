@@ -58,6 +58,10 @@ test('Dean sees the pending badge, expands a request, rejects with a reason of 8
   await expect(sidebarItem).toContainText('1');
 
   // Submissions tab lists the term's classes; Change Requests lists the pending batch.
+  const changesTab = page.getByRole('tab', { name: /Change Requests|Changes/ }).first();
+  await expect(changesTab).toContainText('1');
+  await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveClass(/\bbg-accent-600\b/);
+  await expect(page.getByRole('button', { name: 'Approve', exact: true })).not.toHaveClass(/\bbg-emerald-600\b/);
   await expect(page.getByRole('heading', { name: /Change Requests · 1 waiting/ })).toBeVisible();
   await expect(page.getByText('DENT 101 A · Dr. Faculty Example')).toBeVisible();
   await expect(page.getByText('Reason: Late lab practical scores for three students.')).toBeVisible();

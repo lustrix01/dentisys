@@ -5948,8 +5948,9 @@ test.describe('Personal Faculty Assessment Presets (GRD-005 / 12.16)', () => {
     await expect(presetsDialog).toBeVisible();
     await expect(presetsDialog.getByText('No assessment presets yet')).toBeVisible();
 
-    // Create a preset
-    await presetsDialog.getByRole('button', { name: 'New preset', exact: true }).first().click();
+    // Create a preset (9.42: only one New preset button in header when 0 presets exist)
+    await expect(presetsDialog.getByRole('button', { name: 'New preset', exact: true })).toHaveCount(1);
+    await presetsDialog.getByRole('button', { name: 'New preset', exact: true }).click();
     await presetsDialog.locator('#preset-name').fill('Weekly Lecture Quiz');
     await presetsDialog.locator('#preset-title-template').fill('Quiz');
     await presetsDialog.locator('#preset-grading-period').selectOption('Midterm');
@@ -6158,5 +6159,51 @@ test.describe('Personal Faculty Assessment Presets (GRD-005 / 12.16)', () => {
     await expect(editModal.locator('#assessment-use-preset')).toHaveCount(0);
     await expect(editModal.getByText('Use Preset')).toHaveCount(0);
     await expect(editModal.getByRole('button', { name: 'Save as preset' })).toHaveCount(0);
+  });
+
+  test('grade change banner styles pending Discard/Pull back and shows submitted + approved dates with Request another grade change (9.38 + 9.39)', async ({ page }) => {
+    let batchState: Record<string, unknown> = {
+      status: 'submitted',
+      deadlineStatus: 'submitted',
+      deadline: '2026-12-20',
+      submittedAt: '2026-11-28T09:00:00+08:00',
+      graceUntil: null,
+      missing: [],
+      batch: {
+        batchId: 12,
+        status: 'pending',
+        reason: 'Late practical exam score.',
+        sentAt: '2026-12-01T10:00:00+08:00',
+        decidedAt: null,
+        decisionReason: null,
+      },
+    };
+    await page.route('**/api/faculty/classes/grade-submission**', route =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(batchState) }),
+    );
+
+    await setupFacultyGrades(page);
+
+    const discardBtn = page.getByRole('button', { name: 'Discard', exact: true });
+    const pullBackBtn = page.getByRole('button', { name: 'Pull back', exact: true });
+    await expect(discardBtn).toBeVisible();
+    await expect(discardBtn).toHaveClass(/\bborder-rose-300\b/);
+    await expect(pullBackBtn).toBeVisible();
+    await expect(pullBackBtn).toHaveClass(/\bbg-clinical-600\b/);
+
+    batchState = {
+      ...batchState,
+      batch: {
+        batchId: 12,
+        status: 'approved',
+        reason: 'Late practical exam score.',
+        sentAt: '2026-12-01T10:00:00+08:00',
+        decidedAt: '2026-12-02T14:00:00+08:00',
+        decisionReason: null,
+      },
+    };
+    await page.goto('/grades?tab=assessments');
+    await expect(page.getByText('Grades submitted on Nov 28, 2026. Grade change approved on Dec 2, 2026.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Request another grade change', exact: true })).toBeVisible();
   });
 });

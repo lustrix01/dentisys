@@ -114,7 +114,7 @@ function grade_submission_retention_impact(PDO $pdo, int $csId): array
 /** The batch of the Faculty object: the open one, or the latest decided one when it was approved or rejected and the class has had no new submission since. */
 function grade_change_batch_payload(PDO $pdo, int $csId, ?string $submittedAt): ?array
 {
-    $stmt = $pdo->prepare('SELECT batch_id, status, reason, sent_at, decided_at, decision_reason FROM grade_change_batches WHERE cs_id = ? ORDER BY batch_id DESC LIMIT 1');
+    $stmt = $pdo->prepare("SELECT batch_id, status, reason, sent_at, decided_at, decision_reason FROM grade_change_batches WHERE cs_id = ? AND status <> 'discarded' ORDER BY batch_id DESC LIMIT 1");
     $stmt->execute([$csId]);
     $batch = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$batch || !(in_array($batch['status'], ['draft', 'pending'], true)

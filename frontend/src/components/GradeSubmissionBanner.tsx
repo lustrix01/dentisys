@@ -20,7 +20,7 @@ const SECONDARY = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl borde
 const SECONDARY_TONES = {
   amber: 'border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 hover:bg-amber-100/50',
   emerald: 'border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/50',
-  rose: 'border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 hover:bg-rose-100/50',
+  rose: 'border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40',
   slate: 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800',
 } as const;
 const PRIMARY = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-clinical-600 hover:bg-clinical-700 text-white font-bold text-xs whitespace-nowrap shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
@@ -150,7 +150,7 @@ export const GradeSubmissionBanner: React.FC<{
   const discard = (tone: keyof typeof SECONDARY_TONES) => secondary(tone, 'Discard', () => {
     void act('discard', { message: `Discard the grade change for ${label}? Every edit made in the draft is undone.`, title: 'Discard Grade Change', confirmLabel: 'Discard' });
   });
-  const requestChange = (tone: keyof typeof SECONDARY_TONES) => secondary(tone, 'Request grade change', () => {
+  const requestChange = (tone: keyof typeof SECONDARY_TONES, buttonLabel = 'Request grade change') => secondary(tone, buttonLabel, () => {
     void act('open', { message: `Open a grade change for ${label}? Your edits stay a draft until the Dean approves them.`, title: 'Request Grade Change', confirmLabel: 'Open draft' });
   });
 
@@ -176,7 +176,7 @@ export const GradeSubmissionBanner: React.FC<{
     text = 'Grade change draft. Edit scores, then send for Dean approval.';
     buttons = (
       <>
-        {discard('amber')}
+        {discard('rose')}
         <button type="button" disabled={busy} onClick={() => { setReason(''); setReasonError(''); setSendOpen(true); }} className={PRIMARY}>Send for Dean approval</button>
       </>
     );
@@ -185,10 +185,15 @@ export const GradeSubmissionBanner: React.FC<{
     text = `Sent for Dean approval on ${batch.sentAt ? formatShortDate(batch.sentAt.slice(0, 10)) : ''}.`;
     buttons = (
       <>
-        {discard('slate')}
-        {secondary('slate', 'Pull back', () => {
-          void act('pull-back', { message: `Pull back the grade change for ${label}? It returns to a draft and leaves the Dean's list.`, title: 'Pull Back Grade Change', confirmLabel: 'Pull back' });
-        })}
+        {discard('rose')}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            void act('pull-back', { message: `Pull back the grade change for ${label}? It returns to a draft and leaves the Dean's list.`, title: 'Pull Back Grade Change', confirmLabel: 'Pull back' });
+          }}
+          className={PRIMARY}
+        >Pull back</button>
       </>
     );
   } else if (batch?.status === 'rejected') {
@@ -197,8 +202,9 @@ export const GradeSubmissionBanner: React.FC<{
     buttons = requestChange('rose');
   } else if (batch?.status === 'approved') {
     tone = 'emerald';
-    text = `Grade change approved on ${batch.decidedAt ? formatShortDate(batch.decidedAt.slice(0, 10)) : ''}.`;
-    buttons = requestChange('emerald');
+    const submittedPart = state.submittedAt ? `Grades submitted on ${formatShortDate(state.submittedAt.slice(0, 10))}. ` : '';
+    text = `${submittedPart}Grade change approved on ${batch.decidedAt ? formatShortDate(batch.decidedAt.slice(0, 10)) : ''}.`;
+    buttons = requestChange('emerald', 'Request another grade change');
   } else if (state.status === 'submitted') {
     tone = 'emerald';
     if (state.graceUntil && new Date(state.graceUntil) > new Date()) {

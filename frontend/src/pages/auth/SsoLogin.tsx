@@ -14,7 +14,7 @@ import {
   ApiError,
 } from '../../services/apiClient';
 import { rememberSignInPage } from '../../utils/signInPage';
-import { peekJoinReturn } from '../../utils/classJoinCode';
+import { peekJoinReturn, resolvePostLoginPath } from '../../utils/classJoinCode';
 
 const DEFAULT_EMAIL_DOMAIN = 'bicol-u.edu.ph';
 const emailDomainError = (value: string): string => value.includes('@')
@@ -91,7 +91,7 @@ export function SsoLogin({ superadmin = false }: { superadmin?: boolean }) {
     const user = await getMe();
     setUser(user);
     setAuthenticated();
-    navigate(user.role === 'student' ? '/student/dashboard' : '/', { replace: true });
+    navigate(resolvePostLoginPath(user.role), { replace: true });
   };
 
   const googleCredentialHandlerRef = useRef<(credential: string) => Promise<void>>(async () => undefined);

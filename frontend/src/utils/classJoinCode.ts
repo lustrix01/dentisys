@@ -24,7 +24,7 @@ export function joinCodeFromSearch(search: string): string {
 
 // A join link opened while signed out: remember it across sign-in (and 2FA) in this tab only.
 const RETURN_KEY = 'dentisys:joinReturn';
-const JOIN_LINK = /^\/student\/classes\?join=[A-Za-z0-9]{1,12}$/;
+const JOIN_LINK = /^\/student\/classes\?join=[A-Za-z0-9-]{1,12}$/;
 
 export function rememberJoinReturn(pathAndSearch: string): void {
   try { if (JOIN_LINK.test(pathAndSearch)) sessionStorage.setItem(RETURN_KEY, pathAndSearch); } catch { /* storage may be blocked */ }
@@ -39,4 +39,12 @@ export function peekJoinReturn(): string | null {
 
 export function clearJoinReturn(): void {
   try { sessionStorage.removeItem(RETURN_KEY); } catch { /* storage may be blocked */ }
+}
+
+export function resolvePostLoginPath(role: string | undefined): string {
+  if (role === 'student' || role === 'secretary') {
+    return peekJoinReturn() ?? (role === 'student' ? '/student/dashboard' : '/');
+  }
+  clearJoinReturn();
+  return '/';
 }
