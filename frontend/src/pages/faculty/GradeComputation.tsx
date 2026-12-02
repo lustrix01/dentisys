@@ -4236,7 +4236,7 @@ export const GradeComputation: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {assessmentConfigStatus === 'error' && (
                 <button
                   type="button"
@@ -4303,7 +4303,7 @@ export const GradeComputation: React.FC = () => {
                     }
                   }
                 }}
-                className="px-3 py-1.5 rounded-xl border dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-clinical-500"
+                className="pl-3 pr-8 py-1.5 rounded-xl border dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-clinical-500"
               >
                 <option value="all">All periods</option>
                 <option value="Midterm">Midterm</option>
@@ -4315,7 +4315,7 @@ export const GradeComputation: React.FC = () => {
                 <select
                   value={assessmentCategoryFilter}
                   onChange={(e) => setAssessmentCategoryFilter(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl border dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-clinical-500 max-w-[200px] truncate"
+                  className="pl-3 pr-8 py-1.5 rounded-xl border dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-clinical-500 max-w-[200px] truncate"
                 >
                   <option value="all">All categories</option>
                   {assessmentConfig.categories
@@ -4339,7 +4339,7 @@ export const GradeComputation: React.FC = () => {
               <select
                 value={assessmentStatusFilter}
                 onChange={(e) => setAssessmentStatusFilter(e.target.value)}
-                className="px-3 py-1.5 rounded-xl border dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-clinical-500"
+                className="pl-3 pr-8 py-1.5 rounded-xl border dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-clinical-500"
               >
                 <option value="all">All statuses</option>
                 <option value="Active">Active</option>
@@ -4572,7 +4572,7 @@ export const GradeComputation: React.FC = () => {
                             <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold ${ass.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>{ass.status}</span>
                           </div>
                           <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-slate-50/90 px-2.5 py-2 dark:bg-slate-800/50">
-                            <div className="min-w-0">
+                            <div className="col-span-2 min-w-0">
                               <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Category</dt>
                               <dd className="mt-0.5 text-xs font-medium text-slate-700 dark:text-slate-200">{renderCategoryBadge(ass)}</dd>
                             </div>
@@ -4607,9 +4607,9 @@ export const GradeComputation: React.FC = () => {
       ---------------------------------------------------- */}
       {activeSubTab === 'components' && (
         <Card className="max-w-4xl mx-auto shadow-sm border border-slate-200/90 dark:border-slate-800 rounded-3xl overflow-hidden bg-white dark:bg-slate-900">
-          <CardHeader className="flex-col items-stretch mb-0 border-b border-slate-100 dark:border-slate-800/80 p-6 sm:p-7">
+          <CardHeader className="flex-col items-stretch mb-0 border-b border-slate-100 dark:border-slate-800/80 max-[359px]:p-4 p-6 sm:p-7">
             <div className="space-y-1.5">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex max-[359px]:flex-wrap items-start justify-between gap-3">
                 <CardTitle className="min-w-0 text-lg sm:text-xl font-extrabold text-slate-800 dark:text-slate-100 flex items-start sm:items-center gap-2.5">
                   <Settings className="w-5 h-5 shrink-0 mt-0.5 sm:mt-0 text-clinical-600 dark:text-clinical-400" />
                   <span>Configure Grading Weights & Schema</span>
@@ -5053,7 +5053,7 @@ export const GradeComputation: React.FC = () => {
                                 setIsCustomizingWeights(true);
                                 handleUpdateTermRatio('midterm', e.target.value);
                               }}
-                              className="w-16 sm:w-20 pl-2.5 pr-6 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-extrabold text-xs sm:text-sm text-right focus:outline-none focus:ring-2 focus:ring-clinical-500 shadow-2xs"
+                              className="w-20 pl-2.5 pr-6 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-extrabold text-xs sm:text-sm text-right focus:outline-none focus:ring-2 focus:ring-clinical-500 shadow-2xs"
                             />
                             <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 dark:text-slate-400 pointer-events-none">%</span>
                           </div>
@@ -5099,7 +5099,7 @@ export const GradeComputation: React.FC = () => {
                                 setIsCustomizingWeights(true);
                                 handleUpdateTermRatio('final', e.target.value);
                               }}
-                              className="w-16 sm:w-20 pl-2.5 pr-6 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-extrabold text-xs sm:text-sm text-right focus:outline-none focus:ring-2 focus:ring-clinical-500 shadow-2xs"
+                              className="w-20 pl-2.5 pr-6 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-extrabold text-xs sm:text-sm text-right focus:outline-none focus:ring-2 focus:ring-clinical-500 shadow-2xs"
                             />
                             <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 dark:text-slate-400 pointer-events-none">%</span>
                           </div>
@@ -5150,7 +5150,7 @@ export const GradeComputation: React.FC = () => {
                           tabIndex={0}
                           onClick={() => setActiveComponentEditorTab('Lecture')}
                           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setActiveComponentEditorTab('Lecture'); }}
-                          className={`p-3 sm:p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                          className={`p-3 sm:p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 ${
                             activeComponentEditorTab === 'Lecture'
                               ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30 ring-2 ring-emerald-500/20 shadow-xs'
                               : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-slate-300 dark:hover:border-slate-700'
@@ -5177,7 +5177,7 @@ export const GradeComputation: React.FC = () => {
                                   setIsCustomizingWeights(true);
                                   handleUpdateComponentWeight('lecture', e.target.value);
                                 }}
-                                className="w-14 sm:w-16 pl-2 pr-5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-extrabold text-xs text-right focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-2xs"
+                                className="w-16 pl-2 pr-5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-extrabold text-xs text-right focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-2xs"
                               />
                               <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500 dark:text-slate-400 pointer-events-none">%</span>
                             </div>
@@ -5192,7 +5192,7 @@ export const GradeComputation: React.FC = () => {
                           tabIndex={0}
                           onClick={() => setActiveComponentEditorTab('Laboratory')}
                           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setActiveComponentEditorTab('Laboratory'); }}
-                          className={`p-3 sm:p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                          className={`p-3 sm:p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 ${
                             activeComponentEditorTab === 'Laboratory'
                               ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30 ring-2 ring-emerald-500/20 shadow-xs'
                               : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-slate-300 dark:hover:border-slate-700'
@@ -5219,7 +5219,7 @@ export const GradeComputation: React.FC = () => {
                                   setIsCustomizingWeights(true);
                                   handleUpdateComponentWeight('laboratory', e.target.value);
                                 }}
-                                className="w-14 sm:w-16 pl-2 pr-5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-extrabold text-xs text-right focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-2xs"
+                                className="w-16 pl-2 pr-5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-extrabold text-xs text-right focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-2xs"
                               />
                               <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500 dark:text-slate-400 pointer-events-none">%</span>
                             </div>
@@ -5344,14 +5344,14 @@ export const GradeComputation: React.FC = () => {
                               <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
                                 Category Name
                               </label>
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                                 <input
                                   type="text"
                                   value={row.name}
                                   placeholder="Category name (e.g. Quizzes, Practical Exam)"
                                   disabled={isLegacyCombinedPeriodConfig}
                                   onChange={(e) => handleUpdatePeriodCategoryField(activePeriodEditorTab, row.compositeKey, 'name', e.target.value)}
-                                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-clinical-500 shadow-2xs"
+                                  className="min-w-[140px] flex-1 w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-clinical-500 shadow-2xs"
                                 />
                                 {row.sourceKind === 'attendance' && (
                                   <span className="shrink-0 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold border border-emerald-200 dark:border-emerald-800" title="Authoritative attendance data from recorded sessions">
@@ -5402,7 +5402,7 @@ export const GradeComputation: React.FC = () => {
                   <details className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 overflow-hidden group">
                     <summary className="p-3.5 sm:p-4 cursor-pointer text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center justify-between select-none hover:bg-slate-100/50 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="flex items-center gap-2">
-                        <Settings className="w-3.5 h-3.5 text-slate-400" />
+                        <Settings className="w-3.5 h-3.5 shrink-0 text-slate-400" />
                         <span>Faculty-Defined Attendance Date Ranges (Optional Calendar Settings)</span>
                       </div>
                       <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 group-open:rotate-180 transition-transform">▼</span>
@@ -5722,11 +5722,11 @@ export const GradeComputation: React.FC = () => {
       ---------------------------------------------------- */}
       {activeSubTab === 'summaries' && (
         <Card className="p-0 overflow-hidden no-print">
-          <div className="px-5 py-4 border-b dark:border-slate-800/80 bg-slate-50/20 dark:bg-slate-900/10 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+          <div className="px-4 sm:px-5 py-4 border-b dark:border-slate-800/80 bg-slate-50/20 dark:bg-slate-900/10 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="font-bold text-sm sm:text-base text-slate-800 dark:text-slate-200">Comprehensive Grade Sheet</h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-clinical-50 text-clinical-700 dark:bg-clinical-950/60 dark:text-clinical-400 border border-clinical-200/50">
+                <span className="whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-md bg-clinical-50 text-clinical-700 dark:bg-clinical-950/60 dark:text-clinical-400 border border-clinical-200/50">
                   {selectedSubjectCode || 'Course'} · {selectedClassName}
                 </span>
               </div>
@@ -5751,10 +5751,10 @@ export const GradeComputation: React.FC = () => {
                   onClick={handleExportExcel}
                   disabled={isExportingExcel}
                   aria-label="Export comprehensive grading sheet (Excel)"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                  className="flex items-center gap-1.5 whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                   title="Export the comprehensive grade sheet (one Excel sheet: Midterm and Finals, Lecture and Laboratory, with grade equivalents)"
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <FileSpreadsheet className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   <span>{isExportingExcel ? 'Exporting…' : 'Export Excel'}</span>
                 </button>
                 <div className="w-px h-3.5 bg-slate-200 dark:bg-slate-800 mx-0.5" />
@@ -5762,11 +5762,11 @@ export const GradeComputation: React.FC = () => {
                   type="button"
                   onClick={handleExportPDF}
                   disabled={isPreparingGradePdf}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-700 dark:hover:text-rose-300 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                  className="flex items-center gap-1.5 whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-700 dark:hover:text-rose-300 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                   aria-label="Export comprehensive grading sheet (PDF)"
                   title="Export the comprehensive grading sheet as a PDF"
                 >
-                  <FileText className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                  <FileText className="w-3.5 h-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
                   <span>{isPreparingGradePdf ? 'Preparing…' : 'Export PDF'}</span>
                 </button>
               </div>

@@ -1565,7 +1565,7 @@ const handleSendAllStudentInvites = async () => {
                         </h3>
                         {componentsLabel && (
                           <div className="mt-1.5">
-                            <span className="inline-flex px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 text-[10px] font-bold" data-testid="class-course-components">
+                            <span className="inline-flex whitespace-nowrap px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 text-[10px] font-bold" data-testid="class-course-components">
                               {componentsLabel}
                             </span>
                           </div>

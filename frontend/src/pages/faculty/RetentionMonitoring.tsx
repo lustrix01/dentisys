@@ -1076,7 +1076,7 @@ export const RetentionMonitoring: React.FC = () => {
 
         <Card className="order-1 no-print p-4 flex flex-col xl:flex-row gap-4 xl:items-center">
           {/* School Year Selector Filter Pill (Defaults to Current School Year) */}
-          <div className="w-full xl:w-56 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 flex items-center gap-2 focus-within:ring-2 focus-within:ring-clinical-500">
+          <div className="w-full xl:w-64 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 flex items-center gap-2 focus-within:ring-2 focus-within:ring-clinical-500">
             <CalendarDays className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
             <select
               value={selectedSchoolYear}

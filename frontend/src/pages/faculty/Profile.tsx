@@ -85,8 +85,8 @@ const ReadOnlyEmail = ({ value }: { value: string }) => (
   <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
     Email Address
     <span className="relative block">
-      <span className="absolute left-3.5 top-4 text-slate-500 dark:text-slate-400"><Mail className="w-4 h-4" /></span>
-      <input type="text" value={value} readOnly aria-readonly="true" className="mt-1.5 w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 pl-10 px-3.5 py-2.5 text-sm text-slate-600 dark:text-slate-300 outline-none cursor-not-allowed" />
+      <span className="absolute left-2.5 sm:left-3.5 top-3.5 sm:top-4 text-slate-500 dark:text-slate-400"><Mail className="w-4 h-4" /></span>
+      <input type="text" value={value} readOnly aria-readonly="true" className="mt-1.5 w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 pl-8 sm:pl-10 pr-2.5 sm:pr-3.5 py-2.5 text-[11px] sm:text-sm text-slate-600 dark:text-slate-300 outline-none cursor-not-allowed" />
     </span>
     <span className="mt-1 block normal-case tracking-normal font-medium">Your login email cannot be changed.</span>
   </div>

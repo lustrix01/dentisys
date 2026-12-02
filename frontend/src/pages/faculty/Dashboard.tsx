@@ -508,7 +508,7 @@ export const Dashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/retention')}
-                  className="whitespace-nowrap text-[10px] font-semibold text-clinical-600 hover:text-clinical-700 dark:text-clinical-400 hover:underline"
+                  className="whitespace-nowrap px-2 py-1.5 -my-1.5 -mr-2 rounded-lg text-[10px] font-semibold text-clinical-600 hover:text-clinical-700 dark:text-clinical-400 hover:underline"
                 >
                   View all &rarr;
                 </button>
@@ -588,9 +588,9 @@ export const Dashboard: React.FC = () => {
               <h3 className="text-xs font-bold font-heading text-slate-800 dark:text-slate-100 uppercase tracking-wider">
                 Recent Activity
               </h3>
-              <button 
+              <button
                 onClick={() => navigate('/faculty/audit-trail')}
-                className="text-[10px] font-bold text-clinical-600 dark:text-clinical-400 hover:underline"
+                className="px-2 py-1.5 -my-1.5 -mr-2 rounded-lg text-[10px] font-bold text-clinical-600 dark:text-clinical-400 hover:underline"
               >
                 View log
               </button>

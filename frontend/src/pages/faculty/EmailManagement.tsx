@@ -858,7 +858,7 @@ export const EmailManagement: React.FC = () => {
                             <span className="text-[10px] text-slate-500 dark:text-slate-400">
                               <span className="whitespace-nowrap font-bold text-clinical-800 dark:text-clinical-300">{student.studentId}</span>
                               <span> • </span>
-                              <span className="break-all">{student.email}</span>
+                              <span className="[overflow-wrap:anywhere]">{student.email}</span>
                             </span>
                             {!isOfficialBicolEmail(student.email) && <span className="mt-1 block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Only @bicol-u.edu.ph addresses can receive invitations.</span>}
                           </td>
@@ -926,7 +926,7 @@ export const EmailManagement: React.FC = () => {
                           : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200/60';
                   return (
                     <article key={student.id} className="rounded-2xl border border-slate-200/90 border-l-[3px] border-l-clinical-500/80 bg-white p-3 shadow-2xs dark:border-slate-800 dark:border-l-clinical-400/70 dark:bg-slate-900">
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="flex items-start gap-2.5 min-w-0">
                           <input
                             type="checkbox"
@@ -946,7 +946,7 @@ export const EmailManagement: React.FC = () => {
                       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-slate-50/90 px-2.5 py-2 dark:bg-slate-800/50">
                         <div className="col-span-2 min-w-0">
                           <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Email</dt>
-                          <dd className="mt-0.5 break-all text-xs font-medium text-slate-700 dark:text-slate-200">{student.email}</dd>
+                          <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200">{student.email}</dd>
                           {!isOfficialBicolEmail(student.email) && <p className="mt-1 text-[10px] font-semibold text-rose-600 dark:text-rose-300">Only @bicol-u.edu.ph addresses can receive invitations.</p>}
                         </div>
                         <div className="col-span-2 min-w-0">
@@ -1037,7 +1037,7 @@ export const EmailManagement: React.FC = () => {
                         <span className="text-[10px] text-slate-500 dark:text-slate-400">
                           <span className="whitespace-nowrap font-bold text-clinical-800 dark:text-clinical-300">{student.studentId}</span>
                           <span> • </span>
-                          <span className="break-all">{student.email}</span>
+                          <span className="[overflow-wrap:anywhere]">{student.email}</span>
                         </span>
                       </td>
 
@@ -1080,7 +1080,7 @@ export const EmailManagement: React.FC = () => {
                 : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
               return (
                 <article key={key} className="rounded-2xl border border-slate-200/90 border-l-[3px] border-l-clinical-500/80 bg-white p-3 shadow-2xs dark:border-slate-800 dark:border-l-clinical-400/70 dark:bg-slate-900">
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex items-start gap-2.5 min-w-0">
                       <input
                         type="checkbox"
@@ -1100,7 +1100,7 @@ export const EmailManagement: React.FC = () => {
                   <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-slate-50/90 px-2.5 py-2 dark:bg-slate-800/50">
                     <div className="col-span-2 min-w-0">
                       <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Email</dt>
-                      <dd className="mt-0.5 break-all text-xs font-medium text-slate-700 dark:text-slate-200">{student.email}</dd>
+                      <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200">{student.email}</dd>
                       {!isOfficialBicolEmail(student.email) && <p className="mt-1 text-[10px] font-semibold text-rose-600 dark:text-rose-300">Only @bicol-u.edu.ph addresses can receive invitations.</p>}
                     </div>
                     <div className="col-span-2 min-w-0">
@@ -1275,7 +1275,7 @@ export const EmailManagement: React.FC = () => {
                             <span className="block font-bold text-slate-800 dark:text-slate-100">{row.studentName || 'Student name unavailable'}</span>
                             <span className="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">
                               {row.studentNumber && <><span className="whitespace-nowrap font-bold text-clinical-800 dark:text-clinical-300">{row.studentNumber}</span><span className="px-1.5">•</span></>}
-                              <span className="break-all">{row.email || 'No valid institutional email on file'}</span>
+                              <span className="[overflow-wrap:anywhere]">{row.email || 'No valid institutional email on file'}</span>
                             </span>
                             {row.email && !isOfficialBicolEmail(row.email) && <span className="mt-1 block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Update to an @bicol-u.edu.ph address before sending.</span>}
                           </td>
@@ -1327,7 +1327,7 @@ export const EmailManagement: React.FC = () => {
                       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-slate-50/90 px-2.5 py-2 dark:bg-slate-800/50">
                         <div className="col-span-2 min-w-0">
                           <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Email</dt>
-                          <dd className="mt-0.5 break-all text-xs font-medium text-slate-700 dark:text-slate-200">{row.email || 'No valid institutional email on file'}</dd>
+                          <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200">{row.email || 'No valid institutional email on file'}</dd>
                           {row.email && !isOfficialBicolEmail(row.email) && <p className="mt-1 text-[10px] font-semibold text-rose-600 dark:text-rose-300">Update to an @bicol-u.edu.ph address before sending.</p>}
                         </div>
                         <div className="col-span-2 min-w-0">
@@ -1404,7 +1404,7 @@ export const EmailManagement: React.FC = () => {
                           </td>
                           <td className="px-2 py-3 xl:px-4">
                             <span className="block font-bold text-slate-800 dark:text-slate-100">{row.studentName || 'Student name unavailable'}</span>
-                            <span className="mt-0.5 block break-all text-[11px] text-slate-500 dark:text-slate-400">{row.email || 'No valid institutional email on file'}</span>
+                            <span className="mt-0.5 block [overflow-wrap:anywhere] text-[11px] text-slate-500 dark:text-slate-400">{row.email || 'No valid institutional email on file'}</span>
                             {row.email && !isOfficialBicolEmail(row.email) && <span className="mt-1 block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Update to an @bicol-u.edu.ph address before sending.</span>}
                           </td>
                           <td className="whitespace-nowrap px-2 py-3 font-bold text-clinical-800 dark:text-clinical-300 xl:px-4">
@@ -1508,7 +1508,7 @@ export const EmailManagement: React.FC = () => {
                       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-slate-50/90 px-2.5 py-2 dark:bg-slate-800/50">
                         <div className="col-span-2 min-w-0">
                           <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Email</dt>
-                          <dd className="mt-0.5 break-all text-xs font-medium text-slate-700 dark:text-slate-200">{row.email || 'No valid institutional email on file'}</dd>
+                          <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200">{row.email || 'No valid institutional email on file'}</dd>
                           {row.email && !isOfficialBicolEmail(row.email) && <p className="mt-1 text-[10px] font-semibold text-rose-600 dark:text-rose-300">Update to an @bicol-u.edu.ph address before sending.</p>}
                         </div>
                         <div className="min-w-0">
