@@ -41,6 +41,16 @@ Owner ruling (2026-11-30): Neon never directly edits Claude's rule/skill files (
 - **Suggested adaptation:** Adopt the 4-check deterministic-first lesson quality gate in Claude's `/learn` workflow, keep only the non-duplicative DentiSys checks from item 3, and prune any Claude rules now enforced by the 5 contract tests above.
 - **Caveats:** Verify against `CLAUDE.md` and `.claude/` skills to avoid duplicating items already enforced.
 
+### [2026-12-03] N-13: Playwright UI-demo capture timeouts, Superadmin sign-in URL guard, and 1:1 section crops
+- **Source:** Prior UI-demo/audit runs (`0ce2c54c`, `e447270c`) and Final Defense Part 1 rehearsal (`2904648c`); adopted into `.agents/skills/dentisys-ui-demo/SKILL.md` §2.
+- **Lesson / finding:**
+  1. Cap `page.waitForLoadState('networkidle', { timeout: 2500 }).catch(() => {})` and set `page.setDefaultTimeout(10000)` in ad-hoc Playwright capture/rehearsal scripts so background polling does not hang runs for 30–60 s.
+  2. Match Superadmin sign-in `waitForURL` against `/\/(2fa\/verify|superadmin\/overview)/`, never `/superadmin/` (which immediately matches `/superadmin/sign-in` before 2FA finishes).
+  3. Capture focused 1:1 viewport or element crops (`fullPage: false` / clip) for HTML UI demos instead of tall `fullPage: true` 320–393 px mobile strips.
+  4. *(Dropped from prose — already structurally enforced)* `frontend/src/tests/*.test.ts` registration in `frontend/package.json` `"test"` is already checked deterministically by `tests/workflow/check-gate.test.mjs:166-181`.
+- **Suggested adaptation:** Add items 1–3 to Claude's Playwright UI-demo capture guidance if not already present; skip item 4 (already enforced by `check-gate.test.mjs`).
+- **Caveats:** Applies to ad-hoc Playwright capture/rehearsal scripts only; standard E2E specs use `e2e/live/superadminSignIn.ts`.
+
 ## Verified rejects (do not re-propose)
 
 | ID | Date | Lesson | Verification proof |
