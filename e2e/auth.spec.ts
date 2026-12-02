@@ -81,6 +81,85 @@ test.describe('Auth Module E2E Tests', () => {
       .toHaveText('Sign in to join the class. No account yet? Accept the invitation email from your Faculty first, then open the join link again.');
   });
 
+  test('login card with join or invitation notice keeps all sections visible without clipping or overlap', async ({ page }) => {
+    await page.route('**/api/auth/refresh', route => route.fulfill({ status: 401, json: { status: 'error', message: 'Not signed in.' } }));
+
+    const viewports = [
+      { name: 'desktop', width: 1280, height: 800, isDesktop: true },
+      { name: 'phone', width: 393, height: 852, isDesktop: false },
+    ] as const;
+
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/student/classes?join=K7M4QX');
+      await expect(page).toHaveURL('/login');
+
+      const main = page.locator('main');
+      const backButton = page.getByRole('button', { name: 'Back to site' });
+      const heading = page.getByRole('heading', { level: 1, name: 'Login' });
+      const joinNotice = page.getByRole('status').filter({ hasText: 'Sign in to join the class.' });
+      const emailInput = page.locator('input[inputmode="email"]');
+      const passwordInput = page.locator('input[type="password"]');
+      const submitButton = page.locator('button[type="submit"]');
+      const googleButton = page.getByRole('button', { name: 'Continue with Google' });
+      const googleSection = main.locator('[aria-live="polite"]');
+      const copyright = page.getByText('© 2026 Bicol University College of Dental Medicine');
+
+      for (const locator of [backButton, heading, joinNotice, emailInput, passwordInput, submitButton, googleButton, googleSection, copyright]) {
+        await expect(locator, `${vp.name}: element should be visible`).toBeVisible();
+      }
+
+      const [backBox, headingBox, noticeBox, emailBox, submitBox, googleBox, copyrightBox, mainBox] = await Promise.all([
+        backButton.boundingBox(),
+        heading.boundingBox(),
+        joinNotice.boundingBox(),
+        emailInput.boundingBox(),
+        submitButton.boundingBox(),
+        googleSection.boundingBox(),
+        copyright.boundingBox(),
+        main.boundingBox(),
+      ]);
+
+      expect(backBox && headingBox && noticeBox && emailBox && submitBox && googleBox && copyrightBox && mainBox, `${vp.name}: bounding boxes present`).toBeTruthy();
+
+      expect(backBox!.y + backBox!.height, `${vp.name}: Back to site above heading`).toBeLessThanOrEqual(headingBox!.y + 1);
+      expect(headingBox!.y + headingBox!.height, `${vp.name}: heading above join notice`).toBeLessThanOrEqual(noticeBox!.y + 1);
+      expect(noticeBox!.y + noticeBox!.height, `${vp.name}: join notice above email input`).toBeLessThanOrEqual(emailBox!.y + 1);
+      expect(submitBox!.y + submitBox!.height, `${vp.name}: submit button above Google section`).toBeLessThanOrEqual(googleBox!.y + 1);
+      expect(googleBox!.y + googleBox!.height, `${vp.name}: Google section above copyright`).toBeLessThanOrEqual(copyrightBox!.y + 1);
+
+      const horizontalOverflow = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(horizontalOverflow.scrollWidth, `${vp.name}: no horizontal overflow`).toBeLessThanOrEqual(horizontalOverflow.innerWidth);
+
+      if (vp.isDesktop) {
+        const mainMetrics = await main.evaluate((el) => ({
+          scrollHeight: el.scrollHeight,
+          clientHeight: el.clientHeight,
+        }));
+        expect(mainMetrics.scrollHeight, 'desktop: main does not clip vertically').toBeLessThanOrEqual(mainMetrics.clientHeight + 2);
+        expect(copyrightBox!.y + copyrightBox!.height, 'desktop: copyright inside main').toBeLessThanOrEqual(mainBox!.y + mainBox!.height + 1);
+
+        const heroPane = main.locator('xpath=following-sibling::div[1]');
+        await expect(heroPane).toBeVisible();
+        const heroBox = await heroPane.boundingBox();
+        expect(heroBox, 'desktop: hero pane bounding box present').toBeTruthy();
+        expect(Math.abs(heroBox!.height - mainBox!.height), 'desktop: hero pane height matches main').toBeLessThanOrEqual(2);
+      }
+    }
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/login?invitationRequired=1');
+    await expect(page.getByText(/accounts are created through invitations/i)).toBeVisible();
+    const invitationMainMetrics = await page.locator('main').evaluate((el) => ({
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+    }));
+    expect(invitationMainMetrics.scrollHeight, 'desktop invitationRequired: main does not clip vertically').toBeLessThanOrEqual(invitationMainMetrics.clientHeight + 2);
+  });
+
   test('Faculty invitation acceptance inspects identity, scrubs the token, and activates with a password', async ({ page }) => {
     let acceptedPayload: Record<string, unknown> | null = null;
     await page.route('**/api/auth/faculty/invitation**', async route => {
