@@ -30,7 +30,7 @@ export const Settings: React.FC = () => {
   };
   return (
     <div className="space-y-6 animate-fade-in max-w-7xl mx-auto">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-4 space-y-5">
           <Card>
             <CardHeader>

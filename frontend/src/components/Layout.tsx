@@ -574,24 +574,24 @@ const AppBackedLayout: React.FC<LayoutProps> = ({ children }) => {
       crumbs.push({ name: 'Superadmin Profile', path: '/superadmin/profile' });
     } else if (path === '/superadmin/settings') {
       crumbs.push({ name: 'Superadmin Settings', path: '/superadmin/settings' });
-    } else if (path === '/admin/terms') {
-      crumbs.push({ name: 'Academic Terms', path: '/admin/terms' });
-    } else if (path === '/admin/rooms') {
-      crumbs.push({ name: 'Rooms', path: '/admin/rooms' });
+    } else if (path === '/admin/terms' || path === '/superadmin/terms') {
+      crumbs.push({ name: 'Academic Terms', path });
+    } else if (path === '/admin/rooms' || path === '/superadmin/rooms') {
+      crumbs.push({ name: 'Rooms', path });
     } else if (path === '/admin/faculty-invite') {
       crumbs.push({ name: 'Faculty Invitations', path: '/admin/faculty-invite' });
     } else if (path === '/superadmin/audit-trail') {
       crumbs.push({ name: 'Audit Trail', path: '/superadmin/audit-trail' });
     } else if (path === '/admin/audit-trail') {
       crumbs.push({ name: 'My Activity', path: '/admin/audit-trail' });
-    } else if (path === '/admin/course-catalog') {
-      crumbs.push({ name: 'Course Catalog', path: '/admin/course-catalog' });
+    } else if (path === '/admin/course-catalog' || path === '/superadmin/course-catalog') {
+      crumbs.push({ name: 'Course Catalog', path });
     } else if (path === '/superadmin/people') {
       crumbs.push({ name: 'People & Accounts', path: '/superadmin/people' });
     } else if (path === '/superadmin/face-enrolments' || path === '/superadmin/face-flags') {
       crumbs.push({ name: 'Face Enrolments', path: '/superadmin/face-enrolments' });
-    } else if (path === '/admin/classes') {
-      crumbs.push({ name: 'Classes', path: '/admin/classes' });
+    } else if (path === '/admin/classes' || path === '/superadmin/classes') {
+      crumbs.push({ name: 'Classes', path });
     } else if (path === '/secretary/profile') {
       crumbs.push({ name: 'My Profile', path: '/secretary/profile' });
     } else if (path === '/secretary/settings') {

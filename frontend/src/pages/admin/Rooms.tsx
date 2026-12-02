@@ -347,7 +347,7 @@ export const Rooms: React.FC = () => {
                         className="flex min-h-44 min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs transition-colors hover:border-accent-200 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-accent-900"
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <h3 className={`text-sm font-extrabold ${retired ? 'text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>{room.name}</h3>
+                          <h3 className={`text-sm font-extrabold ${retired ? 'text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'}`}>{room.name}</h3>
                           <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide inline-flex items-center gap-1.5 border ${retired ? 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border-slate-200/60' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200/50'}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${retired ? 'bg-slate-400' : 'bg-emerald-500'}`} />
                             {retired ? 'Retired' : 'Active'}

@@ -221,10 +221,10 @@ export const SuperadminOverview: React.FC = () => {
           <div className="h-48 mt-3">
             {sections.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={sections} layout="vertical" margin={{ top: 10, right: 10, left: 20, bottom: 0 }}>
+                <BarChart data={sections} layout="vertical" margin={{ top: 10, right: 10, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
                   <XAxis type="number" stroke="#94a3b8" fontSize={10} tickLine={false} allowDecimals={false} />
-                  <YAxis type="category" dataKey="courseCode" stroke="#94a3b8" fontSize={9} tickLine={false} width={60} interval={0} />
+                  <YAxis type="category" dataKey="courseCode" stroke="#94a3b8" fontSize={9} tickLine={false} width={88} interval={0} />
                   <Tooltip formatter={(value) => [String(value), 'Class sections']} />
                   <Bar dataKey="sections" fill="#0d9488" radius={[0, 4, 4, 0]} />
                 </BarChart>
@@ -234,7 +234,7 @@ export const SuperadminOverview: React.FC = () => {
         </section>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
         {tiles.map(t => (
           <button
             key={t.label}
@@ -254,7 +254,7 @@ export const SuperadminOverview: React.FC = () => {
       <section aria-label="Latest audit events" className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Latest Audit Events</h3>
-          <button type="button" onClick={() => navigate('/superadmin/audit-trail')} className="text-xs font-bold whitespace-nowrap text-accent-600 hover:underline cursor-pointer">View audit trail</button>
+          <button type="button" onClick={() => navigate('/superadmin/audit-trail')} className="px-2 py-1.5 -my-1.5 -mr-2 rounded-lg text-xs font-bold whitespace-nowrap text-accent-600 hover:underline cursor-pointer">View audit trail</button>
         </div>
         {data.recentAuditEvents.length === 0 ? (
           <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">No audit events recorded yet.</p>

@@ -14,6 +14,7 @@ import { downloadXlsx } from '../utils/xlsxDownload';
 import { buildReportSheet } from '../utils/reportWorkbook';
 import { PrintStyle, PrintHeader, PrintCaption, formatPrintedAt } from './PrintSheet';
 import { useIsPhone } from '../hooks/useIsPhone';
+import { formatSchoolYear } from '../utils/schoolYear';
 
 type Role = 'admin' | 'faculty' | 'secretary';
 // superadmin: the Dean in Superadmin mode (ADM-001) gets the Activity / Class work list switch.
@@ -75,12 +76,12 @@ export const AuditCompactList: React.FC<{ entries: AuditEntry[]; variant?: 'list
 ) : (
   <ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
     {entries.map(entry => (
-      <li key={entry.id} className="py-2.5 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-        <span className="text-slate-700 dark:text-slate-200 break-words">
+      <li key={entry.id} className="py-2.5 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2">
+        <span className="min-w-0 flex-1 text-slate-700 dark:text-slate-200 break-words">
           <span className="font-semibold">{auditWho(entry)}</span>
-          {' — '}{entry.what} · <span className="whitespace-nowrap">{entry.record}</span>{entry.change && entry.change !== '—' ? ` · ${entry.change}` : ''}
+          {' — '}{entry.what} · <span>{entry.record}</span>{entry.change && entry.change !== '—' ? ` · ${entry.change}` : ''}
         </span>
-        <span className="text-slate-500 dark:text-slate-400 whitespace-nowrap">{entry.status} · {formatManilaWhen(entry.occurredAt)}</span>
+        <span className="shrink-0 text-slate-500 dark:text-slate-400 whitespace-nowrap">{entry.status} · {formatManilaWhen(entry.occurredAt)}</span>
       </li>
     ))}
   </ul>
@@ -336,7 +337,7 @@ export const AuditTrailPage: React.FC<Props> = ({ role, title, accent, superadmi
       {superadmin && (
         <Tabs variant="switch" color="accent" label="Audit views" value={view} onChange={next => { setView(next); clearFilters(); }} tabs={[
           { id: 'activity', label: 'Activity' },
-          { id: 'class_work', label: 'Class work' },
+          { id: 'class_work', label: 'Class Work' },
         ]} />
       )}
 
@@ -412,13 +413,13 @@ export const AuditTrailPage: React.FC<Props> = ({ role, title, accent, superadmi
 
           {classWork && (
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-              <select aria-label="Faculty" value={facultyId} onChange={e => change(() => setFacultyId(e.target.value))} className={`${control} w-full sm:w-48`}>
-                <option value="">All faculty</option>
+              <select aria-label="Faculty" value={facultyId} onChange={e => change(() => setFacultyId(e.target.value))} className={`${control} pr-8 w-full sm:w-48`}>
+                <option value="">All Faculty</option>
                 {(data?.facultyOptions ?? []).map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select>
-              <select aria-label="Class" value={classId} onChange={e => change(() => setClassId(e.target.value))} className={`${control} w-full sm:w-56`}>
+              <select aria-label="Class" value={classId} onChange={e => change(() => setClassId(e.target.value))} className={`${control} pr-8 w-full sm:w-56`}>
                 <option value="">All classes</option>
-                {(data?.classOptions ?? []).map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+                {(data?.classOptions ?? []).map(c => <option key={c.id} value={c.id}>{c.label.replace(/\bSY\s+(\d{4}-\d{4})\b/, (_, sy: string) => formatSchoolYear(sy))}</option>)}
               </select>
               <div className="relative w-full sm:w-56">
                 {student ? (

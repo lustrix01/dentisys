@@ -76,7 +76,7 @@ export const Profile: React.FC = () => {
             <CardHeader className="border-b border-slate-100 dark:border-slate-800/80">
               <CardTitle className="flex items-center gap-2 text-sm"><UserRound className="w-4.5 h-4.5 text-accent-500" />{sa ? 'Contact Information' : 'Executive Contact Information'}</CardTitle>
             </CardHeader>
-            <CardContent className="p-5">
+            <CardContent className="p-3 sm:p-5">
               <ReadOnlyEmail value={email} note={sa ? 'Your login email changes only on the server. Contact the server administrator if it is wrong.' : undefined} />
             </CardContent>
           </Card>
@@ -93,8 +93,8 @@ const ReadOnlyEmail = ({ value, note }: { value: string; note?: string }) => (
   <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
     Email Address
     <span className="relative block">
-      <span className="absolute left-3.5 top-4 z-10 text-slate-500 dark:text-slate-400"><Mail className="w-4 h-4" /></span>
-      <input type="text" value={value} readOnly aria-readonly="true" className="mt-1.5 w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 pl-10 px-3.5 py-2.5 text-sm text-slate-600 dark:text-slate-300 outline-none cursor-not-allowed" />
+      <span className="absolute left-2.5 sm:left-3.5 top-3.5 sm:top-4 z-10 text-slate-500 dark:text-slate-400"><Mail className="w-4 h-4" /></span>
+      <input type="text" value={value} readOnly aria-readonly="true" className="mt-1.5 w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 pl-8 pr-2 sm:pl-10 sm:pr-3.5 py-2.5 text-[11px] sm:text-sm font-medium tracking-normal text-slate-600 dark:text-slate-300 outline-none cursor-not-allowed" />
     </span>
     <span className="mt-1 block normal-case tracking-normal font-medium">{note ?? 'Your login email cannot be changed.'}</span>
   </div>
