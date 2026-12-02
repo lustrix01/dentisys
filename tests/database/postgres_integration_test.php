@@ -5158,6 +5158,13 @@ expect_same('system_resolution', $dupAbsentRow['verification_method'] ?? null, '
 expect_same(200, $adminReportStatus, 'Dean report summary loads for the current school year');
 expect_same(academic_current_school_year($pdo), $adminReportBody['schoolYear'] ?? null, 'Dean report resolves "current" to the server school year');
 expect_true(in_array(academic_current_school_year($pdo), $adminReportBody['availableSchoolYears'] ?? [], true), 'Dean report lists the current school year as an option');
+// UI-001 rule 7: instructor names in Dean reports place a comma before academic degree suffixes (e.g. ", DMD").
+foreach ($adminReportBody['reports']['students'] ?? [] as $adminReportRow) {
+    $repInstructor = (string) ($adminReportRow['instructorName'] ?? '');
+    if ($repInstructor !== '' && preg_match('/\b(DMD|PhD|MSc)\b/', $repInstructor) === 1) {
+        expect_true(preg_match('/,\s*(DMD|PhD|MSc)\b/', $repInstructor) === 1, 'Dean report instructorName places a comma before academic degrees: ' . $repInstructor);
+    }
+}
 $adminReportDupRows = array_values(array_filter(
     $adminReportBody['reports']['attendance'] ?? [],
     static fn(array $row): bool => ($row['className'] ?? null) === 'Attendance Duplicate Fixture ' . $attendanceFixtureSuffix,

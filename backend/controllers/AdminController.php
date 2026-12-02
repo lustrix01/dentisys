@@ -435,7 +435,15 @@ function handle_admin_audit_logs(): void
             ['user_id' => (int) $authCtx['user_id'], 'role' => $viewerRole],
             audit_read_params($_GET, $viewerRole)
         );
-        json_response(['status' => 'ok'] + $result, 200);
+        $today = app_local_date($config, attendance_session_now_utc());
+        $currentTerm = null;
+        foreach (academic_terms_read($pdo) as $t) {
+            if ($t['start_date'] <= $today && $t['end_date'] >= $today) {
+                $currentTerm = ['startDate' => $t['start_date'], 'endDate' => $t['end_date']];
+                break;
+            }
+        }
+        json_response(['status' => 'ok', 'currentTerm' => $currentTerm] + $result, 200);
     } catch (ValidationException $e) {
         validation_error_response($e->getErrors());
     } catch (\Throwable $e) {
@@ -730,8 +738,9 @@ function handle_admin_reports_summary(): void
                     ers.notes AS normalized_remedial_notes,
                     CASE WHEN cs.grades_submitted_at IS NOT NULL THEN e.grade_components_json ELSE NULL END AS grade_components_json, e.clinic_hours_completed,
                     cs.cs_id, cs.cs_name, cs.archive_reason, cs.grades_submitted_at, c.course_code, c.name AS course_name, c.units, c.is_clinical,
-                    COALESCE(NULLIF(CONCAT_WS(' ', NULLIF(ipi.name_prefix, ''), NULLIF(ipi.first_name, ''),
-                        NULLIF(ipi.middle_name, ''), NULLIF(ipi.last_name, ''), NULLIF(ipi.name_suffix, '')), ''), iu.display_name) AS instructor_name
+                    ipi.name_prefix AS instructor_prefix, ipi.first_name AS instructor_first_name,
+                    ipi.middle_name AS instructor_middle_name, ipi.last_name AS instructor_last_name,
+                    ipi.name_suffix AS instructor_suffix, iu.display_name AS instructor_display_name
              FROM students s
              LEFT JOIN person_identities pi ON pi.person_id = s.person_id
              LEFT JOIN enrollments e ON e.student_id = s.student_id AND e.cs_id NOT IN (SELECT hx.cs_id FROM class_sections hx WHERE hx.archive_reason IN ('cancelled', 'mistake'))
@@ -802,9 +811,19 @@ function handle_admin_reports_summary(): void
                 $gwaTotals[$id] = ['weighted' => 0.0, 'units' => 0.0];
             }
             if ($s['cs_id'] !== null) {
+                $instructorName = account_identity_composed_name([
+                    'prefix' => $s['instructor_prefix'] ?? null,
+                    'firstName' => $s['instructor_first_name'] ?? null,
+                    'middleName' => $s['instructor_middle_name'] ?? null,
+                    'lastName' => $s['instructor_last_name'] ?? null,
+                    'suffix' => $s['instructor_suffix'] ?? null,
+                ]);
+                if ($instructorName === '') {
+                    $instructorName = (string) ($s['instructor_display_name'] ?? '');
+                }
                 $grouped[$id]['classId'] = (string) $s['cs_id'];
                 $grouped[$id]['className'] = $s['cs_name'];
-                $grouped[$id]['instructorName'] = $s['instructor_name'];
+                $grouped[$id]['instructorName'] = $instructorName;
                 $grouped[$id]['classFinished'] = $s['archive_reason'] === 'finished';
                 // Final grade of the class shown for this student (the same enrollment as classId).
                 $grouped[$id]['classGraded'] = $s['final_gwa'] !== null;
@@ -832,7 +851,7 @@ function handle_admin_reports_summary(): void
                     'retentionState' => $s['retention_state'],
                     'className' => $s['cs_name'],
                     'classId' => (string) $s['cs_id'],
-                    'instructorName' => $s['instructor_name'],
+                    'instructorName' => $instructorName,
                     'classFinished' => $s['archive_reason'] === 'finished',
                     'code' => $s['course_code'], 'name' => $s['course_name'],
                     'units' => (float) $s['units'], 'grade' => $s['final_gwa'] !== null ? (float) $s['final_gwa'] : null,

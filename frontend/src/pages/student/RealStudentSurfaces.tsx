@@ -28,6 +28,7 @@ import type { PersonNameParts } from '../../components/PersonNameFields';
 import { isAuthoritativeActiveEnrolled, type StudentAcademicProfile } from '../../types';
 import GradeValue from '../../components/GradeValue';
 import { formatGrade } from '../../utils/gradeHelper';
+import { formatShortDate } from '../../utils/sessionDate';
 
 const retentionStateLabel = (state: string | null | undefined): string => (
   state?.toLowerCase() === 'irregular_reenrollment' ? 'Irregular reenrollment' : state || 'Good standing'
@@ -516,11 +517,11 @@ export const RealStudentProfile: React.FC = () => {
               </div>
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 space-y-1">
                 <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Admission Date</span>
-                <p className="font-bold text-slate-800 dark:text-slate-100 text-sm">{profile?.admissionDate || '—'}</p>
+                <p className="font-bold text-slate-800 dark:text-slate-100 text-sm">{formatShortDate(profile?.admissionDate || undefined)}</p>
               </div>
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 space-y-1">
                 <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Date of Birth</span>
-                <p className="font-bold text-slate-800 dark:text-slate-100 text-sm">{profile?.birthdate || '—'}</p>
+                <p className="font-bold text-slate-800 dark:text-slate-100 text-sm">{formatShortDate(profile?.birthdate || undefined)}</p>
               </div>
             </div>
           </Card>

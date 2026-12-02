@@ -88,6 +88,8 @@ export interface AuditListResponse {
   /** Class work only: Faculty and classes that have at least one class-work row. */
   facultyOptions?: Array<{ id: number; name: string }>;
   classOptions?: Array<{ id: number; label: string }>;
+  /** Current Manila academic term dates for the "This term" filter preset. */
+  currentTerm?: { startDate: string | null; endDate: string | null } | null;
 }
 
 export interface AuditQuery {

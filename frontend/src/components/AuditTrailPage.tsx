@@ -189,10 +189,10 @@ export const AuditTrailPage: React.FC<Props> = ({ role, title, accent, superadmi
     return () => clearTimeout(t);
   }, [qInput]);
 
-  // "This term" needs a known current term: Dean reads the terms list, Faculty gets terms with their classes.
-  // The Secretary has no term API, so that role gets the custom range only.
+  // "This term" needs a known current term: Superadmin reads the terms list, Dean gets currentTerm from /admin/audit-logs,
+  // and Faculty gets terms with their classes. The Secretary has no term API, so that role gets the custom range only.
   useEffect(() => {
-    if (role === 'admin') {
+    if (role === 'admin' && superadmin) {
       getAcademicTermsApi().then(r => setTerm(currentTerm(r.terms ?? []))).catch(() => setTerm(null));
     } else if (role === 'faculty') {
       getFacultyClassesApi().then(r => {
@@ -200,7 +200,7 @@ export const AuditTrailPage: React.FC<Props> = ({ role, title, accent, superadmi
         setClasses((r.classes ?? []).map(c => ({ id: String(c.csId), label: `${c.courseCode} · ${c.csName}` })));
       }).catch(() => undefined);
     }
-  }, [role]);
+  }, [role, superadmin]);
 
   useEffect(() => {
     if (!classWork || student || studentText.trim().length < 2) { setStudentHits([]); return undefined; }
@@ -225,7 +225,14 @@ export const AuditTrailPage: React.FC<Props> = ({ role, title, accent, superadmi
     setLoading(true);
     setError('');
     fetchPage(page)
-      .then(r => { if (ticket === latest.current) { setData(r); setExpanded(new Set()); setPrintRows(null); } })
+      .then(r => {
+        if (ticket === latest.current) {
+          setData(r);
+          if (role === 'admin' && r.currentTerm !== undefined) setTerm(r.currentTerm);
+          setExpanded(new Set());
+          setPrintRows(null);
+        }
+      })
       .catch(err => { if (ticket === latest.current) setError(err instanceof Error ? err.message : 'Failed to retrieve audit trail records.'); })
       .finally(() => { if (ticket === latest.current) setLoading(false); });
   };

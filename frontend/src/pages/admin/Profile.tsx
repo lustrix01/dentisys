@@ -28,7 +28,7 @@ export const Profile: React.FC = () => {
       .catch(() => {});
   }, []);
 
-  const initials = name.split(' ').filter(Boolean).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase() || 'D';
+  const initials = name.replace(/^(Dr\.|Mr\.|Mrs\.|Ms\.|Miss)\s+/i, '').split(' ').filter(Boolean).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase() || 'D';
   const saveName = (parts: PersonNameParts, code?: string) => updateAdminProfileApi({ ...parts, ...(code ? { code } : {}) });
   const applyName = (response: NameChangeResponse) => {
     const parts = {

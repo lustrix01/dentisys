@@ -1244,7 +1244,7 @@ export const FaceRegistration: React.FC = () => {
               <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Registration Date</span>
               <span className="text-sm font-bold text-slate-800 dark:text-slate-100 block">
                 {isAuthoritative
-                  ? (profile?.enrolledAt ? new Date(profile.enrolledAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Active')
+                  ? (profile?.enrolledAt ? new Date(profile.enrolledAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' }) : 'Active')
                   : (mockRegisteredAt || 'Active session')}
               </span>
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Status: Active ✓</span>
@@ -1254,7 +1254,7 @@ export const FaceRegistration: React.FC = () => {
               <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Semester Expiration</span>
               <span className="text-sm font-bold text-slate-800 dark:text-slate-100 block">
                 {isAuthoritative
-                  ? (profile?.expiresAt ? new Date(profile.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'End of semester')
+                  ? (profile?.expiresAt ? new Date(profile.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' }) : 'End of semester')
                   : 'End of semester'}
               </span>
               <span className="text-[10px] text-slate-500 dark:text-slate-400">Expires seasonally</span>

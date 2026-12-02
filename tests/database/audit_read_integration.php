@@ -63,6 +63,10 @@ $readWhat = static fn(array $body): array => array_column($body['entries'] ?? []
 // Superadmin: overview only. Never class work or other people's successful sign-ins; failures and its own (behind the chip) yes.
 [$deanReadStatus, $deanRead] = $readGet('/api/admin/audit-logs?q=' . rawurlencode($readTag), $superAccessToken);
 expect_same(200, $deanReadStatus, 'Superadmin audit read loads');
+expect_true(array_key_exists('currentTerm', $deanRead), 'Admin audit-logs response exposes currentTerm for the This term preset');
+[$deanOwnStatus, $deanOwnRead] = $readGet('/api/admin/audit-logs', $adminAccessToken);
+expect_same(200, $deanOwnStatus, 'Dean audit-logs read loads without calling Superadmin-only academic-terms');
+expect_true(array_key_exists('currentTerm', $deanOwnRead), 'Dean audit-logs response exposes currentTerm');
 expect_true(!in_array('Scores changed', $readWhat($deanRead), true), 'Superadmin never sees class-work rows in the overview');
 expect_true(!in_array('Signed in', $readWhat($deanRead), true), 'Superadmin sees no successful sign-ins without the Sign-ins filter');
 expect_true(in_array('Sign-in failed', $readWhat($deanRead), true), 'Superadmin sees failed sign-ins');

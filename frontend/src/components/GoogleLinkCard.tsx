@@ -66,7 +66,7 @@ export const GoogleLinkCard: React.FC = () => {
   }, [enabled]);
 
   useEffect(() => {
-    if (!enabled || linked === true || !clientId || !buttonRef.current) return;
+    if (!enabled || linked !== false || !clientId || !buttonRef.current) return;
     setLoadState('loading');
     let cancelled = false;
     const render = () => {
@@ -170,7 +170,7 @@ export const GoogleLinkCard: React.FC = () => {
           </div>
         ) : (
           <>
-            <p className="text-xs text-slate-500">Link Google from Profile Settings. Your institutional email must match this DentiSYS account, and your password confirms ownership.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Link Google from this profile page. Your institutional email must match this DentiSYS account, and your password confirms ownership.</p>
             <div className="flex min-h-11 justify-center" aria-live="polite">
               <div ref={buttonRef} className={loadState === 'ready' ? 'flex justify-center' : 'hidden'} aria-label="Choose Google account" />
               {loadState === 'loading' && <p className="self-center text-xs text-slate-500">Loading Google Sign-In…</p>}
