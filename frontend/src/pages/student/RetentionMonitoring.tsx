@@ -24,9 +24,16 @@ const courseKind = (cls: StudentAcademicClass): string | null => {
   return cls.isClinical ? 'Clinical Lab' : null;
 };
 
-const retentionStateLabel = (state: string | null | undefined): string => (
-  state?.toLowerCase() === 'irregular_reenrollment' ? 'Irregular reenrollment' : state || 'State unavailable'
-);
+const retentionStateLabel = (state: string | null | undefined): string => {
+  switch (state?.toLowerCase()) {
+    case 'active': return 'Active';
+    case 'remedial': return 'Remedial';
+    case 'irregular_reenrollment': return 'Irregular reenrollment';
+    case 'cleared': return 'Cleared';
+    case 'archived': return 'Archived';
+    default: return state || 'State unavailable';
+  }
+};
 
 type RemedialStage =
   | 'none'
@@ -553,7 +560,7 @@ export const RetentionMonitoring: React.FC = () => {
         deficientRecords.length === 0 ? (
           <Card className="p-8 text-center space-y-2 border border-slate-200 dark:border-slate-800">
             <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
-            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">{standingPending ? 'Remedial Requirements Pending' : 'No remedial exams required'}</h3>
+            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">{standingPending ? 'Remedial requirements pending' : 'No remedial exams required'}</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">{standingPending ? 'Final grades are pending; remedial requirements cannot yet be confirmed.' : 'No remedial requirements are recorded.'}</p>
           </Card>
         ) : (
@@ -769,7 +776,7 @@ export const RetentionMonitoring: React.FC = () => {
                         {formatSchoolYear(sem.schoolYear)} · {semesterLabel(sem.semester)}
                       </h4>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                        {sem.records.length} Courses
+                        {sem.records.length} {sem.records.length === 1 ? 'Course' : 'Courses'}
                       </p>
                     </div>
                     {isExpanded ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}

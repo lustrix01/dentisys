@@ -368,7 +368,7 @@ test.describe('P03 Student identity and authentication', () => {
     await page.goto('/student/attendance');
     const main = page.getByRole('main');
     await expect(page.getByRole('heading', { level: 1, name: 'Daily Attendance' })).toBeVisible();
-    await expect(main.getByText('Today & upcoming sessions')).toBeVisible();
+    await expect(main.getByText('Today & Upcoming Sessions')).toBeVisible();
     await expect(main.getByText('Open · Present until 10:30')).toBeVisible();
     await expect(main.getByText('Opens in 3h 30m')).toBeVisible();
     await expect(main.getByText('WEEK103')).toBeVisible();

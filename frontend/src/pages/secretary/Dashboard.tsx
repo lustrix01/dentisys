@@ -133,7 +133,7 @@ export const Dashboard: React.FC = () => {
                   Section Operations & Attendance Tracking
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-lg leading-relaxed">
-                  Review student check-in entries, perform manual attendance overrides with audit logging, and verify section attendance status.
+                  Review student check-in entries, submit attendance change requests for Faculty approval, and verify section attendance status.
                 </p>
               </div>
 
@@ -141,7 +141,7 @@ export const Dashboard: React.FC = () => {
                 onClick={() => navigate('/secretary/attendance')}
                 className="self-start sm:self-center flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-xs shadow-md shadow-blue-600/20 transition-all cursor-pointer flex-shrink-0"
               >
-                <span>Attendance List</span>
+                <span>Attendance list</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

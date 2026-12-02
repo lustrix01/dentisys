@@ -117,7 +117,7 @@ export const Settings: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Manual Attendance Override</span>
+                  <span className="text-slate-500 dark:text-slate-400">Attendance Change Requests</span>
                   <span className="font-bold text-emerald-600">Allowed</span>
                 </div>
                 <div className="flex justify-between">

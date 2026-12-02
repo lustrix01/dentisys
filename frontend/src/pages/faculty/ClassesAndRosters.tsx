@@ -1662,7 +1662,7 @@ const handleSendAllStudentInvites = async () => {
                       title={archivedClass ? 'Archived classes are view-only.' : historicalClass ? 'Past school-year classes are view-only.' : 'Add student to class roster'}
                     >
                       <UserPlus className="w-3.5 h-3.5" />
-                      <span>Add Student</span>
+                      <span>Add student</span>
                     </button>
                     )}
 
@@ -2014,7 +2014,7 @@ const handleSendAllStudentInvites = async () => {
                   className="inline-flex items-center gap-1.5 px-3.5 max-[374px]:px-2.5 py-2 whitespace-nowrap rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
-                  <span>Add Student</span>
+                  <span>Add student</span>
                 </button>
                 <button
                   onClick={() => setIsStudentsImportOpen(true)}
@@ -2022,7 +2022,7 @@ const handleSendAllStudentInvites = async () => {
                   title="Import student roster from registrar CSV or PDF file"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  <span>Import Students</span>
+                  <span>Import students</span>
                 </button>
                 {selectedClass && !isViewOnlyClass(selectedClass) && <ClassJoinButton csId={selectedClass.csId} onApproved={() => void fetchData()} />}
                 <button

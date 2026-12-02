@@ -28,7 +28,7 @@ test('Student pending standing stays unresolved and past-only courses never beco
   await expect(page.getByText('No grade yet', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Active standing · Cleared')).toHaveCount(0);
   await page.getByRole('tab', { name: /Remedial Exams/ }).click();
-  await expect(page.getByText('Remedial Requirements Pending', { exact: true })).toBeVisible();
+  await expect(page.getByText('Remedial requirements pending', { exact: true })).toBeVisible();
   await expect(page.getByText('No remedial exams required', { exact: true })).toHaveCount(0);
   records = [{ ...course, schoolYear: '2025-2026', isCurrent: false, isPast: true }];
   await page.reload();
@@ -55,7 +55,7 @@ test('Student Classes reads canonical meetings including Sunday and avoids fabri
     meetings: [{ component: 'Lecture', day: 'Sun', room: 'New clinic', startTime: '13:00', endTime: '14:00' }, { component: 'Lecture', day: 'Tue', room: 'Clinic 2', startTime: '09:00', endTime: '10:00' }],
   }] } }));
   await page.goto('/student/classes');
-  await expect(page.getByRole('tab', { name: /Current Classes \(2027-2028\)/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Current Classes \(S\.Y\. 2027–2028\)/ })).toBeVisible();
   await expect(page.getByText(/Sun 1:00 PM - 2:00 PM · New clinic; Tue 9:00 AM - 10:00 AM · Clinic 2/)).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText('Mon 08:00 AM');
   await expect(page.getByRole('main')).not.toContainText('2023-2689-70869');

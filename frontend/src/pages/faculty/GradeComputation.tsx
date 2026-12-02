@@ -4372,7 +4372,7 @@ export const GradeComputation: React.FC = () => {
             {activeAssessments.length === 0 ? (
               <div className="rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center dark:border-slate-800 dark:bg-slate-900">
                 <Inbox className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600" />
-                <h3 className="mt-3 text-sm font-bold text-slate-800 dark:text-slate-100">No active assessments created for this course. Click "Add Assessment" to create one.</h3>
+                <h3 className="mt-3 text-sm font-bold text-slate-800 dark:text-slate-100">No active assessments created for this course. Click "Add assessment" to create one.</h3>
               </div>
             ) : filteredAssessments.length === 0 ? (
               <div className="rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center dark:border-slate-800 dark:bg-slate-900">

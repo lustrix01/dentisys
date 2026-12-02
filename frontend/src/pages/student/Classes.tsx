@@ -456,14 +456,14 @@ export const Classes: React.FC = () => {
           value={activeTab}
           onChange={setActiveTab}
           tabs={[
-            { id: 'current', label: `Current Classes (${currentSchoolYear ?? 'School year unavailable'})`, shortLabel: 'Current Classes', icon: <BookOpen className="w-3.5 h-3.5" />, count: currentClasses.length },
+            { id: 'current', label: `Current Classes (${currentSchoolYear ? formatSchoolYear(currentSchoolYear) : 'School year unavailable'})`, shortLabel: 'Current Classes', icon: <BookOpen className="w-3.5 h-3.5" />, count: currentClasses.length },
             { id: 'archived', label: 'Archived Classes', icon: <Archive className="w-3.5 h-3.5" />, count: archivedClasses.length },
           ]}
         />
 
         <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
           {activeTab === 'current'
-            ? `Showing active classes enrolled for school year ${currentSchoolYear ?? 'unavailable'}`
+            ? `Showing active classes enrolled for ${currentSchoolYear ? formatSchoolYear(currentSchoolYear) : 'school year unavailable'}`
             : 'Historical classes from previous academic school years'}
         </p>
       </div>

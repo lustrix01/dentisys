@@ -30,9 +30,16 @@ import GradeValue from '../../components/GradeValue';
 import { formatGrade } from '../../utils/gradeHelper';
 import { formatShortDate } from '../../utils/sessionDate';
 
-const retentionStateLabel = (state: string | null | undefined): string => (
-  state?.toLowerCase() === 'irregular_reenrollment' ? 'Irregular reenrollment' : state || 'Good standing'
-);
+const retentionStateLabel = (state: string | null | undefined): string => {
+  switch (state?.toLowerCase()) {
+    case 'active': return 'Active';
+    case 'remedial': return 'Remedial';
+    case 'irregular_reenrollment': return 'Irregular reenrollment';
+    case 'cleared': return 'Cleared';
+    case 'archived': return 'Archived';
+    default: return state || 'Good standing';
+  }
+};
 
 export const StudentUnavailable: React.FC<{ title: string }> = ({ title }) => (
   <div className="max-w-3xl mx-auto pt-6 animate-fade-in" role="status">

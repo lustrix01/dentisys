@@ -1216,7 +1216,7 @@ export const Attendance: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
                     <Clock className="w-4 h-4 text-blue-600" />
-                    Today &amp; upcoming sessions
+                    Today &amp; Upcoming Sessions
                   </h3>
                   <button
                     type="button"
