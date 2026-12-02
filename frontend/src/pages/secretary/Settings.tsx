@@ -69,7 +69,7 @@ export const Settings: React.FC = () => {
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-5">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {(['light', 'dark'] as const).map(mode => (
                     <button
                       type="button"

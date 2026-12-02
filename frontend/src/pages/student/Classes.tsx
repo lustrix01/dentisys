@@ -337,7 +337,7 @@ export const Classes: React.FC = () => {
             </div>
           </div>
 
-          <div className="h-8 w-px bg-slate-200 dark:bg-slate-800" />
+          <div className="hidden sm:block h-8 w-px bg-slate-200 dark:bg-slate-800" />
 
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
@@ -351,7 +351,7 @@ export const Classes: React.FC = () => {
 
           {archivedClasses.length > 0 && (
             <>
-              <div className="h-8 w-px bg-slate-200 dark:bg-slate-800" />
+              <div className="hidden sm:block h-8 w-px bg-slate-200 dark:bg-slate-800" />
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center font-bold">
                   <Archive className="w-4 h-4" />

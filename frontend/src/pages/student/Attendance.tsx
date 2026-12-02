@@ -1221,7 +1221,7 @@ export const Attendance: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleToggleUpcomingRange}
-                    className="text-xs text-blue-600 hover:text-blue-700 font-semibold cursor-pointer"
+                    className="px-2 py-1.5 -my-1.5 -mr-2 rounded-lg text-xs text-blue-600 hover:text-blue-700 font-semibold cursor-pointer"
                   >
                     {upcomingRange === 'week' ? 'Show all upcoming' : 'Show next 7 days'}
                   </button>
@@ -1328,12 +1328,12 @@ export const Attendance: React.FC = () => {
               <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                    <Building className="w-4 h-4 text-blue-600" />
+                    <Building className="w-4 h-4 shrink-0 text-blue-600" />
                     Select Active Class Session
                   </h3>
                   <button
                     onClick={() => { void loadAuthoritativeData(); }}
-                    className="text-xs text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-2 py-1.5 -my-1.5 -mr-2 rounded-lg text-xs text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Refresh sessions</span>

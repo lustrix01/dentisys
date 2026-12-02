@@ -531,7 +531,7 @@ export const FacultyInvitation: React.FC = () => {
               type="button"
               onClick={() => void refresh()}
               disabled={loading}
-              className="rounded-xl border border-slate-200 px-3 text-slate-600 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+              className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 px-3 py-2 text-slate-600 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
               aria-label="Refresh invitations"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />

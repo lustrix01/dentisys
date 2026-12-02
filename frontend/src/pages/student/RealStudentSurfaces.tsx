@@ -283,13 +283,13 @@ export const RealStudentDashboard: React.FC = () => {
       <Card className="p-0 overflow-hidden">
         <CardHeader className="p-5 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
           <CardTitle className="text-sm font-bold flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-blue-600" />
+            <BookOpen className="w-4 h-4 shrink-0 text-blue-600" />
             <span>Enrolled Subjects & Academic Standing</span>
           </CardTitle>
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate('/student/classes')}
-              className="whitespace-nowrap text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400"
+              className="whitespace-nowrap px-2 py-1.5 -my-1.5 -mr-2 rounded-lg text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400"
             >
               View full grades →
             </button>

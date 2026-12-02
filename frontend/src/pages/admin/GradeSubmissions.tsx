@@ -216,13 +216,13 @@ export const GradeSubmissions: React.FC = () => {
                 className={`w-full pl-9 pr-3 py-2 ${fieldBase}`}
               />
             </div>
-            <div className={`sm:flex-1 px-3 py-2 flex items-center gap-2 ${fieldBase} focus-within:border-accent-500`}>
-              <FilterIcon className="w-3.5 h-3.5 text-accent-600 dark:text-accent-400 shrink-0" aria-hidden="true" />
+            <div className={`sm:flex-1 px-3 flex items-center gap-2 ${fieldBase} focus-within:border-accent-500`}>
+              <FilterIcon className="w-3.5 h-3.5 text-accent-600 dark:text-accent-400 shrink-0 pointer-events-none" aria-hidden="true" />
               <select
                 value={courseCode}
                 onChange={event => { setCourseCode(event.target.value); writeSharedCourse(user?.user_id, event.target.value); }}
                 aria-label="Course"
-                className="min-w-0 flex-1 pr-6 bg-transparent text-xs leading-4 font-semibold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer"
+                className="min-w-0 flex-1 py-2 pr-6 bg-transparent text-xs leading-4 font-semibold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer"
               >
                 <option value="">All courses</option>
                 {courseCodes.map(code => <option key={code} value={code}>{code}</option>)}
@@ -245,33 +245,63 @@ export const GradeSubmissions: React.FC = () => {
           {classes.length === 0 && <EmptyState title="No classes this term." />}
           {classes.length > 0 && filtered.length === 0 && <EmptyState title="No classes match the filters." onClear={clearFilters} />}
           {filtered.length > 0 && (
-            <div className="overflow-x-auto table-pin table-pin-first rounded-xl border border-slate-200 dark:border-slate-700">
-              <table className="w-full min-w-[640px] text-left text-xs border-collapse">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <tr>
-                    <th className="px-3 py-2">Class</th>
-                    <th className="px-3 py-2">Faculty</th>
-                    <th className="px-3 py-2">Deadline</th>
-                    <th className="px-3 py-2">Status</th>
-                    <th className="px-3 py-2">Submitted</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map(row => {
-                    const chip = STATUS_CHIP[row.deadlineStatus];
-                    return (
-                      <tr key={row.csId} className="border-t border-slate-100 dark:border-slate-800">
-                        <td className="px-3 py-2"><strong className="whitespace-nowrap text-slate-800 dark:text-slate-100">{row.courseCode} {row.section}</strong></td>
-                        <td className="px-3 py-2">{row.faculty}</td>
-                        <td className="px-3 py-2">{row.deadline ? formatShortDate(row.deadline) : '—'}</td>
-                        <td className="px-3 py-2"><span className={`inline-flex whitespace-nowrap px-2 py-0.5 rounded-md text-[10px] font-bold ${chip.tone}`}>{chip.label}</span></td>
-                        <td className="px-3 py-2">{row.submittedAt ? formatManilaWhen(row.submittedAt) : '—'}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <div className="space-y-2.5 sm:hidden">
+                {filtered.map(row => {
+                  const chip = STATUS_CHIP[row.deadlineStatus];
+                  return (
+                    <article
+                      key={row.csId}
+                      data-gradesub-card
+                      className="rounded-2xl border border-slate-200/90 border-l-[3px] border-l-accent-500/80 bg-white p-3 shadow-2xs dark:border-slate-800 dark:border-l-accent-400/70 dark:bg-slate-900"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <strong className="text-xs font-extrabold text-slate-800 dark:text-slate-100">{row.courseCode} {row.section}</strong>
+                        <span className={`shrink-0 inline-flex whitespace-nowrap px-2 py-0.5 rounded-md text-[10px] font-bold ${chip.tone}`}>{chip.label}</span>
+                      </div>
+                      <p className="mt-1 text-xs font-medium text-slate-700 dark:text-slate-200">{row.faculty}</p>
+                      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-slate-50/90 px-2.5 py-2 text-xs dark:bg-slate-800/50">
+                        <div className="min-w-0">
+                          <dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Deadline</dt>
+                          <dd className="mt-0.5 font-medium text-slate-700 dark:text-slate-200">{row.deadline ? formatShortDate(row.deadline) : '—'}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Submitted</dt>
+                          <dd className="mt-0.5 font-medium text-slate-700 dark:text-slate-200">{row.submittedAt ? formatManilaWhen(row.submittedAt) : '—'}</dd>
+                        </div>
+                      </dl>
+                    </article>
+                  );
+                })}
+              </div>
+              <div className="hidden sm:block overflow-x-auto table-pin table-pin-first rounded-xl border border-slate-200 dark:border-slate-700">
+                <table className="w-full min-w-[640px] text-left text-xs border-collapse">
+                  <thead className="bg-slate-50 dark:bg-slate-800/60 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <tr>
+                      <th className="px-3 py-2">Class</th>
+                      <th className="px-3 py-2">Faculty</th>
+                      <th className="px-3 py-2">Deadline</th>
+                      <th className="px-3 py-2">Status</th>
+                      <th className="px-3 py-2">Submitted</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map(row => {
+                      const chip = STATUS_CHIP[row.deadlineStatus];
+                      return (
+                        <tr key={row.csId} className="border-t border-slate-100 dark:border-slate-800">
+                          <td className="px-3 py-2"><strong className="whitespace-nowrap text-slate-800 dark:text-slate-100">{row.courseCode} {row.section}</strong></td>
+                          <td className="px-3 py-2">{row.faculty}</td>
+                          <td className="px-3 py-2">{row.deadline ? formatShortDate(row.deadline) : '—'}</td>
+                          <td className="px-3 py-2"><span className={`inline-flex whitespace-nowrap px-2 py-0.5 rounded-md text-[10px] font-bold ${chip.tone}`}>{chip.label}</span></td>
+                          <td className="px-3 py-2">{row.submittedAt ? formatManilaWhen(row.submittedAt) : '—'}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </Card>
       )}

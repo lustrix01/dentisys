@@ -161,14 +161,14 @@ export const Profile: React.FC = () => {
         </CardHeader>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
             <div>
               <h4 className="font-bold text-slate-800 dark:text-slate-100">Secretary Attendance Operations</h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                 Class Secretaries supervise room attendance and request attendance changes for Faculty approval. Student self-service biometrics are managed under Student view.
               </p>
             </div>
-            <span className="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+            <span className="shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-[10px] font-extrabold uppercase bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
               Role scoped
             </span>
           </div>

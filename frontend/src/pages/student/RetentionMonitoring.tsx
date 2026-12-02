@@ -371,8 +371,8 @@ export const RetentionMonitoring: React.FC = () => {
         </p>
 
         {/* Status Pill & Limit */}
-        <div className="flex items-center gap-3">
-          <span className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+        <div className="flex flex-wrap items-center gap-3">
+          <span className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold ${
             isStandingAtRisk
               ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200/60'
               : midtermAtRiskCount > 0
@@ -381,7 +381,7 @@ export const RetentionMonitoring: React.FC = () => {
           }`}>
             {isStandingAtRisk ? 'Retention warning' : midtermAtRiskCount > 0 ? 'Midterm advisory' : standingPending ? (noGradeYet ? 'No grade yet' : 'Grades pending') : 'Active standing · Cleared'}
           </span>
-          <span className="text-xs font-mono bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 rounded-xl font-bold text-slate-600 dark:text-slate-300">
+          <span className="shrink-0 whitespace-nowrap text-xs font-mono bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 rounded-xl font-bold text-slate-600 dark:text-slate-300">
             Limit: 2.50
           </span>
         </div>
@@ -406,7 +406,7 @@ export const RetentionMonitoring: React.FC = () => {
 
       {/* --- TAB 1: ACTIVE COURSES --- */}
       {activeTab === 'current' && (
-        <Card className="overflow-hidden border border-slate-200 dark:border-slate-800 max-md:p-0">
+        <Card className="overflow-hidden border border-slate-200 dark:border-slate-800 p-0">
           <div className="space-y-2 p-3 md:hidden">
             {currentRecords.length === 0 ? (
               <div className="px-6 py-14 text-center">
@@ -512,7 +512,7 @@ export const RetentionMonitoring: React.FC = () => {
 
                         <td className="py-3.5 px-4 text-center">
                           <div className="flex items-center justify-center gap-2">
-                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            <span className={`shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                               !isPending && isAtRisk
                                 ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
                                 : !isPending
