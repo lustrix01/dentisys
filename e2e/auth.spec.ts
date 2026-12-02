@@ -129,6 +129,71 @@ test.describe('Auth Module E2E Tests', () => {
     await expect(dialog.getByLabel('Class Code')).toHaveValue('K7M-4QX');
   });
 
+  test('Join a Class dialog shows pending and already-enrolled status notices with matching disabled button labels', async ({ page }) => {
+    let loggedIn = false;
+    await page.route('**/api/auth/refresh', route =>
+      loggedIn
+        ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access_token: 'mock-student-join-token' }) })
+        : route.fulfill({ status: 401, json: { status: 'error', message: 'Not signed in.' } }),
+    );
+    await page.route('**/api/auth/login', route => {
+      loggedIn = true;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ type: 'direct_login', access_token: 'mock-student-join-token' }) });
+    });
+    await page.route('**/api/auth/me', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 301,
+          user_id: 301,
+          login_email: 'student@bicol-u.edu.ph',
+          display_name: 'Juan Dela Cruz',
+          role: 'student',
+          authentication_source: 'password',
+          student: { student_id: 301, student_number: '2024-0011', status: 'active' },
+        }),
+      }),
+    );
+
+    let previewState: { alreadyEnrolled: boolean; pending: boolean } = { alreadyEnrolled: false, pending: true };
+    await page.route('**/api/student/classes/join/preview**', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          status: 'ok',
+          class: { csId: 41, courseCode: 'DENT 101', title: 'Oral Anatomy', section: 'A', semester: '1ST', schoolYear: '2026-2027', facultyName: 'Dr. Faculty Example' },
+          alreadyEnrolled: previewState.alreadyEnrolled,
+          pending: previewState.pending,
+          autoApprove: false,
+        }),
+      }),
+    );
+
+    await page.goto('/student/classes?join=K7M-4QX');
+    await expect(page).toHaveURL('/login');
+    await page.fill('input[inputmode="email"]', 'student@bicol-u.edu.ph');
+    await page.fill('input[type="password"]', 'Password123!');
+    await page.click('button[type="submit"]');
+
+    await expect(page).toHaveURL('/student/classes?join=K7M-4QX');
+    const dialog = page.getByRole('dialog', { name: 'Join a Class' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('status')).toContainText('You already requested to join this class. Your request to join is waiting for the Faculty.');
+    const waitingBtn = dialog.getByRole('button', { name: 'Waiting for approval', exact: true });
+    await expect(waitingBtn).toBeVisible();
+    await expect(waitingBtn).toBeDisabled();
+
+    previewState = { alreadyEnrolled: true, pending: false };
+    await page.goto('/student/classes?join=K7M-4QX');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('status')).toContainText('You are already in this class.');
+    const enrolledBtn = dialog.getByRole('button', { name: 'Already enrolled', exact: true });
+    await expect(enrolledBtn).toBeVisible();
+    await expect(enrolledBtn).toBeDisabled();
+  });
+
   test('student with 2FA signing in from a join link returns to /student/classes after 2FA verification (9.41)', async ({ page }) => {
     await page.route('**/api/auth/refresh', route => route.fulfill({ status: 401, json: { status: 'error', message: 'Not signed in.' } }));
     await page.route('**/api/auth/login', route =>

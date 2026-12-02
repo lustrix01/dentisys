@@ -419,8 +419,18 @@ export const Classes: React.FC = () => {
                 <span className="text-slate-500 dark:text-slate-400 text-[11px] font-medium">Faculty:</span>
                 <span className="font-semibold min-w-0 break-words">{preview.class.facultyName || 'Faculty Member'}</span>
               </div>
-              {preview.alreadyEnrolled && <p className="text-[11px] text-slate-500 dark:text-slate-400">You are already in this class.</p>}
-              {!preview.alreadyEnrolled && preview.pending && <p className="text-[11px] text-slate-500 dark:text-slate-400">Your request to join is waiting for the Faculty.</p>}
+              {preview.alreadyEnrolled && (
+                <div role="status" className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs font-medium text-blue-800 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-200">
+                  <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                  <span>You are already in this class.</span>
+                </div>
+              )}
+              {!preview.alreadyEnrolled && preview.pending && (
+                <div role="status" className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                  <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  <span>You already requested to join this class. Your request to join is waiting for the Faculty.</span>
+                </div>
+              )}
             </div>
           )}
           {joinError && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">{joinError}</div>}
@@ -431,7 +441,7 @@ export const Classes: React.FC = () => {
               disabled={joining || !preview || preview.alreadyEnrolled || preview.pending}
               className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Join
+              {joining ? 'Joining…' : preview?.alreadyEnrolled ? 'Already enrolled' : preview?.pending ? 'Waiting for approval' : 'Join'}
             </button>
           </div>
         </form>

@@ -12,11 +12,14 @@ import { Search, X } from 'lucide-react';
 import { percentageToGWA } from '../utils/gradeHelper';
 import GradeValue from './GradeValue';
 import { clearMatrixDraft, matrixDraftKey, matrixDraftRestoreCells, readMatrixDraft } from '../utils/matrixDraft';
+import { sheetName } from '../utils/officialGradeSheetExport';
 
 interface MatrixStudent {
   id: string;
   studentId: string;
   name: string;
+  firstName?: string | null;
+  middleName?: string | null;
   lastName?: string;
 }
 
@@ -262,12 +265,21 @@ export const GradebookMatrix: React.FC<GradebookMatrixProps> = ({
     return parts.length > 0 ? parts[parts.length - 1] : student.name;
   };
 
+  const formatStudentName = (student: MatrixStudent): string =>
+    sheetName({
+      name: student.name,
+      firstName: student.firstName ?? undefined,
+      middleName: student.middleName ?? undefined,
+      lastName: student.lastName,
+    });
+
   const filteredStudents = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     const list = !q
       ? students
       : students.filter(s =>
           s.name.toLowerCase().includes(q) ||
+          formatStudentName(s).toLowerCase().includes(q) ||
           s.studentId.toLowerCase().includes(q)
         );
     return [...list].sort((a, b) => {
@@ -407,7 +419,7 @@ export const GradebookMatrix: React.FC<GradebookMatrixProps> = ({
           min="0"
           max={assessment.maxScore}
           placeholder={`0-${assessment.maxScore}`}
-          aria-label={`${assessment.title} score for ${student.name}`}
+          aria-label={`${assessment.title} score for ${formatStudentName(student)}`}
           value={value}
           onChange={event => onScoreChange(student.id, assessment.id, event.target.value)}
           onBlur={() => onScoreBlur?.(student.id, assessment.id)}
@@ -767,7 +779,7 @@ export const GradebookMatrix: React.FC<GradebookMatrixProps> = ({
                   className="matrix-selectable-row cursor-pointer hover:bg-slate-50/40 dark:hover:bg-slate-900/20"
                 >
                   <td className={`px-3 py-2 font-mono text-[11px] text-slate-500 whitespace-nowrap ${pinId} ${pinBoth ? pinBody : ''}`}>{student.studentId}</td>
-                  <td className={`px-3 py-2 font-bold text-slate-800 dark:text-slate-200 ${pinName} ${pinBody}`}>{student.name}</td>
+                  <td className={`px-3 py-2 font-bold text-slate-800 dark:text-slate-200 ${pinName} ${pinBody}`}>{formatStudentName(student)}</td>
                   {periodMode && visiblePeriods.map(period => (
                     <React.Fragment key={period.key}>
                       {getVisibleComponents(period.key).map(comp => (

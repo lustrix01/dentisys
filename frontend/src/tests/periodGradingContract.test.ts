@@ -82,15 +82,16 @@ test('Matrix keeps its sticky header and arrow-key input navigation', () => {
   assert.doesNotMatch(matrix, /matchMedia/);
 });
 
-test('Matrix renders exactly one identity header and matching ID and name body cells', () => {
+test('Matrix renders exactly one identity header and matching ID and name body cells', async () => {
+  const { sheetName } = await import('../utils/officialGradeSheetExport.ts');
   const matrix = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../components/GradebookMatrix.tsx'), 'utf8');
   assert.equal((matrix.match(/>Student Details<\/th>/g) ?? []).length, 1);
-  const render = (jsx: string, periodMode: boolean) => {
+  const render = (jsx: string, periodMode: boolean, student: { name: string; firstName?: string; middleName?: string; lastName?: string; studentId: string } = { name: 'Alice Reyes', studentId: 'DENT-001' }) => {
     const compiled = ts.transpileModule(`return (<table>${jsx}</table>);`, {
       fileName: 'identity.tsx', compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 },
     }).outputText;
-    return renderToStaticMarkup(new Function('React', 'periodMode', 'th', 'student', 'pinId', 'pinName', 'pinHead', 'pinBody', 'pinBoth', compiled)(
-      React, periodMode, '', { name: 'Alice Reyes', studentId: 'DENT-001' }, '', '', '', '', false
+    return renderToStaticMarkup(new Function('React', 'periodMode', 'th', 'student', 'formatStudentName', 'pinId', 'pinName', 'pinHead', 'pinBody', 'pinBoth', compiled)(
+      React, periodMode, '', student, sheetName, '', '', '', '', false
     ));
   };
   const line = (text: string) => matrix.split('\n').find(row => row.includes(text))!.trim();
@@ -100,10 +101,16 @@ test('Matrix renders exactly one identity header and matching ID and name body c
     const headers = render(`<thead><tr>${line('>Student No.</th>')}${line('>Full Name</th>')}</tr></thead>`, periodMode);
     assert.equal((headers.match(/<th /g) ?? []).length, 2);
     assert.match(headers, new RegExp(`rowSpan="${periodMode ? 3 : 1}"`, 'i'));
-    const body = render(`<tbody><tr>${line('{student.studentId}</td>')}${line('{student.name}</td>')}</tr></tbody>`, periodMode);
+    const body = render(`<tbody><tr>${line('{student.studentId}</td>')}${line('{formatStudentName(student)}</td>')}</tr></tbody>`, periodMode);
     assert.equal((body.match(/<td /g) ?? []).length, 2);
     assert.equal((body.match(/DENT-001/g) ?? []).length, 1);
     assert.equal((body.match(/Alice Reyes/g) ?? []).length, 1);
+    const structured = render(
+      `<tbody><tr>${line('{student.studentId}</td>')}${line('{formatStudentName(student)}</td>')}</tr></tbody>`,
+      periodMode,
+      { name: 'Dana Lim Cruz', firstName: 'Dana', middleName: 'Lim', lastName: 'Cruz', studentId: 'DENT-002' },
+    );
+    assert.equal((structured.match(/CRUZ, Dana Lim/g) ?? []).length, 1);
   }
 });
 

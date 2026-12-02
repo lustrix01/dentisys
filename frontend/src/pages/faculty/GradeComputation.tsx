@@ -3794,22 +3794,22 @@ export const GradeComputation: React.FC = () => {
       )}
 
       {/* Navigation Sub-Tabs */}
-      <Tabs
-        variant="section"
-        color="clinical"
-        label="Grade sections"
-        value={activeSubTab}
-        onChange={setActiveSubTab}
-        className="no-print"
-        tabs={[
-          ...(selectedClassIsHistorical ? [] : [
+      {!selectedClassIsHistorical && (
+        <Tabs
+          variant="section"
+          color="clinical"
+          label="Grade sections"
+          value={activeSubTab}
+          onChange={setActiveSubTab}
+          className="no-print"
+          tabs={[
             { id: 'scores' as const, label: 'Student Scores Entry', shortLabel: 'Scores', icon: <ClipboardCheck className="w-4 h-4" /> },
             { id: 'assessments' as const, label: 'Assessments Manager', shortLabel: 'Assessments', icon: <FileText className="w-4 h-4" /> },
             { id: 'components' as const, label: 'Grade Weights Editor', shortLabel: 'Weights', icon: <Settings className="w-4 h-4" /> },
-          ]),
-          { id: 'summaries' as const, label: 'Grade Sheet', shortLabel: 'Grade Sheet', icon: <Printer className="w-4 h-4" /> },
-        ]}
-      />
+            { id: 'summaries' as const, label: 'Grade Sheet', shortLabel: 'Grade Sheet', icon: <Printer className="w-4 h-4" /> },
+          ]}
+        />
+      )}
 
       {/* ----------------------------------------------------
           TAB 1: STUDENT SCORES ENTRY
@@ -3873,7 +3873,7 @@ export const GradeComputation: React.FC = () => {
                     classId={selectedClassId}
                     draftUserId={user?.user_id}
                     offering={matrixOffering}
-                    students={filteredScoreStudents.map(student => ({ id: student.id, studentId: String(student.studentId ?? ''), name: student.name, lastName: student.lastName }))}
+                    students={filteredScoreStudents.map(student => ({ id: student.id, studentId: String(student.studentId ?? ''), name: student.name, firstName: student.firstName, middleName: student.middleName, lastName: student.lastName }))}
                     assessments={activeAssessments}
                     scores={matrixScoresState}
                     pendingClearKeys={matrixPendingClears}

@@ -454,3 +454,55 @@ test('Full Matrix View highlights a clicked student row, keeps it selected when 
   await expect(secondRow).toHaveAttribute('aria-selected', 'false');
   await expect(secondRow).not.toHaveAttribute('data-selected', 'true');
 });
+
+test('Full Matrix View formats names as LASTNAME, First Name Middle Name sorted by last name and matches both name orders in search', async ({ page }) => {
+  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  await mockMatrixClass(page, {}, {
+    setup: async () => {
+      await page.route('**/api/faculty/students', route => route.fulfill(json([
+        {
+          id: '24', studentId: '2023-5510', name: 'Owhie Santillan Lumbang',
+          firstName: 'Owhie', middleName: 'Santillan', lastName: 'Lumbang',
+          email: 'owhie@bicol-u.edu.ph', yearLevel: 4, status: 'active',
+          classSections: [{ classId: '7', className: 'CLINIC-4A', enrollmentId: '24' }],
+          enrolledSubjects: [{ code: 'CLIN401', name: 'Clinical Dentistry I', units: 3, isClinical: true, components: { quizzes: 0, exams: 0, practicum: 0, attendance: 0 }, grade: 0, hasRemedial: false, classId: '7', enrollmentId: '24' }],
+        },
+        {
+          id: '26', studentId: '2023-5512', name: 'Paolo Reyes',
+          firstName: 'Paolo', middleName: '', lastName: 'Reyes',
+          email: 'paolo@bicol-u.edu.ph', yearLevel: 4, status: 'active',
+          classSections: [{ classId: '7', className: 'CLINIC-4A', enrollmentId: '26' }],
+          enrolledSubjects: [{ code: 'CLIN401', name: 'Clinical Dentistry I', units: 3, isClinical: true, components: { quizzes: 0, exams: 0, practicum: 0, attendance: 0 }, grade: 0, hasRemedial: false, classId: '7', enrollmentId: '26' }],
+        },
+        {
+          id: '25', studentId: '2023-5511', name: 'Dana Lim Cruz',
+          firstName: 'Dana', middleName: 'Lim', lastName: 'Cruz',
+          email: 'dana@bicol-u.edu.ph', yearLevel: 4, status: 'active',
+          classSections: [{ classId: '7', className: 'CLINIC-4A', enrollmentId: '25' }],
+          enrolledSubjects: [{ code: 'CLIN401', name: 'Clinical Dentistry I', units: 3, isClinical: true, components: { quizzes: 0, exams: 0, practicum: 0, attendance: 0 }, grade: 0, hasRemedial: false, classId: '7', enrollmentId: '25' }],
+        },
+      ])));
+    },
+  });
+
+  await page.getByRole('tab', { name: 'Full Matrix View' }).click();
+  const table = page.locator('table').filter({ hasText: 'Student Details' });
+  const rows = table.locator('tbody tr');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('CRUZ, Dana Lim');
+  await expect(rows.nth(1)).toContainText('LUMBANG, Owhie Santillan');
+  await expect(rows.nth(2)).toContainText('REYES, Paolo');
+
+  const search = page.getByPlaceholder(/search student/i);
+  await search.fill('CRUZ, Dana');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0)).toContainText('CRUZ, Dana Lim');
+
+  await search.fill('Dana Lim Cruz');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0)).toContainText('CRUZ, Dana Lim');
+
+  await search.fill('Paolo Reyes');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0)).toContainText('REYES, Paolo');
+});

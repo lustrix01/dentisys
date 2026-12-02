@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, ChevronDown, MapPin, Navigation, Play } from 'lucide-react';
 import { LocationPicker } from './LocationPicker';
 import { Modal } from './Modal';
@@ -115,6 +115,12 @@ export const StartSessionModal: React.FC<StartSessionModalProps> = ({
   const [showMap, setShowMap] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorSeq, setErrorSeq] = useState(0);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const showError = (message: string) => {
+    setError(message);
+    setErrorSeq(n => n + 1);
+  };
   const [pickerOpen, setPickerOpen] = useState(false);
   const [overlaps, setOverlaps] = useState<BookingOverlap[] | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -127,6 +133,11 @@ export const StartSessionModal: React.FC<StartSessionModalProps> = ({
     setLocation(current => (fixtureLat !== undefined && fixtureLng !== undefined ? current ?? { latitude: fixtureLat, longitude: fixtureLng } : null));
   }, [fixtureLat, fixtureLng]);
   useEffect(() => { if (isOpen) { setError(null); setPickerOpen(false); } }, [isOpen]);
+  useEffect(() => {
+    if (error && typeof errorRef.current?.scrollIntoView === 'function') {
+      errorRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [error, errorSeq]);
 
   const sortedMeetings = useMemo(() => sortMeetings(meetings ?? []), [meetings]);
   const meetingsKey = JSON.stringify(sortedMeetings);
@@ -179,7 +190,7 @@ export const StartSessionModal: React.FC<StartSessionModalProps> = ({
       return;
     }
     if (!navigator.geolocation) {
-      setError('Location is not available in this browser. Disable geofencing or use a supported device.');
+      showError('Location is not available in this browser. Disable geofencing or use a supported device.');
       return;
     }
     setLocating(true);
@@ -193,7 +204,7 @@ export const StartSessionModal: React.FC<StartSessionModalProps> = ({
         setLocating(false);
       },
       err => {
-        setError(`Could not get the session location: ${err.message}`);
+        showError(`Could not get the session location: ${err.message}`);
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
@@ -207,20 +218,20 @@ export const StartSessionModal: React.FC<StartSessionModalProps> = ({
 
   const submit = async (confirmOverlap: boolean) => {
     const blocked = precheck?.();
-    if (blocked) { setError(blocked); return; }
-    if (!sessionDate || sessionDate < manilaToday()) { setError('Choose today or a future date (Asia/Manila).'); return; }
-    if (!room.trim()) { setError('Choose a room or type the place where the session happens.'); return; }
+    if (blocked) { showError(blocked); return; }
+    if (!sessionDate || sessionDate < manilaToday()) { showError('Choose today or a future date (Asia/Manila).'); return; }
+    if (!room.trim()) { showError('Choose a room or type the place where the session happens.'); return; }
     const retired = retiredRoomError(rooms, room);
-    if (retired) { setError(retired); return; }
-    if (timeProblem) { setError(timeProblem); return; }
+    if (retired) { showError(retired); return; }
+    if (timeProblem) { showError(timeProblem); return; }
     if (geofenceEnabled && !location) {
       setMoreOpen(true);
-      setError('Acquire the session location before starting a geofenced session.');
+      showError('Acquire the session location before starting a geofenced session.');
       return;
     }
     if (geofenceEnabled && parseRadius(geofenceRadius) === null) {
       setMoreOpen(true);
-      setError(RADIUS_RANGE_ERROR);
+      showError(RADIUS_RANGE_ERROR);
       return;
     }
     setSubmitting(true);
@@ -236,7 +247,7 @@ export const StartSessionModal: React.FC<StartSessionModalProps> = ({
       const found = overlapsFrom(err, 'SESSION_OVERLAP');
       if (found) { setOverlaps(found); return; }
       setOverlaps(null);
-      setError(err instanceof Error ? err.message : 'Could not start the attendance session.');
+      showError(err instanceof Error ? err.message : 'Could not start the attendance session.');
     } finally {
       setSubmitting(false);
     }
@@ -263,7 +274,7 @@ export const StartSessionModal: React.FC<StartSessionModalProps> = ({
     >
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
         {error && (
-          <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+          <div ref={errorRef} role="alert" className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>

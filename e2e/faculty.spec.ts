@@ -1300,6 +1300,43 @@ test.describe('Authoritative Faculty Attendance Monitoring Workflow', () => {
     await expect(page.getByText(/created by Secretary Bea Alonzo/)).toBeVisible();
   });
 
+  test('Start Session modal scrolls back to top to reveal geofence validation alert on first and repeat submit', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 640 });
+    await page.route('**/api/faculty/attendance?*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', worksheet: mockWorksheetSectionA }) }));
+    await page.goto('/attendance');
+    await page.getByLabel('Assigned course').selectOption('101');
+    await page.getByLabel('Class section').selectOption('1');
+    await page.getByRole('button', { name: 'Start session', exact: true }).click();
+
+    await openMoreSettings(page);
+    await page.getByRole('checkbox', { name: /Geofence/ }).check();
+
+    const modalBody = page.getByRole('dialog').locator('.overflow-y-auto').first();
+    const scrollToBottom = () => modalBody.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const isAlertInScrollport = async () => {
+      const alert = page.locator('form [role="alert"]').first();
+      await expect(alert).toBeVisible();
+      return await alert.evaluate((alertEl) => {
+        const scroller = alertEl.closest('.overflow-y-auto');
+        if (!scroller) return false;
+        const scrollerRect = scroller.getBoundingClientRect();
+        const alertRect = alertEl.getBoundingClientRect();
+        return alertRect.top >= scrollerRect.top - 1 && alertRect.bottom <= scrollerRect.bottom + 1;
+      });
+    };
+
+    await scrollToBottom();
+    expect(await modalBody.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await page.locator('form').getByRole('button', { name: /^(Start|Schedule) session$/i }).click();
+    await expect.poll(isAlertInScrollport).toBe(true);
+
+    // Repeat with the same validation error after scrolling down again.
+    await scrollToBottom();
+    expect(await modalBody.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await page.locator('form').getByRole('button', { name: /^(Start|Schedule) session$/i }).click();
+    await expect.poll(isAlertInScrollport).toBe(true);
+  });
+
   test('Start Session auto-shifts the times, accepts an overnight session and refuses one over 12 hours', async ({ page }) => {
     const payloads: Record<string, unknown>[] = [];
     await page.route('**/api/faculty/attendance?*', route => route.fulfill({ json: { status: 'ok', worksheet: mockWorksheetSectionA } }));
@@ -6205,5 +6242,37 @@ test.describe('Personal Faculty Assessment Presets (GRD-005 / 12.16)', () => {
     await page.goto('/grades?tab=assessments');
     await expect(page.getByText('Grades submitted on Nov 28, 2026. Grade change approved on Dec 2, 2026.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Request another grade change', exact: true })).toBeVisible();
+  });
+
+  test('submitted current-year class hides Grade sections tablist while keeping Comprehensive Grade Sheet and exports visible, and unsubmitted class shows all 4 tabs', async ({ page }) => {
+    await setupFacultyGrades(page);
+
+    let submitted = true;
+    await page.route('**/api/faculty/classes', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          status: 'ok',
+          currentSchoolYear: '2026-2027',
+          classes: [{ ...lectureClass, gradesSubmitted: submitted }],
+        }),
+      }),
+    );
+
+    await page.goto('/grades');
+    await expect(page.locator('[role="tablist"][aria-label="Grade sections"]')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /Comprehensive Grade Sheet/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Export comprehensive grading sheet \(Excel\)/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Export comprehensive grading sheet \(PDF\)/i })).toBeVisible();
+
+    submitted = false;
+    await page.goto('/grades');
+    const tablist = page.locator('[role="tablist"][aria-label="Grade sections"]');
+    await expect(tablist).toBeVisible();
+    await expect(tablist.getByRole('tab', { name: 'Student Scores Entry' })).toBeVisible();
+    await expect(tablist.getByRole('tab', { name: 'Assessments Manager' })).toBeVisible();
+    await expect(tablist.getByRole('tab', { name: 'Grade Weights Editor' })).toBeVisible();
+    await expect(tablist.getByRole('tab', { name: 'Grade Sheet' })).toBeVisible();
   });
 });
