@@ -17,6 +17,17 @@ export function normalizeStudentActiveSession(value: unknown): StudentActiveSess
   const row = value && typeof value === 'object' ? value as Record<string, unknown> : {};
   const course = row.course && typeof row.course === 'object' ? row.course as Record<string, unknown> : {};
   const status = nullableStringValue(row.alreadyRecordedStatus ?? row.attendedStatus) as StudentActiveSession['alreadyRecordedStatus'];
+  const rawGeofenceRadius = row.geofenceRadiusMeters;
+  const parsedGeofenceRadius = rawGeofenceRadius === null
+    ? null
+    : rawGeofenceRadius !== undefined && rawGeofenceRadius !== ''
+      ? Number(rawGeofenceRadius)
+      : undefined;
+  const geofenceRadiusMeters = parsedGeofenceRadius === null
+    ? null
+    : typeof parsedGeofenceRadius === 'number' && Number.isFinite(parsedGeofenceRadius) && parsedGeofenceRadius > 0
+      ? parsedGeofenceRadius
+      : undefined;
   return {
     id: Number(row.id ?? row.sessionId ?? 0),
     courseCode: stringValue(row.courseCode ?? course.code),
@@ -26,6 +37,7 @@ export function normalizeStudentActiveSession(value: unknown): StudentActiveSess
     instructorName: nullableStringValue(row.instructorName) ?? undefined,
     geofenceRequired: typeof row.geofenceRequired === 'boolean' ? row.geofenceRequired : undefined,
     geofenceEnabled: typeof row.geofenceEnabled === 'boolean' ? row.geofenceEnabled : undefined,
+    geofenceRadiusMeters,
     isOpen: typeof row.captureOpen === 'boolean' ? row.captureOpen : typeof row.isOpen === 'boolean' ? row.isOpen : undefined,
     captureStatus: nullableStringValue(row.captureStatus),
     alreadyRecordedStatus: status,

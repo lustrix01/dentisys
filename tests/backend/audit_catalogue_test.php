@@ -39,7 +39,7 @@ $contractCodes = [
     'attendance_session_ended', 'attendance_session_revoked', 'attendance_session_auto_opened',
     'attendance_session_auto_ended', 'biometric_attendance_recorded', 'secretary_attendance_override',
     'faculty_attendance_change', 'excused_requested', 'excused_approved', 'excused_rejected', 'retention_remedial_save',
-    'cost_recovery_recorded', 'watchlist_unlock', 'biometric_consent_granted', 'biometric_consent_revoked',
+    'cost_recovery_recorded', 'watchlist_unlock', 'midterm_advisory_email_sent', 'remedial_notice_email_sent', 'biometric_consent_granted', 'biometric_consent_revoked',
     'biometric_enrollment_started', 'biometric_enrollment_succeeded', 'biometric_enrollment_failed',
     'biometric_enrollment_revoked', 'biometric_enrollment_revoked_by_dean', 'biometric_enrollment_revoked_inactive',
     'biometric_enrollment_expired', 'biometric_verification_failed', 'development_mock_student_session_created',
@@ -51,7 +51,8 @@ assert_audit_catalogue(AUDIT_HIDDEN_CODES === ['refresh_rotation', 'biometric_at
 $dean = array_keys(array_filter(audit_catalogue(), static fn(array $c): bool => $c[2]));
 assert_audit_catalogue(
     array_intersect($dean, ['assessment_scores_saved', 'grades_recomputed', 'assessment_deleted', 'grading_config_update', 'attendance_session_started',
-        'faculty_attendance_change', 'excused_approved', 'retention_remedial_save', 'watchlist_unlock', 'login_success', 'logout', 'biometric_enrollment_started']) === [],
+        'faculty_attendance_change', 'excused_approved', 'retention_remedial_save', 'watchlist_unlock', 'midterm_advisory_email_sent', 'remedial_notice_email_sent',
+        'login_success', 'logout', 'biometric_enrollment_started']) === [],
     'Class work, successful sign-ins and enrollment attempts are not Dean-visible'
 );
 assert_audit_catalogue(
@@ -60,6 +61,13 @@ assert_audit_catalogue(
     'Security events, consent and deletions, people and settings are Dean-visible'
 );
 assert_audit_catalogue(audit_code_info('assessment_scores_saved')['area'] === 'Grading' && audit_code_info('profile_updated')['area'] === 'Sign-in & security', "A code's area is the contract section it is listed in");
+assert_audit_catalogue(
+    audit_catalogue()['midterm_advisory_email_sent'][2] === false
+        && audit_catalogue()['remedial_notice_email_sent'][2] === false
+        && audit_code_info('midterm_advisory_email_sent')['area'] === AUDIT_AREA_RETENTION
+        && audit_code_info('remedial_notice_email_sent')['area'] === AUDIT_AREA_RETENTION,
+    'Retention email codes live in Retention and are not Dean-visible'
+);
 
 $unknown = audit_code_info('some_future_code', 'faculty_retention');
 assert_audit_catalogue($unknown === ['label' => 'Some future code', 'area' => 'Retention', 'deanVisible' => false, 'isSignIn' => false], "Unknown codes get a humanised label, the module's area, and no Dean visibility");
@@ -113,6 +121,18 @@ $generic = audit_row_changes($row(['action_code' => 'student_update']), ['firstN
 assert_audit_catalogue($generic === [['field' => 'First name', 'before' => 'Ana', 'after' => 'Anna']], 'Other rows list only the fields that differ');
 assert_audit_catalogue(audit_row_change_text($row(['action_code' => 'student_update']), ['firstName' => 'Ana'], ['firstName' => 'Anna'], $generic) === 'First name: Ana → Anna', 'One changed field reads Field: before → after');
 assert_audit_catalogue(audit_row_change_text($row(['action_code' => 'login_success']), null, null, []) === '—', 'No change reads as a dash');
+foreach (['midterm_advisory_email_sent', 'remedial_notice_email_sent'] as $emailCode) {
+    foreach (['Sent', 'Suppressed (test mode)', 'Failed'] as $outcome) {
+        assert_audit_catalogue(
+            audit_row_change_text($row(['action_code' => $emailCode]), null, ['delivery' => $outcome], []) === $outcome,
+            "{$emailCode} change text shows {$outcome}"
+        );
+    }
+    assert_audit_catalogue(
+        audit_row_change_text($row(['action_code' => $emailCode]), null, null, []) === '—',
+        "{$emailCode} change text falls back to dash when delivery is absent"
+    );
+}
 
 // Grouping (R12).
 $members = [];
@@ -133,5 +153,60 @@ assert_audit_catalogue(audit_build_entry($imp, 3, $lookups, false)['what'] === '
 assert_audit_catalogue(audit_build_entry(array_map(static fn(array $r): array => ['endpoint' => '/api/faculty/other'] + $r, $imp), 3, $lookups, false)['what'] === '3 changes', 'Other mixed batches keep the plain count');
 $single = audit_build_entry([$members[0]], 1, $lookups, false);
 assert_audit_catalogue($single['batch'] === null && $single['id'] === 'e:3', 'A single row is a plain entry');
+
+$emailLookups = [
+    'class' => [5 => 'DENT 101-A'],
+    'assessment' => [],
+    'student' => [10 => 'Juan Cruz (2026-0001)', 11 => 'Maria Santos (2026-0002)'],
+    'enrollment' => [
+        101 => ['enrollment_id' => 101, 'student_id' => 10, 'cs_id' => 5],
+        102 => ['enrollment_id' => 102, 'student_id' => 11, 'cs_id' => 5],
+    ],
+    'session' => [],
+    'record' => [],
+    'user' => [],
+];
+foreach ([
+    'midterm_advisory_email_sent' => ['cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Sent Midterm Advisory email to 2 students'],
+    'remedial_notice_email_sent' => ['dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'Sent Remedial notice email to 2 students'],
+] as $emailCode => [$opUuid, $expectedBatchWhat]) {
+    $emailRows = [
+        $row([
+            'event_id' => 41,
+            'action_code' => $emailCode,
+            'module_code' => 'faculty_retention',
+            'operation_uuid' => $opUuid,
+            'scope_cs_id' => 5,
+            'target_type' => 'enrollment',
+            'target_id' => '101',
+            'after_state_json' => json_encode(['delivery' => 'Sent']),
+        ]),
+        $row([
+            'event_id' => 42,
+            'action_code' => $emailCode,
+            'module_code' => 'faculty_retention',
+            'operation_uuid' => $opUuid,
+            'scope_cs_id' => 5,
+            'target_type' => 'enrollment',
+            'target_id' => '102',
+            'after_state_json' => json_encode(['delivery' => 'Suppressed (test mode)']),
+        ]),
+    ];
+    $emailBatch = audit_build_entry($emailRows, 2, $emailLookups, false);
+    assert_audit_catalogue(
+        $emailBatch['id'] === 'b:' . $opUuid
+            && $emailBatch['what'] === $expectedBatchWhat
+            && $emailBatch['batch']['count'] === 2
+            && count($emailBatch['batch']['members']) === 2,
+        "{$emailCode} groups 2+ rows with same operation_uuid into one R12 batch entry"
+    );
+    assert_audit_catalogue(
+        $emailBatch['batch']['members'][0]['record'] === 'Juan Cruz (2026-0001) · DENT 101-A'
+            && $emailBatch['batch']['members'][0]['change'] === 'Sent'
+            && $emailBatch['batch']['members'][1]['record'] === 'Maria Santos (2026-0002) · DENT 101-A'
+            && $emailBatch['batch']['members'][1]['change'] === 'Suppressed (test mode)',
+        "{$emailCode} batch members include per-member record and delivery change"
+    );
+}
 
 echo "ALL AUDIT CATALOGUE TESTS PASSED\n";

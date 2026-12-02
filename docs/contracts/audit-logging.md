@@ -29,7 +29,7 @@ It is not usage analytics, debugging output, or a click history. An event that s
 | R9 | Rows are kept indefinitely for now. A retention period can be set later with the school's records policy. |
 | R10 | A read-only chain check runs in `check-postgres` and after each demo deploy. It prints OK or the first broken row. On its first run against an existing database, any break it finds is reported and recorded as the starting point, not treated as a new failure; later runs fail only on a break after that point. |
 | R11 | Refused access (permission denied) is not logged. |
-| R12 | **One click, one visible row.** When one click or one system job run changes many records (roster import, invite all, Secretary invites, mark all Present, end-of-term face-data deletion), each record still gets its own sealed row, and all of them carry the same batch ID (`operation_uuid`, the same idea as email history's one ID per send). Every screen shows the batch as one expandable row, e.g. "Imported 40 students · DENT 101-A". |
+| R12 | **One click, one visible row.** When one click or one system job run changes many records (roster import, invite all, Secretary invites, Midterm Advisory and Remedial notice emails, mark all Present, end-of-term face-data deletion), each record still gets its own sealed row, and all of them carry the same batch ID (`operation_uuid`, the same idea as email history's one ID per send). Every screen shows the batch as one expandable row, e.g. "Imported 40 students · DENT 101-A". |
 | R13 | **Old rows on the new screens.** The visibility rules in section 3 apply to rows already stored (the Dean no longer sees old class-work rows; old token refreshes stay hidden; old sign-ins sit behind the Sign-ins chip). Old codes get the same readable labels; when an old row has no readable record, Record falls back to the stored target (e.g. "Assessment #42"); the Changes table shows what the old row stored. Old rows have no batch ID and are not grouped. Nothing in an old row is altered. |
 
 ## 3. Who sees what
@@ -210,6 +210,8 @@ Legend: **Dean** = shown in the Superadmin overview (the column keeps its old na
 | Remedial attempt recorded | retention_remedial_save | attempt, outcome, notes. Recording a failed Attempt 1 and scheduling Attempt 2 in one Save stays two rows (two separate facts). | no | yes | KEEP |
 | Cost recovery result recorded | cost_recovery_recorded | result | no | yes | KEEP |
 | Midterm Watchlist unlocked | watchlist_unlock | class | no | yes | KEEP |
+| Midterm advisory email sent | midterm_advisory_email_sent | recipient email, subject, delivery outcome (Sent / Suppressed (test mode) / Failed); one row per enrollment grouped by send click (R12) | no | yes | **NEW** |
+| Remedial notice email sent | remedial_notice_email_sent | recipient email, subject, attempt, scheduled date, delivery outcome (Sent / Suppressed (test mode) / Failed); one row per enrollment grouped by send click (R12) | no | yes | **NEW** |
 
 ### 5.7 Biometrics (sensitive personal data)
 

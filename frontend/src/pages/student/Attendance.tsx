@@ -58,6 +58,7 @@ import { playGuidanceSuccessTone, primeGuidanceAudio } from '../../utils/guidanc
 import { isNextDay } from '../../utils/sessionTimes';
 import { formatVisibleTime } from '../../utils/timeDisplay';
 import { captureWindowNotice } from '../../services/attendanceNormalization';
+import { acquireBestPosition, type LocationReading } from '../../utils/geofenceLocation';
 
 // Mock Geofence center for simulation only
 const BU_DENTAL_CLINIC_COORDS = {
@@ -173,55 +174,8 @@ const UPCOMING_PILL_CLASSES: Record<'open' | 'late' | 'soon' | 'done' | 'idle', 
 
 const LOCATION_REQUIRED_MESSAGE = 'Location is required for this session. Allow location for this site, or ask your Class Secretary or Faculty to record your attendance.';
 
-type LocationReading = { latitude: number; longitude: number; accuracy: number };
-
 function formatMeters(value: number): string {
   return Math.round(value).toLocaleString('en-US');
-}
-
-/**
- * Watches GPS for up to 20 s and keeps the most accurate reading (ATT-002).
- * Stops early at <= 30 m, or at 5 s when every reading is worse than 1,000 m.
- * Resolves null when no reading arrived (denied/unsupported/cancelled); `registerCancel` lets the caller abort.
- */
-function acquireBestPosition(
-  onProgress: (accuracy: number) => void,
-  registerCancel: (cancel: (() => void) | null) => void,
-): Promise<LocationReading | null> {
-  return new Promise(resolve => {
-    if (!('geolocation' in navigator)) {
-      resolve(null);
-      return;
-    }
-    let best: LocationReading | null = null;
-    let watchId = -1;
-    let finished = false;
-    const finish = (value: LocationReading | null): void => {
-      if (finished) return;
-      finished = true;
-      window.clearTimeout(maxTimer);
-      window.clearTimeout(coarseTimer);
-      if (watchId >= 0) navigator.geolocation.clearWatch(watchId);
-      registerCancel(null);
-      resolve(value);
-    };
-    const maxTimer = window.setTimeout(() => finish(best), 20000);
-    const coarseTimer = window.setTimeout(() => {
-      if (best && best.accuracy > 1000) finish(best);
-    }, 5000);
-    registerCancel(() => finish(null));
-    watchId = navigator.geolocation.watchPosition(
-      position => {
-        const { latitude, longitude, accuracy } = position.coords;
-        if (!best || accuracy < best.accuracy) best = { latitude, longitude, accuracy };
-        onProgress(best.accuracy);
-        if (best.accuracy <= 30) finish(best);
-      },
-      () => finish(best),
-      { enableHighAccuracy: true, maximumAge: 0 },
-    );
-    if (finished) navigator.geolocation.clearWatch(watchId);
-  });
 }
 
 function formatAction(action: LivenessAction): { title: string; instruction: string } {
@@ -502,6 +456,7 @@ export const Attendance: React.FC = () => {
       const reading = await acquireBestPosition(
         accuracy => setLocationStatus(`Locating you… ±${formatMeters(accuracy)} m`),
         cancel => { locateCancelRef.current = cancel; },
+        { geofenceRadiusMeters: session.geofenceRadiusMeters },
       );
       if (locateRunRef.current !== runId) return;
       if (!reading) {

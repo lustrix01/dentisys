@@ -389,12 +389,40 @@ expect_same(2, (int) ($grgFacKpisPub['kpis']['retentionAlerts'] ?? -1), 'Q3: Fac
 [, $grgDeanPub] = integration_http_get_json('/api/admin/dashboard/kpis?schoolYear=current', $adminAccessToken);
 expect_same(((int) $grgDeanBase['kpis']['atRisk']) + 2, (int) ($grgDeanPub['kpis']['atRisk'] ?? -1), 'Q3: Dean dashboard atRisk includes the 2 published Midterm At-Risk students');
 
+$grgJuanMidtermNotifsBeforeEmail = count($grgNotifRows($grgJuan['userId'], 'midterm_advisory', $grgJuan['enrollmentId']));
 [$grgEmailPubStatus, $grgEmailPubBody] = integration_http_json('/api/faculty/send-email', $grgTokenFa, [
     'emailType' => 'Midterm Advisory',
     'enrollmentIds' => [$grgJuan['enrollmentId']],
 ]);
 expect_same(200, $grgEmailPubStatus, 'Q4: Email Management Midterm Advisory succeeds when published');
 expect_same(1, (int) ($grgEmailPubBody['sentCount'] ?? -1), 'Q4: Email Management Midterm Advisory delivers 1 Sent email to allowlisted recipient');
+$grgMidtermEmailAuditRows = $gsRows(
+    "SELECT scope_cs_id, event_status, after_state_json
+       FROM audit_events
+      WHERE action_code = 'midterm_advisory_email_sent'
+        AND target_type = 'enrollment'
+        AND target_id = ?
+      ORDER BY event_id DESC
+      LIMIT 1",
+    [(string) $grgJuan['enrollmentId']]
+);
+expect_same(1, count($grgMidtermEmailAuditRows), 'SEC-005/EML-001: Midterm Advisory email send writes midterm_advisory_email_sent audit row');
+expect_same($grgCs, (int) ($grgMidtermEmailAuditRows[0]['scope_cs_id'] ?? 0), 'SEC-005: midterm_advisory_email_sent audit row has scope_cs_id');
+expect_same('Success', $grgMidtermEmailAuditRows[0]['event_status'] ?? null, 'SEC-005: midterm_advisory_email_sent audit row has event_status=Success');
+$grgMidtermEmailAfter = json_decode((string) ($grgMidtermEmailAuditRows[0]['after_state_json'] ?? ''), true);
+expect_same('Sent', is_array($grgMidtermEmailAfter) ? ($grgMidtermEmailAfter['delivery'] ?? null) : null, 'SEC-005: midterm_advisory_email_sent after_state_json has delivery=Sent');
+[$grgFacActMidStatus, $grgFacActMidBody] = integration_http_get_json('/api/faculty/activity?area=Retention', $grgTokenFa);
+expect_same(200, $grgFacActMidStatus, 'SEC-005: Faculty /api/faculty/activity?area=Retention succeeds');
+$grgFacMidEmailEntry = null;
+foreach ($grgFacActMidBody['entries'] ?? [] as $entry) {
+    if (($entry['what'] ?? null) === 'Midterm advisory email sent' && str_contains((string) ($entry['record'] ?? ''), $grgJuan['number'])) {
+        $grgFacMidEmailEntry = $entry;
+        break;
+    }
+}
+expect_true($grgFacMidEmailEntry !== null, 'SEC-005: Faculty /api/faculty/activity?area=Retention includes Midterm advisory email sent entry for Juan');
+expect_same('Sent', $grgFacMidEmailEntry['change'] ?? null, 'SEC-005: Faculty /api/faculty/activity Midterm advisory email sent entry shows change=Sent');
+expect_same($grgJuanMidtermNotifsBeforeEmail, count($grgNotifRows($grgJuan['userId'], 'midterm_advisory', $grgJuan['enrollmentId'])), 'EML-001: Midterm Advisory email send does not create a duplicate midterm_advisory notification for Juan');
 [, $grgFacRetAfterEmail] = integration_http_get_json('/api/faculty/retention', $grgTokenFa);
 expect_same(true, $grgFindStudentRow($grgFacRetAfterEmail['retention'] ?? [], $grgJuan['enrollmentId'])['midtermAdvisorySent'] ?? null, 'Q4: Juan midtermAdvisorySent flips to true after Midterm Advisory email is sent');
 expect_same(false, $grgFindStudentRow($grgFacRetAfterEmail['retention'] ?? [], $grgMaria['enrollmentId'])['midtermAdvisorySent'] ?? null, 'Q4: Maria midtermAdvisorySent stays false when not emailed');
@@ -688,6 +716,42 @@ expect_same([], $grgNotifRows($grgApprS3['userId'], 'remedial_assignment', $grgA
 
 // Schedule attempt 1 for S2 while submitted & no open draft (to verify Email Management guard during open batch).
 expect_same(200, $grgRemedialSave($grgApprS2['enrollmentId'], ['attemptNumber' => 1, 'scheduledDate' => '2027-02-20'], $grgTokenFa)[0], 'Dean Approve setup: S2 attempt 1 scheduled');
+
+// Send Remedial Notice email for S2 while submitted & no open draft, and verify SEC-005/EML-001 audit + Faculty activity.
+[$grgRemEmailStatus, $grgRemEmailBody] = integration_http_json('/api/faculty/send-email', $grgTokenFa, [
+    'emailType' => 'Remedial Notice',
+    'enrollmentIds' => [$grgApprS2['enrollmentId']],
+]);
+expect_same(200, $grgRemEmailStatus, 'EML-001: sending Remedial Notice succeeds for scheduled pending remedial attempt on submitted class');
+expect_same(1, (int) ($grgRemEmailBody['suppressedCount'] ?? -1), 'EML-001: Remedial Notice to non-allowlisted recipient in custom mode records 1 Suppressed email');
+$grgRemEmailAuditRows = $gsRows(
+    "SELECT scope_cs_id, event_status, after_state_json
+       FROM audit_events
+      WHERE action_code = 'remedial_notice_email_sent'
+        AND target_type = 'enrollment'
+        AND target_id = ?
+      ORDER BY event_id DESC
+      LIMIT 1",
+    [(string) $grgApprS2['enrollmentId']]
+);
+expect_same(1, count($grgRemEmailAuditRows), 'SEC-005/EML-001: Remedial Notice email send writes remedial_notice_email_sent audit row');
+expect_same($grgApproveCs, (int) ($grgRemEmailAuditRows[0]['scope_cs_id'] ?? 0), 'SEC-005: remedial_notice_email_sent audit row has scope_cs_id');
+expect_same('Warning', $grgRemEmailAuditRows[0]['event_status'] ?? null, 'SEC-005: suppressed remedial_notice_email_sent audit row has event_status=Warning');
+$grgRemEmailAfter = json_decode((string) ($grgRemEmailAuditRows[0]['after_state_json'] ?? ''), true);
+expect_same(1, is_array($grgRemEmailAfter) ? (int) ($grgRemEmailAfter['attempt'] ?? 0) : 0, 'SEC-005: remedial_notice_email_sent after_state_json has attempt=1');
+expect_same('2027-02-20', is_array($grgRemEmailAfter) ? ($grgRemEmailAfter['scheduledDate'] ?? null) : null, 'SEC-005: remedial_notice_email_sent after_state_json has scheduledDate=2027-02-20');
+expect_same('Suppressed (test mode)', is_array($grgRemEmailAfter) ? ($grgRemEmailAfter['delivery'] ?? null) : null, 'SEC-005: remedial_notice_email_sent after_state_json has delivery=Suppressed (test mode)');
+[$grgFacActRemStatus, $grgFacActRemBody] = integration_http_get_json('/api/faculty/activity?area=Retention', $grgTokenFa);
+expect_same(200, $grgFacActRemStatus, 'SEC-005: Faculty /api/faculty/activity?area=Retention succeeds after Remedial Notice');
+$grgFacRemEmailEntry = null;
+foreach ($grgFacActRemBody['entries'] ?? [] as $entry) {
+    if (($entry['what'] ?? null) === 'Remedial notice email sent' && str_contains((string) ($entry['record'] ?? ''), $grgApprS2['number'])) {
+        $grgFacRemEmailEntry = $entry;
+        break;
+    }
+}
+expect_true($grgFacRemEmailEntry !== null, 'SEC-005: Faculty /api/faculty/activity?area=Retention includes Remedial notice email sent entry for S2');
+expect_same('Suppressed (test mode)', $grgFacRemEmailEntry['change'] ?? null, 'SEC-005: Faculty /api/faculty/activity Remedial notice email sent entry shows change=Suppressed (test mode)');
 
 // Expire grace and open a Dean grade-change draft.
 $pdo->prepare("UPDATE class_sections SET grades_grace_until = CURRENT_TIMESTAMP - INTERVAL '1 hour' WHERE cs_id = ?")->execute([$grgApproveCs]);

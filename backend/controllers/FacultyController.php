@@ -8009,15 +8009,13 @@ function handle_faculty_email_send(): void
                     );
                     $newNoticeClassLabel = faculty_remedial_email_class_label((string) $recipient['course_code'], (string) $recipient['cs_name']);
                     $noticeDetailsByEnrollment[$enrollmentId] = [
-                        'subject' => 'Remedial Exam Schedule: ' . (string) $recipient['course_code'] . ' · ' . (string) $recipient['cs_name'],
-                        'message' => 'A remedial exam for ' . (string) $recipient['course_code'] . ' · ' . (string) $recipient['cs_name']
+                        'subject' => $newNoticeSubject,
+                        'message' => 'A remedial exam for ' . $newNoticeClassLabel
                             . ' has been scheduled or updated. Attempt ' . (int) $pending['attemptNumber'] . ' is scheduled for ' . $scheduledDate->format('F j, Y')
                             . '. Contact ' . (string) ($authCtx['display_name'] ?? 'your Faculty instructor') . ' if you have questions about this schedule.',
+                        'attempt' => (int) $pending['attemptNumber'],
+                        'scheduledDate' => (string) $pending['scheduledDate'],
                     ];
-                    $noticeDetailsByEnrollment[$enrollmentId]['subject'] = $newNoticeSubject;
-                    $noticeDetailsByEnrollment[$enrollmentId]['message'] = 'A remedial exam for ' . $newNoticeClassLabel
-                        . ' has been scheduled or updated. Attempt ' . (int) $pending['attemptNumber'] . ' is scheduled for ' . $scheduledDate->format('F j, Y')
-                        . '. Contact ' . (string) ($authCtx['display_name'] ?? 'your Faculty instructor') . ' if you have questions about this schedule.';
                 }
             }
         } else {
@@ -8072,57 +8070,119 @@ function handle_faculty_email_send(): void
             $recipientEmail = mb_strtolower(trim((string) ($recipient['bu_email'] ?? '')));
             $recipientSubject = $subject;
             $recipientMessage = $messageText;
+            $noticeDetails = null;
             if ($noticeType) {
                 $noticeDetails = $noticeDetailsByEnrollment[(int) $recipient['enrollment_id']];
                 $recipientSubject = $noticeDetails['subject'];
                 $recipientMessage = $noticeDetails['message'];
             }
+            $deliveryStatus = 'Failed';
+            $deliveryReason = null;
             if ($recipientEmail === '' || !filter_var($recipientEmail, FILTER_VALIDATE_EMAIL)) {
+                $deliveryReason = 'Student has no valid email address.';
                 $results[] = [
                     'id' => null,
                     'studentId' => (string) $recipient['student_id'],
                     'recipient' => null,
                     'status' => 'Failed',
-                    'failureReason' => 'Student has no valid email address.',
+                    'failureReason' => $deliveryReason,
                 ];
-                continue;
-            }
-            if (strtolower((string) substr(strrchr($recipientEmail, '@') ?: '', 1)) !== 'bicol-u.edu.ph') {
+            } elseif (strtolower((string) substr(strrchr($recipientEmail, '@') ?: '', 1)) !== 'bicol-u.edu.ph') {
+                $deliveryReason = 'Only official @bicol-u.edu.ph addresses can receive DentiSYS email.';
                 $results[] = [
                     'id' => null,
                     'studentId' => (string) $recipient['student_id'],
                     'recipient' => $recipientEmail,
                     'status' => 'Failed',
-                    'failureReason' => 'Only official @bicol-u.edu.ph addresses can receive DentiSYS email.',
+                    'failureReason' => $deliveryReason,
                 ];
-                continue;
+            } else {
+                $operationUuid = uuid_v4_string();
+                $messageBody = email_faculty_message_html($recipientName, $facultySignature, $recipientMessage);
+                $insert->execute([
+                    $authCtx['user_id'], $recipientEmail, $recipientName,
+                    $recipientSubject, $emailType, $messageBody, $operationUuid, $actionUuid,
+                ]);
+                $emailId = (int) $insert->fetchColumn();
+                if ($emailId <= 0) {
+                    throw new RuntimeException('Email outbox insert did not return a valid identifier.');
+                }
+                $sent = send_email($recipientEmail, $recipientSubject, $messageBody, $config);
+                if ($sent && !email_reaches_recipient($recipientEmail, $config)) {
+                    // EML-001: CUSTOM mode delivered it to Mailpit only.
+                    $deliveryStatus = 'Suppressed';
+                    $deliveryReason = 'Custom e-mail mode: the recipient is not on the allowlist; delivered to Mailpit only.';
+                    $finish->execute(['Suppressed', null, $deliveryReason, $emailId]);
+                    $results[] = ['id' => (string) $emailId, 'recipient' => $recipientEmail, 'status' => 'Suppressed'];
+                } else {
+                    $deliveryStatus = $sent ? 'Sent' : 'Failed';
+                    $sentAt = $sent ? (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s.u') : null;
+                    $deliveryReason = $sent ? null : 'SMTP delivery failed or is not configured.';
+                    $finish->execute([$deliveryStatus, $sentAt, $deliveryReason, $emailId]);
+                    $results[] = [
+                        'id' => (string) $emailId,
+                        'recipient' => $recipientEmail,
+                        'status' => $deliveryStatus,
+                    ];
+                }
             }
-            $operationUuid = uuid_v4_string();
-            $messageBody = email_faculty_message_html($recipientName, $facultySignature, $recipientMessage);
-            $insert->execute([
-                $authCtx['user_id'], $recipientEmail, $recipientName,
-                $recipientSubject, $emailType, $messageBody, $operationUuid, $actionUuid,
-            ]);
-            $emailId = (int) $insert->fetchColumn();
-            if ($emailId <= 0) {
-                throw new RuntimeException('Email outbox insert did not return a valid identifier.');
+            if ($noticeType) {
+                $enrollmentId = (int) $recipient['enrollment_id'];
+                $csName = (string) $recipient['cs_name'];
+                $verb = match ($deliveryStatus) {
+                    'Sent' => 'Sent',
+                    'Suppressed' => 'Suppressed',
+                    default => 'Failed to send',
+                };
+                $deliveryLabel = match ($deliveryStatus) {
+                    'Sent' => 'Sent',
+                    'Suppressed' => 'Suppressed (test mode)',
+                    default => 'Failed',
+                };
+                $actionCode = $emailType === 'Midterm Advisory'
+                    ? 'midterm_advisory_email_sent'
+                    : 'remedial_notice_email_sent';
+                $description = $emailType === 'Midterm Advisory'
+                    ? "{$verb} Midterm Advisory email to {$recipientName} for {$csName}."
+                    : "{$verb} Remedial notice email (Attempt {$noticeDetails['attempt']}) to {$recipientName} for {$csName}.";
+                $afterState = [
+                    'recipientEmail' => $recipientEmail !== '' ? $recipientEmail : null,
+                    'subject' => $recipientSubject,
+                    'delivery' => $deliveryLabel,
+                ];
+                if ($emailType === 'Remedial Notice') {
+                    $afterState['attempt'] = $noticeDetails['attempt'];
+                    $afterState['scheduledDate'] = $noticeDetails['scheduledDate'];
+                }
+                $pdo->beginTransaction();
+                try {
+                    audit_record_action(
+                        $pdo,
+                        $config,
+                        $authCtx,
+                        'faculty_retention',
+                        $actionCode,
+                        'enrollment',
+                        (string) $enrollmentId,
+                        $description,
+                        [
+                            'scope_cs_id' => (int) $recipient['cs_id'],
+                            'operation_uuid' => $actionUuid,
+                            'event_status' => $deliveryStatus === 'Sent'
+                                ? 'Success'
+                                : ($deliveryStatus === 'Suppressed' ? 'Warning' : 'Failed'),
+                            'reason' => $deliveryStatus === 'Sent' ? null : $deliveryReason,
+                            'after' => $afterState,
+                        ]
+                    );
+                    $pdo->commit();
+                } catch (\Throwable $auditErr) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    throw $auditErr;
+                }
             }
-            $sent = send_email($recipientEmail, $recipientSubject, $messageBody, $config);
-            if ($sent && !email_reaches_recipient($recipientEmail, $config)) {
-                // EML-001: CUSTOM mode delivered it to Mailpit only.
-                $finish->execute(['Suppressed', null, 'Custom e-mail mode: the recipient is not on the allowlist; delivered to Mailpit only.', $emailId]);
-                $results[] = ['id' => (string) $emailId, 'recipient' => $recipientEmail, 'status' => 'Suppressed'];
-                continue;
-            }
-            $status = $sent ? 'Sent' : 'Failed';
-            $sentAt = $sent ? (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s.u') : null;
-            $failure = $sent ? null : 'SMTP delivery failed or is not configured.';
-            $finish->execute([$status, $sentAt, $failure, $emailId]);
-            $results[] = [
-                'id' => (string) $emailId,
-                'recipient' => $recipientEmail,
-                'status' => $status,
-            ];
         }
 
         $sentCount = count(array_filter($results, static fn(array $row): bool => $row['status'] === 'Sent'));

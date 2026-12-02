@@ -329,7 +329,7 @@ export const AuditTrailPage: React.FC<Props> = ({ role, title, accent, superadmi
         <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-800 dark:text-blue-300 no-print">
           <p className="font-bold">Faculty Workspace Activity</p>
           <p className="mt-1">
-            This view lists actions made with your own account, including grades, attendance and retention. Your sign-ins are hidden unless you turn on Sign-ins. Attendance changes made by anyone in your classes are under <strong>Class Attendance Activity</strong>, and email dispatch activity is tracked under <strong>Email Management</strong>.
+            This view lists actions made with your own account, including grades, attendance, retention and student notice emails. Your sign-ins are hidden unless you turn on Sign-ins. Attendance changes made by anyone in your classes are under <strong>Class Attendance Activity</strong>, and full email delivery logs are under <strong>Email Management</strong>.
           </p>
         </div>
       )}

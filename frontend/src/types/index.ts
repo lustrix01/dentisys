@@ -273,6 +273,7 @@ export interface StudentActiveSession {
   instructorName?: string;
   geofenceRequired?: boolean;
   geofenceEnabled?: boolean;
+  geofenceRadiusMeters?: number | null;
   isOpen?: boolean;
   /** Server timing outcome: 'present' or 'late' while capture is open, otherwise the rejection code. */
   captureStatus?: string | null;

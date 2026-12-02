@@ -1178,7 +1178,7 @@ export const EmailManagement: React.FC = () => {
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                 {tab === 'midterm_advisory'
-                  ? 'Students currently on the Midterm Watchlist are listed with their weighted midterm grade. The email remains informational and does not include grades.'
+                  ? 'Students currently on the Midterm Watchlist are listed with their weighted midterm grade. Students receive a portal notification when the Midterm advisory is published; this tab sends the follow-up email, which remains informational and does not include grades.'
                   : 'Pending attempts are listed with their scheduled date. Saving a date does not send email.'}
                 {' Emails are sent only after you preview and confirm.'}
               </p>

@@ -132,3 +132,14 @@ test('Capture-window notice stays silent for real biometric or service failures'
   assert.equal(captureWindowNotice('biometric_service_unavailable', { captureStatus: null }), null);
   assert.equal(captureWindowNotice(null, { captureStatus: null }), null);
 });
+
+test('Active session normalization preserves valid geofenceRadiusMeters, preserves null, and drops invalid values', () => {
+  assert.equal(normalizeStudentActiveSession({ sessionId: 1, geofenceRadiusMeters: 75 }).geofenceRadiusMeters, 75);
+  assert.equal(normalizeStudentActiveSession({ sessionId: 2, geofenceRadiusMeters: '120' }).geofenceRadiusMeters, 120);
+  assert.equal(normalizeStudentActiveSession({ sessionId: 3, geofenceRadiusMeters: null }).geofenceRadiusMeters, null);
+  assert.equal(normalizeStudentActiveSession({ sessionId: 4 }).geofenceRadiusMeters, undefined);
+  assert.equal(normalizeStudentActiveSession({ sessionId: 5, geofenceRadiusMeters: '' }).geofenceRadiusMeters, undefined);
+  assert.equal(normalizeStudentActiveSession({ sessionId: 6, geofenceRadiusMeters: 0 }).geofenceRadiusMeters, undefined);
+  assert.equal(normalizeStudentActiveSession({ sessionId: 7, geofenceRadiusMeters: -25 }).geofenceRadiusMeters, undefined);
+  assert.equal(normalizeStudentActiveSession({ sessionId: 8, geofenceRadiusMeters: 'abc' }).geofenceRadiusMeters, undefined);
+});

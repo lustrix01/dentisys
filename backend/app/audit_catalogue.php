@@ -176,6 +176,8 @@ function audit_catalogue(): array
         'retention_remedial_save' => ['Remedial attempt recorded', $R, false, false],
         'cost_recovery_recorded' => ['Cost recovery result recorded', $R, false, false],
         'watchlist_unlock' => ['Midterm Watchlist unlocked', $R, false, false],
+        'midterm_advisory_email_sent' => ['Midterm advisory email sent', $R, false, false],
+        'remedial_notice_email_sent' => ['Remedial notice email sent', $R, false, false],
         // 5.7 Biometrics
         'biometric_consent_granted' => ['Face-check consent given', $B, true, false],
         'biometric_consent_revoked' => ['Face-check consent withdrawn', $B, true, false],
@@ -721,6 +723,9 @@ function audit_row_change_text(array $r, ?array $before, ?array $after, array $c
     if ($code === 'class_archive' || $code === 'class_restore') {
         return $code === 'class_restore' ? 'Restored' : 'Reason: ' . $changes[0]['after'];
     }
+    if ($code === 'midterm_advisory_email_sent' || $code === 'remedial_notice_email_sent') {
+        return isset($after['delivery']) && is_string($after['delivery']) && $after['delivery'] !== '' ? $after['delivery'] : '—';
+    }
     if ($before === null || $before === [] || $changes === []) {
         return '—';
     }
@@ -829,6 +834,8 @@ function audit_batch_label(string $code, int $n): string
         'student_created' => "Imported {$n} students", 'student_enroll' => "Enrolled {$n} students",
         'student_invited' => "Invited {$n} students", 'secretary_invited' => "Invited {$n} Secretaries",
         'faculty_attendance_change' => "Marked {$n} students Present",
+        'midterm_advisory_email_sent' => "Sent Midterm Advisory email to {$n} students",
+        'remedial_notice_email_sent' => "Sent Remedial notice email to {$n} students",
         'biometric_enrollment_expired' => "Deleted {$n} face enrollments", 'biometric_enrollment_revoked_inactive' => "Deleted {$n} face enrollments",
     ];
     return $many[$code] ?? audit_code_info($code)['label'] . " ({$n})";
