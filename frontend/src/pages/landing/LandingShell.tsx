@@ -78,7 +78,7 @@ export function LandingShell({ children }: { children?: React.ReactNode }) {
           <Link
             to="/#home"
             onClick={(e) => handleNavClick(e, 'home')}
-            className="flex min-w-0 flex-col"
+            className="flex min-w-0 flex-col py-1.5 sm:py-0"
             aria-label="DentiSYS home"
           >
               <span className="flex items-center gap-1.5 text-sm font-extrabold tracking-tight sm:text-lg md:text-xl">

@@ -56,7 +56,7 @@ export function ContactPage() {
           >
             <div className="min-w-0">
               <h2 className="text-sm font-bold text-slate-900 font-heading">Facebook</h2>
-              <span className="mt-0.5 inline-block break-all text-xs font-medium text-purple-600 hover:underline">
+              <span className="mt-0.5 inline-block text-xs font-medium text-purple-600 hover:underline">
                 Bicol University College of Dental Medicine
               </span>
               <span className="sr-only"> (opens in a new tab)</span>

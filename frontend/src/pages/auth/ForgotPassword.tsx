@@ -231,7 +231,7 @@ export function ForgotPassword() {
           )}
 
           {/* Bottom institutional mark */}
-          <div className="text-center text-xs text-slate-400 dark:text-slate-500 pt-2">
+          <div className="text-center text-xs text-slate-500 dark:text-slate-400 pt-2">
             <span>&copy; 2026 Bicol University College of Dental Medicine</span>
           </div>
         </main>
