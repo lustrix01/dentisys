@@ -34,7 +34,7 @@ export function decide(input, env = process.env) {
 
   const tool = String(input.toolCall?.name ?? '');
   const args = input.toolCall?.args ?? {};
-  const deny = (why) => ({ decision: 'deny', reason: `guard: ${why} is not allowed in a Claude hand-off run (.agents/rules/dentisys-neon.md "Boundaries").` });
+  const deny = (why) => ({ decision: 'deny', reason: `guard: ${why} is not allowed in a headless hand-off run (.agents/templates/brief.md "Rules").` });
 
   if (tool === 'invoke_subagent') return deny('invoke_subagent (start workers with /swarm and a Neon medium/low model id)');
   if (tool === 'swarm' && ['add', 'model'].includes(String(args.action))) {

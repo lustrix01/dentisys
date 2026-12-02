@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -161,4 +161,61 @@ test('scripts/check.ps1 combined Docker web invocation preserves all 4 PHP/doc c
     /try\s*\{[\s\S]*?\$env:E2E_USE_DIST\s*=\s*'1'[\s\S]*?npm run test:e2e[\s\S]*?\}\s*finally\s*\{[\s\S]*?Remove-Item Env:E2E_USE_DIST[\s\S]*?\$env:E2E_USE_DIST\s*=\s*\$previousE2eUseDist[\s\S]*?\}/,
     'scripts/check.ps1 must set E2E_USE_DIST=1 for mocked E2E and restore it in a finally block'
   );
+});
+
+test('frontend/package.json "test" script lists every frontend/src/tests/*.test.{ts,tsx} file without duplicates', () => {
+  const diskTests = readdirSync(join(root, 'frontend', 'src', 'tests'))
+    .filter((file) => /\.test\.tsx?$/.test(file))
+    .sort();
+  const pkg = JSON.parse(readRepoFile('frontend', 'package.json'));
+  const script = String(pkg.scripts?.test ?? '');
+  const listed = [...script.matchAll(/src\/tests\/([^\s]+)/g)].map((m) => m[1]);
+
+  const missingFromScript = diskTests.filter((file) => !listed.includes(file));
+  const missingOnDisk = listed.filter((file) => !diskTests.includes(file));
+  const duplicates = listed.filter((file, index) => listed.indexOf(file) !== index);
+
+  assert.deepEqual(missingFromScript, [], `Add missing test file(s) to frontend/package.json "test": ${missingFromScript.join(', ')}`);
+  assert.deepEqual(missingOnDisk, [], `Remove nonexistent test file(s) from frontend/package.json "test": ${missingOnDisk.join(', ')}`);
+  assert.deepEqual(duplicates, [], `Remove duplicate test file(s) from frontend/package.json "test": ${duplicates.join(', ')}`);
+});
+
+test('e2e/fixtures.ts registered API paths and HTTP methods match backend/routes/api.php', () => {
+  const apiPhp = readRepoFile('backend', 'routes', 'api.php');
+  const fixturesTs = readRepoFile('e2e', 'fixtures.ts');
+
+  const routes = [...apiPhp.matchAll(/\[\s*'method'\s*=>\s*'([^']+)'\s*,\s*'path'\s*=>\s*'([^']+)'/g)]
+    .map((m) => ({ method: m[1], path: m[2] }));
+  assert.ok(routes.length > 0, 'Expected backend/routes/api.php to define API routes');
+
+  const backendPaths = new Set(routes.map((r) => r.path));
+  const startIdx = fixturesTs.indexOf('const KNOWN_API_PATHS = new Set([');
+  const endIdx = fixturesTs.indexOf('function responseFor(');
+  assert.ok(startIdx >= 0 && endIdx > startIdx, 'Could not locate API path sets and matchers in e2e/fixtures.ts');
+
+  const rawKnownMatch = fixturesTs.slice(startIdx, endIdx).match(/const KNOWN_API_PATHS = new Set\(\[([\s\S]*?)\]\);/);
+  assert.ok(rawKnownMatch, 'Could not parse KNOWN_API_PATHS in e2e/fixtures.ts');
+  const rawKnownList = [...rawKnownMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const duplicateKnown = rawKnownList.filter((p, idx) => rawKnownList.indexOf(p) !== idx);
+  assert.deepEqual(duplicateKnown, [], `Remove duplicate KNOWN_API_PATHS entries in e2e/fixtures.ts: ${duplicateKnown.join(', ')}`);
+
+  const jsSlice = fixturesTs.slice(startIdx, endIdx).replace(/:\s*(?:string|boolean)\b/g, '');
+  const { KNOWN_API_PATHS, GET_ONLY_API_PATHS, MULTI_METHOD_API_PATHS, isKnownApiPath, isKnownApiRequest } = new Function(
+    `${jsSlice}\nreturn { KNOWN_API_PATHS, GET_ONLY_API_PATHS, MULTI_METHOD_API_PATHS, isKnownApiPath, isKnownApiRequest };`
+  )();
+
+  const unknownInBackend = [...KNOWN_API_PATHS].filter((p) => !backendPaths.has(p));
+  assert.deepEqual(unknownInBackend, [], `KNOWN_API_PATHS contains route(s) not in backend/routes/api.php: ${unknownInBackend.join(', ')}`);
+
+  const unreachableSubsets = [...new Set([...GET_ONLY_API_PATHS, ...MULTI_METHOD_API_PATHS])].filter((p) => !isKnownApiPath(p));
+  assert.deepEqual(unreachableSubsets, [], `GET_ONLY_API_PATHS/MULTI_METHOD_API_PATHS entries missing from isKnownApiPath(): ${unreachableSubsets.join(', ')}`);
+
+  const methodMismatches = [];
+  for (const route of routes) {
+    const samplePath = route.path.replace(/\{[^}]+\}/g, '123');
+    if (isKnownApiPath(samplePath) && !isKnownApiRequest(samplePath, route.method)) {
+      methodMismatches.push(`${route.method} ${route.path}`);
+    }
+  }
+  assert.deepEqual(methodMismatches, [], `Registered e2e/fixtures.ts route(s) reject valid backend HTTP method(s): ${methodMismatches.join(', ')}`);
 });

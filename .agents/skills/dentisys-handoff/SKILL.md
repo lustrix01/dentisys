@@ -21,7 +21,7 @@ Run one read-only command to capture:
 Main keeps the project state. Your report (section 4b) is the handoff; do not write a state file.
 
 ## 4. Optional archive handoff
-Only write `docs/archive/HANDOFF_<YYYY-MM-DD>_<topic>.md` when the Owner asks for a committed handoff record (note: committing a doc changes `HEAD^{tree}`, so re-run `pwsh -File scripts/check.ps1` if publish stamps must stay valid on `HEAD`).
+Only write `docs/archive/HANDOFF_<YYYY-MM-DD>_<topic>.md` when the Owner asks for a committed handoff record (note: committing a doc changes `HEAD^{tree}`, so re-run `pwsh -ExecutionPolicy Bypass -File scripts/check.ps1 -DocsOnly` if publish stamps must stay valid on `HEAD`).
 
 ## 4b. Cross-agent handoff (for Main review — Setup 1 Neon High or Setup 2 Claude)
 When writing a handoff for another agent that will review, merge, or fix the branch:

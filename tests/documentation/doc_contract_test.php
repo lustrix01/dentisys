@@ -71,6 +71,51 @@ if (is_file($pgIntegrationPath)) {
         }
         exit(1);
     }
+
+    // Verify every tests/database/*_integration.php file is transitively required from
+    // postgres_integration_test.php and paired with integration_only_after('<stem>').
+    $dbIntegrationFiles = array_map('basename', glob("{$root}/tests/database/*_integration.php") ?: []);
+    sort($dbIntegrationFiles);
+    $queue = ['postgres_integration_test.php'];
+    $visited = ['postgres_integration_test.php' => true];
+    $reachedIntegrations = [];
+    $missingStopPoints = [];
+    $missingRequiredFiles = [];
+    while ($queue !== []) {
+        $currentFile = array_shift($queue);
+        $currentPath = "{$root}/tests/database/{$currentFile}";
+        if (!is_file($currentPath)) {
+            $missingRequiredFiles[] = $currentFile;
+            continue;
+        }
+        $src = (string) file_get_contents($currentPath);
+        if (preg_match_all("/require\\s+__DIR__\\s*\\.\\s*'\\/([a-z0-9_]+_integration\\.php)'/", $src, $reqMatches)) {
+            foreach ($reqMatches[1] as $reqFile) {
+                $reachedIntegrations[$reqFile] = true;
+                $stem = substr($reqFile, 0, -strlen('_integration.php'));
+                if (!preg_match("/integration_only_after\\(\\s*'" . preg_quote($stem, '/') . "'\\s*\\)/", $src)) {
+                    $missingStopPoints[] = "{$reqFile} (in {$currentFile})";
+                }
+                if (!isset($visited[$reqFile])) {
+                    $visited[$reqFile] = true;
+                    $queue[] = $reqFile;
+                }
+            }
+        }
+    }
+    $unwiredIntegrations = array_values(array_diff($dbIntegrationFiles, array_keys($reachedIntegrations)));
+    if ($missingRequiredFiles !== [] || $unwiredIntegrations !== [] || $missingStopPoints !== []) {
+        if ($missingRequiredFiles !== []) {
+            fwrite(STDERR, 'FAIL: Required PostgreSQL integration file(s) missing on disk: ' . implode(', ', $missingRequiredFiles) . "\n");
+        }
+        if ($unwiredIntegrations !== []) {
+            fwrite(STDERR, 'FAIL: PostgreSQL integration file(s) not required from tests/database/postgres_integration_test.php: ' . implode(', ', $unwiredIntegrations) . "\n");
+        }
+        if ($missingStopPoints !== []) {
+            fwrite(STDERR, "FAIL: Missing integration_only_after('<name>') stop point for: " . implode(', ', $missingStopPoints) . "\n");
+        }
+        exit(1);
+    }
 }
 
 function contract_fail(string $message): void

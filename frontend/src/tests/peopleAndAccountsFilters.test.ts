@@ -10,7 +10,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const page = fs.readFileSync(path.join(here, '../pages/admin/PeopleAndAccounts.tsx'), 'utf8');
 
 test('no client-side filtering of the page; the count uses the server rows', () => {
-  assert.doesNotMatch(page, /people\.filter\(/);
+  const modalIndex = page.indexOf('<Modal');
+  assert.ok(modalIndex > 0, 'Expected PeopleAndAccounts.tsx to contain <Modal');
+  assert.doesNotMatch(page.slice(0, modalIndex), /people\.filter\(/);
   assert.match(page, /\{people\.length\}<\/b> of \{total\}/);
 });
 

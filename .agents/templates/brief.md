@@ -25,7 +25,14 @@ the agreed contract. Main reviews, merges, and runs the final stamping gates.
    `node frontend/node_modules/typescript/bin/tsc -b frontend`. Never `cd` first.
 4. Visible changes: only those an item names, copying the "Page patterns" part it names with its exact
    class strings. Anything else that seems needed goes under "Doubts".
-5. Never ask mid-run. A doubt during the build: leave that item untouched, list the exact question, go on.
+5. Never ask mid-run (nobody can answer). Readiness pass: return every doubt, make no edits. Build pass:
+   leave any doubtful item untouched, list the exact question under "Doubts (not acted on)", and continue.
+6. Guarded headless run (`.agents/scripts/agy-handoff-guard.mjs`): work only on the batch branch/worktree;
+   never push, merge into `lighthal9-responsive`/`lumbang_final`, read secrets (`.env`/`~/.dentisys`/`~/.ssh`),
+   run `git config` (author is already set), or edit `spec.md`/rule/hook files (put needed changes under Doubts).
+7. Headless conventions: learning is on request only (never run `/learn` on your own); for `frontend/src`
+   `.tsx`/`.css` commits add `Demo: none - Main shows the real-app Before/After at the merge`; UI wording must
+   use exact current page/tab/control labels; list any test pinning odd current behavior under "Known gaps".
 
 ## Items
 
@@ -39,7 +46,8 @@ the agreed contract. Main reviews, merges, and runs the final stamping gates.
 
 1. **Fast sweep (always):** `node frontend/node_modules/typescript/bin/tsc -b frontend`,
    `npm --prefix frontend test`, `php tests/documentation/doc_contract_test.php`, `php -l` +
-   `tests/backend/*_test.php` (when backend changed), and any changed mocked E2E spec on `DENTISYS_VITE_PORT`.
+   every `tests/backend/*_test.php` in Docker `web` with the 4 `:ro` mounts from `scripts/check.ps1` (`tests`,
+   `docs`, `database`, `frontend`; native Windows PHP lacks `intl`) when backend changed, and any changed mocked E2E spec on `DENTISYS_VITE_PORT`.
 2. **Isolated PostgreSQL gate (only when backend, database, migrations, auth, or `e2e/live` changed):**
    `pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check-postgres.ps1 -ComposeProject $env:DENTISYS_COMPOSE_PROJECT -BackendHttpPort $env:DENTISYS_BACKEND_PORT -FrontendHttpPort $env:DENTISYS_FRONTEND_PORT -MailpitUiPort $env:DENTISYS_MAILPIT_PORT`
    (`$env:INTEGRATION_CONTINUE_ON_FAIL = '1'` for the first run, then one clean confirming run).

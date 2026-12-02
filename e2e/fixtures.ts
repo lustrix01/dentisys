@@ -44,14 +44,14 @@ const KNOWN_API_PATHS = new Set([
   '/api/auth/student/invitation', '/api/auth/student/activate', '/api/auth/development/mock-student-session',
   '/api/admin/faculty-invitations', '/api/admin/faculty-invitations/reissue', '/api/faculty/student-invitations', '/api/admin/dashboard/kpis', '/api/admin/retention/criteria',
   '/api/admin/academic-terms', '/api/admin/academic-terms/preview', '/api/admin/academic-terms/delete', '/api/admin/academic-terms/copy',
-  '/api/admin/retention/criteria', '/api/admin/audit-logs', '/api/admin/profile', '/api/admin/settings', '/api/admin/reports/summary',
+  '/api/admin/audit-logs', '/api/admin/profile', '/api/admin/settings', '/api/admin/reports/summary', '/api/admin/reports/attendance-sheet',
   '/api/secretary/invite', '/api/secretary/invitation', '/api/secretary/invitations', '/api/secretary/invitations/revoke',
   '/api/secretary/activate', '/api/secretary/dashboard/kpis', '/api/secretary/attendance', '/api/secretary/attendance/override',
   '/api/secretary/attendance/session', '/api/secretary/attendance/session/active', '/api/secretary/attendance/session/end',
   '/api/secretary/profile', '/api/secretary/settings',
   '/api/faculty/dashboard/kpis', '/api/faculty/students', '/api/faculty/assessments', '/api/faculty/assessments/delete',
   '/api/faculty/assessment-presets', '/api/faculty/assessment-presets/update', '/api/faculty/assessment-presets/delete',
-  '/api/faculty/scores', '/api/faculty/grades/compute', '/api/faculty/attendance', '/api/faculty/attendance/session', '/api/faculty/attendance/sessions',
+  '/api/faculty/scores', '/api/faculty/grades/compute', '/api/faculty/attendance', '/api/faculty/attendance/sheet', '/api/faculty/attendance/session', '/api/faculty/attendance/sessions',
   '/api/faculty/attendance/override', '/api/faculty/retention', '/api/faculty/retention/remedial',
   '/api/faculty/profile', '/api/faculty/settings', '/api/faculty/send-email', '/api/faculty/email-logs', '/api/faculty/reports/summary',
   '/api/faculty/classes', '/api/faculty/courses', '/api/faculty/classes/available-students', '/api/faculty/classes/enroll',
@@ -73,7 +73,7 @@ const GET_ONLY_API_PATHS = new Set([
   '/api/health', '/api/runtime-config', '/api/auth/me', '/api/auth/google/link/status', '/api/auth/faculty/invitation', '/api/auth/student/invitation', '/api/auth/mfa/settings', '/api/admin/faculty-invitations',
   '/api/admin/dashboard/kpis', '/api/admin/audit-logs', '/api/admin/reports/summary', '/api/secretary/invitation', '/api/secretary/invitations',
   '/api/secretary/dashboard/kpis', '/api/secretary/attendance', '/api/secretary/attendance/session/active', '/api/secretary/profile', '/api/secretary/settings',
-  '/api/secretary/activity', '/api/faculty/activity',
+  '/api/secretary/activity', '/api/faculty/activity', '/api/faculty/attendance-activity',
   '/api/faculty/dashboard/kpis', '/api/faculty/students', '/api/faculty/assessments',
   '/api/faculty/attendance', '/api/faculty/attendance/sessions', '/api/faculty/email-logs', '/api/faculty/reports/summary', '/api/faculty/courses', '/api/faculty/retention',
   '/api/faculty/classes/available-students',
@@ -87,12 +87,12 @@ const GET_ONLY_API_PATHS = new Set([
 ]);
 
 const MULTI_METHOD_API_PATHS = new Set([
-  '/api/admin/faculty-invitations',
+  '/api/admin/faculty-invitations', '/api/admin/rooms',
   '/api/admin/academic-terms', '/api/admin/retention/criteria', '/api/admin/profile', '/api/admin/settings',
-  '/api/secretary/profile', '/api/secretary/settings', '/api/faculty/scores', '/api/faculty/profile',
-  '/api/faculty/settings', '/api/faculty/classes', '/api/faculty/assessment-presets',
-  '/api/notifications', '/api/faculty/excused-requests', '/api/secretary/excused-requests',
-  '/api/faculty/attendance/sheet', '/api/admin/reports/attendance-sheet',
+  '/api/secretary/profile', '/api/secretary/settings', '/api/faculty/students', '/api/faculty/assessments',
+  '/api/faculty/scores', '/api/faculty/profile', '/api/faculty/settings', '/api/faculty/classes',
+  '/api/faculty/classes/auto-sessions', '/api/faculty/classes/grade-submission', '/api/faculty/assessment-presets',
+  '/api/student/profile', '/api/notifications', '/api/faculty/excused-requests', '/api/secretary/excused-requests',
 ]);
 
 function isKnownApiPath(pathname: string): boolean {
@@ -105,6 +105,7 @@ function isKnownApiRequest(pathname: string, method: string): boolean {
   if (!isKnownApiPath(pathname)) return false;
   if (/^\/api\/notifications(\/|$)/.test(pathname)) return method === 'GET' || method === 'POST';
   if (pathname === '/api/faculty/grading-config') return method === 'GET' || method === 'PUT';
+  if (pathname === '/api/student/biometrics' || pathname === '/api/student/biometric/profile') return method === 'GET' || method === 'DELETE';
   if (pathname === '/api/student/biometrics/revoke-request' || pathname === '/api/student/biometric/revoke-request') return method === 'POST' || method === 'DELETE';
   if (MULTI_METHOD_API_PATHS.has(pathname)) return method === 'GET' || method === 'POST';
   if (GET_ONLY_API_PATHS.has(pathname)) return method === 'GET';
