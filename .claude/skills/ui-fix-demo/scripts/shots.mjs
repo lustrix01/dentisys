@@ -88,7 +88,7 @@ for (const [k, list] of groups) {
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       // mock: [{url: glob, json: body}] answers an API call with a fixed body, for states the seed data cannot reach
       for (const m of t.mock ?? []) await page.route(m.url, route => route.fulfill({ json: m.json }));
-      await page.goto(t.route); await page.waitForLoadState('networkidle').catch(() => {});
+      await page.goto(t.route); await page.waitForLoadState('networkidle', { timeout: 2500 }).catch(() => {}); // polling pages never go idle
       await page.evaluate(([cls, on]) => document.documentElement.classList.toggle(cls, on), [APP.darkClass ?? 'dark', theme === 'dark']);
       await page.waitForTimeout(APP.settleMs ?? 900); // let colour transitions finish
       if (t.tab) { const tabRe = new RegExp('^\\s*' + t.tab), asTab = page.getByRole('tab', { name: tabRe }); await ((await asTab.count()) ? asTab : page.getByRole('button', { name: tabRe })).first().click(); await page.waitForTimeout(800); }

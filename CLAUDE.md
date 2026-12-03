@@ -20,7 +20,8 @@ Existing BOMs are committed in this repo (source files and `.env`); do not add m
 `.env`/JSON/YAML are highest risk because parsers may not strip a BOM.
 
 Guards: a `pre-commit` hook in `.githooks/` blocks commits that introduce BOM /
-UTF-16 / mojibake / invalid UTF-8 text, and a `PreToolUse` hook in
+UTF-16 / mojibake / invalid UTF-8 text and then runs `git diff --cached --check`
+(whitespace errors, conflict markers), and a `PreToolUse` hook in
 `.claude/settings.json` refuses the 5.1 write commands above before they run.
 After editing config files, `node .githooks/check-staged-encoding.mjs` verifies the
 staged content (run `git add` first).
@@ -63,7 +64,7 @@ row). The checks are defined in `AGENTS.md` "Validation".
 | A colleague's branch | `colleague-merge` skill. | as the skill says |
 | Whole-app user audit | `user-walkthrough-audit` skill. | as the skill says |
 | Release to demo, then production (a production hotfix too) | [docs/release-guide.md](docs/release-guide.md). | the scripts refuse a commit that has not passed the checks |
-| Workflow: skills, hooks, scripts and these instruction files | When a project skill or script falls short, fix it in the same task instead of working around it, test it once on a real case, and commit it as `chore(workflow)`. | `git diff --check` (the `pre-commit` hook runs the encoding check on every commit, but not `git diff --check`) |
+| Workflow: skills, hooks, scripts and these instruction files | When a project skill or script falls short, fix it in the same task instead of working around it, test it once on a real case, and commit it as `chore(workflow)`. | none beyond the `pre-commit` hook (encoding check and `git diff --cached --check` on every commit); run `git diff --check` yourself only before a commit can be made |
 
 ## Cross-agent lessons inbox
 
@@ -78,6 +79,11 @@ Owner ruling (2026-11-30): Neon owns `.agents/rules/` and `.agents/skills/`; Cla
   lines, and search every `.claude/` skill and agent for contradictions. A reject gets a
   one-line proof row in `## Verified rejects`. Then remove the entry from `## Pending`, and
   commit the changes as `chore(workflow)`.
+- A lesson, in either direction, passes 4 checks (Owner ruling 2026-12-02): (1) enforce it
+  in code, `.githooks/`, a script or a fast contract test before writing prose, and delete
+  the prose once a test enforces it; (2) a measurable quality or speed gain; (3) still true
+  on `HEAD` and specific to DentiSys (no fixed bugs, no generic SQL/React/Git basics);
+  (4) each added line prunes one it makes redundant.
 
 ## Running tests
 
