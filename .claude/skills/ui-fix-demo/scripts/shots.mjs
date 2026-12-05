@@ -109,10 +109,11 @@ for (const [k, list] of groups) {
         await l.nth(s.nth ?? 0).click(); await page.waitForTimeout(s.wait ?? 900);
       }
       if (t.click) { await page.locator('button', { hasText: new RegExp(t.click, 'i') }).filter({ visible: true }).first().click(); await page.waitForTimeout(800); }
-      // then: [[selector, value] (fill) | {click: regex} | {check: selector}, ...] after click, for flows that continue on the next page
+      // then: [[selector, value] (fill) | {click: regex} | {check: selector} | {css: selector}, ...] after click, for flows that continue on the next page
       for (const s of t.then ?? []) {
         if (Array.isArray(s)) await page.locator(s[0]).filter({ visible: true }).first().fill(s[1]);
         else if (s.check) await page.locator(s.check).filter({ visible: true }).first().check();
+        else if (s.css) await page.locator(s.css).filter({ visible: true }).last().click(); // a dialog button whose text a page button also has
         else await page.locator('button', { hasText: new RegExp(s.click, 'i') }).filter({ visible: true }).first().click();
         await page.waitForTimeout(800);
       }
