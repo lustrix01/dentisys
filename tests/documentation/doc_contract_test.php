@@ -302,6 +302,21 @@ foreach (contract_files($root, 'docs', '/\.md$/', ['docs/archive/']) as $relativ
     }
 }
 
+// Check 4: backlog item numbers are permanent, so a new item never reuses one (12.17 first took 12.16, 2026-12-05).
+// A "(... part)" line repeats its item's number on purpose; docs/archive/ records repeat ids and are not read.
+$backlogIds = [];
+foreach (preg_split('/\R/', (string) file_get_contents($root . '/docs/PRODUCT_BACKLOG.md')) as $i => $line) {
+    if (!preg_match('/^- \*\*(\d+\.\d+)\*\*(?! \([^)]*part\))/', $line, $m)) {
+        continue;
+    }
+    if (isset($backlogIds[$m[1]])) {
+        contract_fail("docs/PRODUCT_BACKLOG.md:" . ($i + 1) . " reuses item number {$m[1]} (first at line {$backlogIds[$m[1]]}): give the new item the next free number.");
+        $problems++;
+    } else {
+        $backlogIds[$m[1]] = $i + 1;
+    }
+}
+
 if ($problems > 0) {
     fwrite(STDERR, "FAIL: {$problems} documentation contract problem(s).\n");
     exit(1);
