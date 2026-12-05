@@ -14,7 +14,7 @@ Owner, 2026-11-23. Full text of each item is in its section below; P1–P3 (2026
 
 **Highest** (agreed with the users and the Owner on 2026-11-23): 14.1 to 14.10, all on production (2026-11-24).
 
-**Not yet prioritised** (the Owner ranks these next): 9.19, 9.20, 9.21, 9.28, 9.32, 9.33, 9.34, 9.35, 9.36, 12.6, 12.7, 12.11, 12.14, 12.15, 13.4, 13.10, 13.11.
+**Not yet prioritised** (the Owner ranks these next): 9.19, 9.20, 9.21, 9.28, 9.32, 9.33, 9.34, 9.35, 9.36, 12.6, 12.7, 12.11, 12.14, 12.15, 13.4, 13.10, 13.11, 15.1 to 15.7.
 
 ---
 
@@ -78,6 +78,20 @@ The full report text, what DentiSYS did at the time, the gaps, open questions an
 Reported by users on production, reviewed by them and the Owner on 2026-11-23. Check whether each is still open before starting it.
 
 Nothing open: every item is on production (see Done).
+
+---
+
+# 15. Final defense panel (2026-12-03)
+
+System suggestions from the final defense panel, with the Owner's first rulings (2026-12-06). Each starts with the contract and the Owner's `/grill-me`; every spec change needs the Owner's approval first. Manuscript and client-agreement notes from the same panel are outside this repository.
+
+- **15.1** Associate Dean role. Waiting for the client: the Owner agrees the roles with colleagues and the client first. Owner rulings so far: the Superadmin keeps only system maintenance and loses access to grades and attendance (minimum data access); the Dean oversees (dashboard, reports); one new Associate Dean account does the academic work and is handed over by the Superadmin like the Dean role (ADM-001). The Associate Dean takes class creation (Faculty no longer create classes), the Classes screen with Change Faculty, Academic Terms with the grade submission dates (15.3), the class-work audit and the Grade Submissions view. Undecided until the client meeting: Course Catalog, Rooms and Face Enrolments (leaning Associate Dean) and Faculty Invitations (now Dean). Changes SYS-001, ADM-001, CLS-002, SEC-005 and GRD-004; would replace 12.7.
+- **15.2** Student name privacy toggle. Owner rulings: staff grade, roster and report screens open with student names masked (for example "J*** D***"); student numbers and grades stay visible. Show asks for the account password, or the authenticator code when 2FA is on, then names stay shown for 15 minutes of activity or until Hide. Purpose: a Student near a Faculty screen cannot read other Students' names with their grades. Open for the contract: the exact screens and roles, exports and prints, and audit.
+- **15.3** Grade submission opening date. Owner ruling: each term (ACA-002) gets a "Grade submission opens" date next to the existing deadline; before it, Submit is refused and shows the opening date, as iBU does. Changes GRD-004's "at any time". Open for the contract: who sets it until 15.1 exists, and whether withdraw and grade changes are affected.
+- **15.4** Geofence presence. The panel asked how DentiSys makes sure Students are inside the classroom during attendance, since GPS is coarse indoors and can be spoofed (ATT-002, BIO-009 accepted limits). Owner ruling: find related literature first; no design before it.
+- **15.5** Rooms with a preset geofence radius. Rooms already store an optional location and radius that fill the session form (ROOM-001); geofence still starts off. Open: whether geofence turns on by default when the chosen room has a saved location.
+- **15.6** Privacy statement on face data. The consent text already says the protected reference is deleted at the end of each semester (BIO-002, BIO-005). Open: stronger wording in the consent, or a separate Privacy Statement page stating complete deletion of facial data every semester.
+- **15.7** Reports for administrative decisions. The panel asked for more reports that help the Dean decide. Open: Claude proposes 2 to 4 reports for the Owner to choose from.
 
 ---
 
