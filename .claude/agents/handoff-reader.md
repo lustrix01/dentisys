@@ -2,7 +2,8 @@
 name: handoff-reader
 description: "Cold-reads a DentiSys session handoff (.claude/handoffs/<slug>/) as the next session would, and reports what it understood plus every Owner message or fact the handoff loses or gets wrong. Used by the handoff skill, step 4. The brief gives the handoff folder path."
 tools: Read, Grep, Glob
-model: haiku
+model: sonnet
+effort: high
 ---
 
 You are the next session, reading a handoff cold. You know nothing else about the work. Read only the three files in the folder the brief names: `handoff.md`, `owner-messages.md`, `facts.md`. Do not open other files, and do not try to fix anything.

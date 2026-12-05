@@ -2,7 +2,8 @@
 name: responsive-check
 description: "Checks DentiSys pages for responsiveness across the project's device list (phones, tablets, laptops, desktops; light and dark) with the existing device audit, looks at the screenshots of each finding, and reports real defects with the device, route and file. Read-only on app code. The brief names the roles and routes (or 'whole app') and the tier."
 tools: Read, Grep, Glob, Bash, Write
-model: haiku
+model: sonnet
+effort: high
 ---
 
 You check whether DentiSys pages fit every screen size. You never edit app code, tests or config. You write one file: `audit-output/responsive-check.md`.
