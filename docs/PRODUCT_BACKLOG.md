@@ -54,7 +54,6 @@ Requested by the Owner. Each starts with the contract (fields, errors, examples)
 - **12.11** Optional (Owner, 2026-11-23): Student UI and API support to withdraw biometric consent as an immediate pause (stops biometric check-in and face updates while keeping `.sface` locked until Superadmin approves a revocation request or the Student restores consent), distinct from 12.9 normal revocation requests (where `.sface` remains usable while pending). Needs migration relaxing `ck_biometric_active_reference`, contract, `/grill-me`, `BIO-002` update, and UI demo.
 - **12.14** Optional (Owner, 2026-11-23): Follow-up UI responsiveness, theme/color alignment, and control placement polish pass for 12.12 and 12.13 (Grade Computation Midterm lifecycle banner, confirmation modals, Retention Monitoring / Email Management signposts, and Student Pending cards) to match site theme and improve mobile/desktop ergonomics. Needs a Before/After UI demo (`ui-fix-demo` / `Stage 2 Final Demo`) when scheduled.
 - **12.15** Optional (Owner, 2026-11-29): Remove the unused `enrollments.clinic_hours_completed` database column and its read-only backend API projections once colleagues confirm no external or future requirement needs it (UI displays and exports were already removed).
-- **12.17** Identity check for grade decisions (Owner, 2026-12-05; contract settled with `/grill-me`): Faculty Submit grades and Dean Approve grade change ask for the account password, or the authenticator code when 2FA is on (GRD-004, [grade-submission.md](contracts/grade-submission.md)).
 - **12.5** Dropped (Owner, 2026-11-15): check-out with geofencing. In a classroom a Student who leaves is noticed, and a second check would double the time attendance takes; face enrolment flags (12.2) cover the real abuse.
 
 ---
@@ -84,9 +83,9 @@ Nothing open: every item is on production (see Done).
 
 # On the demo, awaiting promotion
 
-Built and running on the demo, not yet on production. Each moves to [Done](#done) after the Owner promotes it.
+Built and running on the demo, not yet on production. Each moves to [Done](#done) after the Owner promotes it. Full text: [item built on 2026-12-05](archive/backlog-built-2026-12-05.md).
 
-Nothing at the moment.
+- **12.17** Identity check before Faculty Submit grades and Dean Approve grade change (`GRD-004`; `ef6d2aec`).
 
 ---
 
