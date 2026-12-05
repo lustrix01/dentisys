@@ -792,7 +792,7 @@ expect_same(409, $grgPendRemStatus, 'Q6: recording remedial attempt during pendi
 expect_same('Finish or discard the open grade change before recording a remedial result.', $gsMessage($grgPendRemBody), 'Q6: pending-batch remedial refusal matches contract');
 
 // Dean approves the grade change.
-[$grgDecideStatus] = integration_http_json('/api/admin/grade-change-requests/approve', $adminAccessToken, ['batchId' => $grgApproveBatchId]);
+[$grgDecideStatus] = integration_http_json('/api/admin/grade-change-requests/approve', $adminAccessToken, ['batchId' => $grgApproveBatchId, 'password' => $gsDeanPass]);
 expect_same(200, $grgDecideStatus, 'Q5: Dean approves grade change batch');
 
 $grgS1NotifsAfterAppr = $grgNotifRows($grgApprS1['userId'], 'remedial_assignment', $grgApprS1['enrollmentId']);

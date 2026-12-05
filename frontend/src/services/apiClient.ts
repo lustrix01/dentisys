@@ -2087,8 +2087,8 @@ const GRADE_SUBMISSION_PATHS: Record<GradeSubmissionAction, string> = {
   'pull-back': '/faculty/classes/grade-change/pull-back',
   discard: '/faculty/classes/grade-change/discard',
 };
-export function gradeSubmissionActionApi(action: GradeSubmissionAction, csId: number, reason?: string): Promise<GradeSubmissionState> {
-  return request('POST', GRADE_SUBMISSION_PATHS[action], reason === undefined ? { csId } : { csId, reason });
+export function gradeSubmissionActionApi(action: GradeSubmissionAction, csId: number, reason?: string, identity?: { password?: string; code?: string }): Promise<GradeSubmissionState> {
+  return request('POST', GRADE_SUBMISSION_PATHS[action], { csId, ...(reason === undefined ? {} : { reason }), ...identity });
 }
 export interface DeanGradeSubmissionRow { csId: number; courseCode: string; section: string; faculty: string; deadline: string | null; deadlineStatus: GradeDeadlineStatus; submittedAt: string | null }
 export function getDeanGradeSubmissionsApi(params: { termId?: number; courseId?: number; status?: GradeDeadlineStatus } = {}): Promise<{ term: { id: number; schoolYear: string; semester: string } | null; classes: DeanGradeSubmissionRow[]; lateFromEarlierTerms: number }> {
@@ -2110,8 +2110,8 @@ export interface DeanGradeChangeDetail {
 export function getDeanGradeChangeDetailApi(batchId: number): Promise<DeanGradeChangeDetail> {
   return request('GET', `/admin/grade-change-requests/detail?batchId=${batchId}`);
 }
-export function decideDeanGradeChangeApi(decision: 'approve' | 'reject', batchId: number, reason?: string): Promise<{ status: string; message: string }> {
-  return request('POST', `/admin/grade-change-requests/${decision}`, decision === 'reject' ? { batchId, reason } : { batchId });
+export function decideDeanGradeChangeApi(decision: 'approve' | 'reject', batchId: number, reason?: string, identity?: { password?: string; code?: string }): Promise<{ status: string; message: string }> {
+  return request('POST', `/admin/grade-change-requests/${decision}`, decision === 'reject' ? { batchId, reason } : { batchId, ...identity });
 }
 
 export function restoreClassApi(data: { csId: number }): Promise<{ status: string; message: string }> {

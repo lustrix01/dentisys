@@ -472,7 +472,7 @@ test('fresh grouped offering saves in the editor, recomputes from live scores, a
   // GRD-004 (12.12): Students see Final course grade and breakdowns once Faculty submits the class grades.
   const submitRes = await page.request.post('/api/faculty/classes/grade-submission', {
     headers: { ...facultyHeaders, 'Content-Type': 'application/json' },
-    data: { csId: Number(classId) },
+    data: { csId: Number(classId), password: facultyPassword },
   });
   expect(submitRes.ok(), await submitRes.text()).toBeTruthy();
 

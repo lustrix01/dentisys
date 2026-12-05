@@ -14,6 +14,7 @@ import { formatManilaWhen } from '../services/auditService';
 import { formatShortDate } from '../utils/sessionDate';
 import { requestConfirmation, showFeedback } from './FeedbackCenter';
 import { Modal } from './Modal';
+import { IdentityCheckDialog } from './IdentityCheckDialog';
 import { ExportMenu } from './ExportMenu';
 
 const SECONDARY = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border bg-white dark:bg-slate-900 font-bold text-xs whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
@@ -265,6 +266,7 @@ export const GradeSubmissionBanner: React.FC<{
 export const SubmitGradesButton: React.FC<{ classItem: FacultyClassItem; onChanged: () => void }> = ({ classItem, onChanged }) => {
   const { csId, courseCode, csName } = classItem;
   const [busy, setBusy] = useState(false);
+  const [identityOpen, setIdentityOpen] = useState(false);
 
   const submit = async () => {
     setBusy(true);
@@ -287,7 +289,7 @@ export const SubmitGradesButton: React.FC<{ classItem: FacultyClassItem; onChang
       }
       message += '\n\nSubmitted grades activate Retention Status and notify Remedial students in-app.';
       if (!(await requestConfirmation(message, 'Submit Grades', 'Submit'))) return;
-      await runAction('submit', csId, onChanged);
+      setIdentityOpen(true);
     } catch (err) {
       showFeedback(errorText(err), 'error');
     } finally {
@@ -296,15 +298,29 @@ export const SubmitGradesButton: React.FC<{ classItem: FacultyClassItem; onChang
   };
 
   return (
-    <button
-      type="button"
-      disabled={busy}
-      onClick={() => { void submit(); }}
-      className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-4 py-2.5 rounded-xl bg-clinical-600 hover:bg-clinical-700 text-white font-bold text-xs shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-    >
-      <Send className="w-4 h-4" aria-hidden="true" />
-      Submit grades
-    </button>
+    <>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => { void submit(); }}
+        className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-4 py-2.5 rounded-xl bg-clinical-600 hover:bg-clinical-700 text-white font-bold text-xs shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        <Send className="w-4 h-4" aria-hidden="true" />
+        Submit grades
+      </button>
+      <IdentityCheckDialog
+        open={identityOpen}
+        task={`submit the grades for ${courseCode} (${csName}).`}
+        submitLabel="Submit Grades"
+          tone="clinical"
+        onClose={() => setIdentityOpen(false)}
+        onSubmit={async proof => {
+          await gradeSubmissionActionApi('submit', csId, undefined, proof);
+          onChanged();
+          showFeedback(SUCCESS_TEXT.submit, 'success');
+        }}
+      />
+    </>
   );
 };
 

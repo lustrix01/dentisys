@@ -243,7 +243,7 @@ expect_true(
     'NTF-002 (2b) setup: attendance-only Student is in diff with unchanged grade'
 );
 
-expect_same(200, integration_http_json('/api/admin/grade-change-requests/approve', $adminAccessToken, ['batchId' => $nprAppBatchId])[0], 'NTF-002 (2b): Dean approves grade change');
+expect_same(200, integration_http_json('/api/admin/grade-change-requests/approve', $adminAccessToken, ['batchId' => $nprAppBatchId, 'password' => $gsDeanPass])[0], 'NTF-002 (2b): Dean approves grade change');
 expect_same(1, $nprNotifCount($nprGcChanged['userId'], 'grade_changed'), 'NTF-002 (2b): Student whose grade changed receives 1 grade_changed notice');
 expect_same(0, $nprNotifCount($nprGcAttOnly['userId'], 'grade_changed'), 'NTF-002 (2b): attendance-only Student whose grade did not change receives 0 grade_changed notices');
 expect_same(0, $nprNotifCount($nprGcUntouched['userId'], 'grade_changed'), 'NTF-002 (2b): untouched Student receives 0 grade_changed notices');

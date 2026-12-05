@@ -60,6 +60,10 @@ assert_audit_catalogue(
         'biometric_consent_granted', 'biometric_enrollment_expired', 'faculty_invited', 'student_update', 'system_settings_updated'], $dean) === [],
     'Security events, consent and deletions, people and settings are Dean-visible'
 );
+// GRD-004 identity check (12.17): a wrong password or authenticator code is a Dean-visible security alert.
+assert_audit_catalogue(isset(audit_catalogue()['identity_check_failed']) && audit_catalogue()['identity_check_failed'][0] === 'Identity check failed' && audit_catalogue()['identity_check_failed'][2] === true, 'identity_check_failed is in the catalogue as "Identity check failed" and is Dean-visible');
+assert_audit_catalogue(in_array('identity_check_failed', AUDIT_ATTENTION_CARDS['securityAlerts'], true), 'identity_check_failed counts in the securityAlerts attention card');
+assert_audit_catalogue(str_contains((string) file_get_contents(__DIR__ . '/../../backend/app/audit_catalogue.php'), "'refresh_reuse_detected','mfa_verification_failed','identity_check_failed'"), 'The Superadmin attention query counts identity_check_failed in securityAlerts');
 assert_audit_catalogue(audit_code_info('assessment_scores_saved')['area'] === 'Grading' && audit_code_info('profile_updated')['area'] === 'Sign-in & security', "A code's area is the contract section it is listed in");
 assert_audit_catalogue(
     audit_catalogue()['midterm_advisory_email_sent'][2] === false

@@ -368,8 +368,70 @@ test.describe('Grade release gates (Backlog 12.12 + 12.13)', () => {
     await expect(dialog).toContainText('Submitted grades activate Retention Status and notify Remedial students in-app.');
 
     await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
+    // GRD-004 identity check: the confirmation is followed by the Confirm It Is You dialog; nothing is sent before it.
+    const identity = page.getByRole('dialog');
+    await expect(identity.getByRole('heading', { name: 'Confirm It Is You' })).toBeVisible();
+    await expect(identity).toContainText('Enter your password to submit the grades for CLIN401 (A).');
+    expect(submitCalls).toEqual([]);
+    await identity.getByLabel('Password', { exact: true }).fill('Faculty123!');
+    await identity.getByRole('button', { name: 'Submit Grades', exact: true }).click();
     await expect.poll(() => submitCalls.length).toBe(1);
-    expect(submitCalls[0]).toEqual({ csId: 41 });
+    expect(submitCalls[0]).toEqual({ csId: 41, password: 'Faculty123!' });
+  });
+
+  /** Opens the Submit grades flow up to the identity dialog; the first POSTs answer with `failures`, then succeed. */
+  async function openIdentityDialog(page: Page, failures: { code: string; message: string; status: number }[], authenticator = false) {
+    const submitCalls: any[] = [];
+    await page.route('**/api/faculty/classes', route => route.fulfill(json({ status: 'ok', currentSchoolYear: '2026-2027', classes: [{ ...baseClass41, gradesSubmitted: false, gradeDeadlineStatus: 'not_submitted' }] })));
+    await page.route('**/api/faculty/grading-config**', route => route.fulfill(json({ status: 'ok', configuration: periodConfig })));
+    await page.route('**/api/faculty/classes/grade-submission**', route => {
+      if (route.request().method() === 'POST') {
+        submitCalls.push(route.request().postDataJSON());
+        const failure = failures.shift();
+        if (failure) return route.fulfill(json({ status: 'error', ...failure }, failure.status));
+        return route.fulfill(json({ status: 'submitted', deadlineStatus: 'submitted', deadline: null, submittedAt: '2026-12-01T09:00:00+08:00', graceUntil: '2099-12-02T09:00:00+08:00', missing: [], batch: null, retentionImpact: [] }));
+      }
+      return route.fulfill(json({ status: 'not_submitted', deadlineStatus: 'not_submitted', deadline: null, submittedAt: null, graceUntil: null, missing: [], batch: null, retentionImpact: [] }));
+    });
+    if (authenticator) {
+      await page.route('**/api/auth/mfa/settings', route => route.fulfill(json({ status: 'ok', two_factor: { enabled: true, authenticator_enabled: true, recovery_code_count: 8, trusted_device_count: 0 } })));
+    }
+    await signInFaculty(page);
+    await page.goto('/grades');
+    await page.getByRole('button', { name: 'Submit grades' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click();
+    const identity = page.getByRole('dialog');
+    await expect(identity.getByRole('heading', { name: 'Confirm It Is You' })).toBeVisible();
+    return { identity, submitCalls };
+  }
+
+  test('Submit grades: a wrong password shows the message, keeps the dialog open and clears the field', async ({ page }) => {
+    const { identity, submitCalls } = await openIdentityDialog(page, [{ status: 403, code: 'INVALID_PASSWORD', message: 'Incorrect password.' }]);
+    const field = identity.getByLabel('Password', { exact: true });
+    await field.fill('wrong-one');
+    await identity.getByRole('button', { name: 'Submit Grades', exact: true }).click();
+    await expect(identity.getByRole('alert')).toHaveText('Incorrect password.');
+    await expect(identity.getByRole('heading', { name: 'Confirm It Is You' })).toBeVisible();
+    await expect(field).toHaveValue('');
+    expect(submitCalls).toEqual([{ csId: 41, password: 'wrong-one' }]);
+  });
+
+  test('Submit grades: a rate-limited attempt shows the message and keeps the dialog open', async ({ page }) => {
+    const { identity } = await openIdentityDialog(page, [{ status: 429, code: 'RATE_LIMITED', message: 'Too many attempts. Wait 5 minutes, then try again.' }]);
+    await identity.getByLabel('Password', { exact: true }).fill('anything');
+    await identity.getByRole('button', { name: 'Submit Grades', exact: true }).click();
+    await expect(identity.getByRole('alert')).toHaveText('Too many attempts. Wait 5 minutes, then try again.');
+    await expect(identity.getByRole('heading', { name: 'Confirm It Is You' })).toBeVisible();
+  });
+
+  test('Submit grades with authenticator 2FA asks for the code and sends it', async ({ page }) => {
+    const { identity, submitCalls } = await openIdentityDialog(page, [], true);
+    await expect(identity).toContainText('Enter the current code from your authenticator app to submit the grades for CLIN401 (A).');
+    await expect(identity.getByLabel('Password', { exact: true })).toHaveCount(0);
+    await identity.getByLabel('Authenticator code').fill('654321');
+    await identity.getByRole('button', { name: 'Submit Grades', exact: true }).click();
+    await expect.poll(() => submitCalls.length).toBe(1);
+    expect(submitCalls[0]).toEqual({ csId: 41, code: '654321' });
   });
 
   test('Retention Monitoring & Email Management show /grades signpost banners and disable Remedial controls when unsubmitted or open grade change', async ({ page }) => {

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ChevronDown, ChevronRight, ClipboardCheck, FileClock, Filter as FilterIcon, Inbox, Search } from 'lucide-react';
 import { Card } from '../../components/Card';
 import { Modal } from '../../components/Modal';
+import { IdentityCheckDialog } from '../../components/IdentityCheckDialog';
 import Tabs from '../../components/Tabs';
 import { requestConfirmation } from '../../components/FeedbackCenter';
 import { useAuth } from '../../context/AuthContext';
@@ -75,6 +76,7 @@ export const GradeSubmissions: React.FC = () => {
   const [requestQuery, setRequestQuery] = useState('');
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [details, setDetails] = useState<Record<number, DeanGradeChangeDetail>>({});
+  const [approving, setApproving] = useState<DeanGradeChangeRequest | null>(null);
   const [rejecting, setRejecting] = useState<DeanGradeChangeRequest | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectReasonError, setRejectReasonError] = useState('');
@@ -125,16 +127,8 @@ export const GradeSubmissions: React.FC = () => {
       'Approve Grade Change',
       'Approve',
     )) return;
-    setBusy(true);
     setError(null);
-    try {
-      const response = await decideDeanGradeChangeApi('approve', request.batchId);
-      finishDecision(response.message);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the decision.');
-    } finally {
-      setBusy(false);
-    }
+    setApproving(request);
   };
 
   const reject = async () => {
@@ -393,6 +387,19 @@ export const GradeSubmissions: React.FC = () => {
           </div>
         </Card>
       )}
+
+      <IdentityCheckDialog
+        open={!!approving}
+        task={approving ? `approve the grade change for ${approving.courseCode} (${approving.section}).` : ''}
+        submitLabel="Approve"
+        tone="accent"
+        onClose={() => setApproving(null)}
+        onSubmit={async proof => {
+          if (!approving) return;
+          const response = await decideDeanGradeChangeApi('approve', approving.batchId, undefined, proof);
+          finishDecision(response.message);
+        }}
+      />
 
       <Modal isOpen={!!rejecting} onClose={() => { if (!busy) { setRejecting(null); setRejectReasonError(''); } }} title="Reject Grade Change" size="sm">
         <div className="space-y-4">

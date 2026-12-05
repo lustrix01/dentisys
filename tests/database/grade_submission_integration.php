@@ -26,7 +26,10 @@ $gsLogin = static fn(string $email): string => (string) (integration_http_json('
 $gsEmail = static fn(int $id): string => (string) $gsOne('SELECT login_email FROM user_accounts WHERE user_id = ?', [$id]);
 $gsPath = '/api/faculty/classes/grade-submission';
 $gsFacultyGet = static fn(int $csId, string $token): array => integration_http_get_json($gsPath . '?csId=' . $csId, $token);
-$gsSubmit = static fn(int $csId, string $token): array => integration_http_json($gsPath, $token, ['csId' => $csId]);
+// GRD-004 identity check (12.17): $gsSubmit sends the seeded account's password; $gsSubmitWith sends exactly the given extra fields.
+$gsSubmitWith = static fn(int $csId, string $token, array $extra): array => integration_http_json($gsPath, $token, ['csId' => $csId] + $extra);
+$gsSubmit = static fn(int $csId, string $token): array => $gsSubmitWith($csId, $token, ['password' => $saPass]);
+$gsDeanPass = $demoPasswords['admin@bicol-u.edu.ph'];
 $gsWithdraw = static fn(int $csId, string $token): array => integration_http_json($gsPath . '/withdraw', $token, ['csId' => $csId]);
 $gsAuditCount = static fn(string $action, ?int $csId = null): int => (int) $gsOne(
     'SELECT count(*) FROM audit_events WHERE action_code = ?' . ($csId === null ? '' : ' AND scope_cs_id = ?'),
@@ -149,6 +152,9 @@ $pdo->prepare("INSERT INTO attendance_sessions (cs_id, secretary_user_id, owner_
 expect_same(409, $gsOpenStatus, 'Submit: refused while a session of the class is open');
 expect_true(str_starts_with($gsMessage($gsOpenBody), 'End the open attendance session first.'), 'Submit: the open-session message (' . $gsMessage($gsOpenBody) . ')');
 expect_same(null, $gsColumns($gsG1)['grades_submitted_at'], 'Submit: the refused submit changed nothing');
+[$gsOpenNoValueStatus, $gsOpenNoValue] = $gsSubmitWith($gsG1, $gsTokenFa, []);
+expect_same(409, $gsOpenNoValueStatus, 'Identity check: an open session is refused with 409 before any password is asked');
+expect_true(str_starts_with($gsMessage($gsOpenNoValue), 'End the open attendance session first.') && ($gsOpenNoValue['code'] ?? '') !== 'PASSWORD_REQUIRED', 'Identity check: the open-session refusal is not PASSWORD_REQUIRED');
 $pdo->prepare("UPDATE attendance_sessions SET status = 'ended', ended_at = CURRENT_TIMESTAMP(6) WHERE session_code = ?")->execute(["GS-OPEN-{$gsTag}"]);
 
 // A scheduled session of G1 for the rule-5 check; booked on the day other suites open sessions.
@@ -173,6 +179,10 @@ expect_same($gsAuditBefore + 1, $gsAuditCount('grades_submitted', $gsG1), 'Submi
 [$gsAgainStatus, $gsAgain] = $gsSubmit($gsG1, $gsTokenFa);
 expect_same(409, $gsAgainStatus, 'Submit again: 409');
 expect_same('Grades are already submitted.', $gsMessage($gsAgain), 'Submit again: the message');
+[$gsAgainNoValueStatus, $gsAgainNoValue] = $gsSubmitWith($gsG1, $gsTokenFa, []);
+expect_same([409, 'Grades are already submitted.'], [$gsAgainNoValueStatus, $gsMessage($gsAgainNoValue)], 'Identity check: an already submitted class is refused with 409 before any password is asked');
+$gsSubmittedAudit = json_decode((string) $gsOne("SELECT after_state_json FROM audit_events WHERE action_code = 'grades_submitted' AND scope_cs_id = ? ORDER BY event_id DESC LIMIT 1", [$gsG1]), true);
+expect_same('password', $gsSubmittedAudit['stepUp'] ?? null, 'Identity check: the grades_submitted row records stepUp password');
 expect_same($gsAuditBefore + 1, $gsAuditCount('grades_submitted', $gsG1), 'Submit again: no second audit row');
 [, $gsReadAfter] = $gsFacultyGet($gsG1, $gsTokenFa);
 expect_same('submitted', $gsReadAfter['status'] ?? null, 'Read after submit: status is submitted');
@@ -307,6 +317,94 @@ expect_true(($gsListed2[$gsL1]['deadlineStatus'] ?? 'late') !== 'late', 'Dean li
 expect_same('submitted', $gsListed2[$gsL2]['deadlineStatus'] ?? null, 'Dean list: a submission before the new deadline is plain submitted');
 expect_same(200, integration_http_json('/api/admin/academic-terms', $superAccessToken, array_merge($gsTermPayload, ['id' => $gsTermId, 'gradeDeadline' => '2099-12-31']))[0], 'Deadline: saving the same date again is accepted');
 expect_same($gsDeadlineAudit + 1, $gsAuditCount('grade_deadline_changed'), 'Deadline: an unchanged deadline writes no new audit row');
+
+// ---- 10b. Identity check on Submit (backlog 12.17, GRD-004) ----
+$gsIdRows = static fn(int $csId): array => $gsRows("SELECT actor_user_id, event_status, module_code, target_type, target_id, description, reason, before_state_json, after_state_json FROM audit_events WHERE action_code = 'identity_check_failed' AND target_id = ? ORDER BY event_id", [(string) $csId]);
+$gsMaxNotification = static fn(): int => (int) $gsOne('SELECT COALESCE(MAX(notification_id), 0) FROM notifications');
+$gsErr = static fn(array $r): array => [$r[0], $r[1]['code'] ?? null, $gsMessage($r[1])];
+$gsMint = static function (int $userId) use ($pdo): string {
+    $mintConfig = app_config();
+    $pdo->beginTransaction();
+    $locked = auth_lock_user_for_session($pdo, $userId);
+    $session = auth_create_session($pdo, $locked, '127.0.0.1', 'Grade Submission Integration Test', null, new DateTimeImmutable('+1 hour', new DateTimeZone('UTC')));
+    $pdo->commit();
+    return auth_issue_access_token($locked, $session, config_key_bytes_at_least($mintConfig['jwt']['signing_key_b64'], 32, 'JWT_SIGNING_KEY'))['token'];
+};
+$gsStepUp = static fn(int $csId): ?string => (json_decode((string) $gsOne("SELECT after_state_json FROM audit_events WHERE action_code = 'grades_submitted' AND scope_cs_id = ? ORDER BY event_id DESC LIMIT 1", [$csId]), true) ?: [])['stepUp'] ?? null;
+
+// Password account: no value, wrong value, right value.
+$gsI1 = $gsMakeClass('I1');
+$gsNotesBefore = $gsMaxNotification();
+$gsSubmittedBefore = $gsAuditCount('grades_submitted', $gsI1);
+expect_same([403, 'PASSWORD_REQUIRED', 'Enter your password to continue.'], $gsErr($gsSubmitWith($gsI1, $gsTokenFa, [])), 'Identity check: submit without a password is 403 PASSWORD_REQUIRED');
+expect_same([403, 'PASSWORD_REQUIRED', 'Enter your password to continue.'], $gsErr($gsSubmitWith($gsI1, $gsTokenFa, ['password' => ''])), 'Identity check: an empty password is 403 PASSWORD_REQUIRED');
+expect_same(0, count($gsIdRows($gsI1)), 'Identity check: a missing password writes no identity_check_failed row');
+$gsWrong = "Wrong-{$gsTag}-Pw9!";
+expect_same([403, 'INVALID_PASSWORD', 'Incorrect password.'], $gsErr($gsSubmitWith($gsI1, $gsTokenFa, ['password' => $gsWrong])), 'Identity check: a wrong password is 403 INVALID_PASSWORD');
+expect_same(null, $gsColumns($gsI1)['grades_submitted_at'], 'Identity check: a failed submit leaves grades_submitted_at NULL');
+expect_same($gsSubmittedBefore, $gsAuditCount('grades_submitted', $gsI1), 'Identity check: a failed submit writes no grades_submitted row');
+expect_same($gsNotesBefore, $gsMaxNotification(), 'Identity check: a failed submit creates no notification');
+$gsFailRows = $gsIdRows($gsI1);
+expect_same(1, count($gsFailRows), 'Identity check: one wrong password writes one identity_check_failed row');
+$gsFailRow = $gsFailRows[0] ?? [];
+$gsFailAfter = json_decode((string) ($gsFailRow['after_state_json'] ?? ''), true) ?: [];
+expect_same(['Failed', 'grading', 'class_section', (string) $gsI1, $gsFa], [$gsFailRow['event_status'] ?? null, $gsFailRow['module_code'] ?? null, $gsFailRow['target_type'] ?? null, $gsFailRow['target_id'] ?? null, (int) ($gsFailRow['actor_user_id'] ?? 0)], 'Identity check: the failed row is Failed, grading, class_section, the class and the actor');
+expect_same(['action' => 'submit_grades', 'csId' => $gsI1, 'kind' => 'password'], array_intersect_key($gsFailAfter, array_flip(['action', 'csId', 'kind'])), 'Identity check: the failed row records action, csId and kind password');
+expect_true(is_string($gsFailAfter['class'] ?? null) && $gsFailAfter['class'] !== '', 'Identity check: the failed row names the class');
+expect_true(!str_contains(json_encode($gsFailRow), $gsWrong) && !str_contains(json_encode($gsFailRow), $saPass), 'Identity check: the typed password appears nowhere in the failed row');
+expect_same(0, (int) $gsOne("SELECT count(*) FROM audit_events WHERE description LIKE ? OR COALESCE(reason, '') LIKE ? OR COALESCE(after_state_json::text, '') LIKE ? OR COALESCE(before_state_json::text, '') LIKE ?", array_fill(0, 4, '%' . $gsWrong . '%')),'Identity check: no audit row at all carries the typed password');
+[$gsRightStatus, $gsRight] = $gsSubmitWith($gsI1, $gsTokenFa, ['password' => $saPass]);
+expect_same(200, $gsRightStatus, 'Identity check: the right password submits (' . json_encode($gsRight) . ')');
+expect_same('password', $gsStepUp($gsI1), 'Identity check: the grades_submitted row records stepUp password');
+expect_same(1, count($gsIdRows($gsI1)), 'Identity check: a right password writes no failed row');
+$gsOtherPass = $gsSubmitWith($gsI1, $gsTokenFa, ['password' => $saPass]);
+expect_same(409, $gsOtherPass[0], 'Identity check: a second submit is still 409 (refusals come first)');
+// Withdraw needs no password.
+expect_same(200, $gsWithdraw($gsI1, $gsTokenFa)[0], 'Identity check: withdraw needs no password');
+
+// Authenticator account: password alone is not enough; the current code works once; recovery codes are refused.
+$gsMfa = $createMfaFixture($pdo, $config, "gs-mfa-{$gsTag}@bicol-u.edu.ph");
+$gsMfaToken = $gsMint($gsMfa['user_id']);
+$gsI2 = $gsMakeClass('I2', $gsMfa['user_id']);
+$gsI3 = $gsMakeClass('I3', $gsMfa['user_id']);
+$gsMfaNotes = $gsMaxNotification();
+$gsTotp = static fn(int $offset = 0): string => mfa_compute_totp($gsMfa['secret'], intdiv(time(), 30) + $offset)['code'];
+expect_same([403, 'TWO_FACTOR_REQUIRED', 'Enter your current authenticator code to continue.'], $gsErr($gsSubmitWith($gsI2, $gsMfaToken, [])), 'Identity check: a 2FA account without a code is 403 TWO_FACTOR_REQUIRED');
+expect_same([403, 'TWO_FACTOR_REQUIRED', 'Enter your current authenticator code to continue.'], $gsErr($gsSubmitWith($gsI2, $gsMfaToken, ['password' => 'GoogleMfaPass1!'])), 'Identity check: a 2FA account sending only its password is 403 TWO_FACTOR_REQUIRED');
+expect_same(0, count($gsIdRows($gsI2)), 'Identity check: the 2FA missing-code refusals write no row');
+$gsBadCode = $gsTotp(10);
+expect_same([403, 'INVALID_TWO_FACTOR_CODE', 'Invalid or already used authenticator code.'], $gsErr($gsSubmitWith($gsI2, $gsMfaToken, ['code' => $gsBadCode])), 'Identity check: a wrong authenticator code is 403 INVALID_TWO_FACTOR_CODE');
+expect_same([403, 'INVALID_TWO_FACTOR_CODE', 'Invalid or already used authenticator code.'], $gsErr($gsSubmitWith($gsI2, $gsMfaToken, ['code' => $gsMfa['recovery_code']])), 'Identity check: a recovery code is refused');
+expect_same(null, $gsColumns($gsI2)['grades_submitted_at'], 'Identity check: failed 2FA submits leave grades_submitted_at NULL');
+expect_same($gsMfaNotes, $gsMaxNotification(), 'Identity check: failed 2FA submits create no notification');
+$gsMfaFails = $gsIdRows($gsI2);
+expect_same(2, count($gsMfaFails), 'Identity check: each wrong code and recovery code writes one failed row');
+$gsMfaAfter = json_decode((string) ($gsMfaFails[0]['after_state_json'] ?? ''), true) ?: [];
+expect_same(['action' => 'submit_grades', 'csId' => $gsI2, 'kind' => 'totp'], array_intersect_key($gsMfaAfter, array_flip(['action', 'csId', 'kind'])), 'Identity check: the 2FA failed row records kind totp');
+expect_same(['action', 'class', 'csId', 'kind'], (static function (array $a): array { $k = array_keys($a); sort($k); return $k; })($gsMfaAfter), 'Identity check: the failed row holds no typed value, only action, class, csId and kind');
+expect_true(!str_contains(json_encode($gsMfaFails[1] ?? []), (string) $gsMfa['recovery_code']), 'Identity check: the typed recovery code appears nowhere in its failed row');
+$gsGoodCode = $gsTotp(0); // the current window only (backlog 9.36)
+[$gsTotpStatus, $gsTotpBody] = $gsSubmitWith($gsI2, $gsMfaToken, ['code' => $gsGoodCode]);
+expect_same(200, $gsTotpStatus, 'Identity check: the current authenticator code submits (' . json_encode($gsTotpBody) . ')');
+expect_same('totp', $gsStepUp($gsI2), 'Identity check: the grades_submitted row records stepUp totp');
+expect_same([403, 'INVALID_TWO_FACTOR_CODE', 'Invalid or already used authenticator code.'], $gsErr($gsSubmitWith($gsI3, $gsMfaToken, ['code' => $gsGoodCode])), 'Identity check: the same code reused on another class is refused');
+expect_same(null, $gsColumns($gsI3)['grades_submitted_at'], 'Identity check: the reused-code submit changed nothing');
+
+// Rate limit: 10 requests carrying a value per user per 5 minutes; missing-value requests do not count.
+$gsRl = $saAccount("gs-rl-{$gsTag}@bicol-u.edu.ph", 'faculty', "Gs Limit {$gsLetters}");
+$gsRlToken = $gsLogin($gsEmail($gsRl));
+$gsRlClass = $gsMakeClass('RL', $gsRl);
+for ($gsI = 0; $gsI < 3; $gsI++) {
+    $gsSubmitWith($gsRlClass, $gsRlToken, []);
+}
+$gsRlStatuses = [];
+for ($gsI = 0; $gsI < 10; $gsI++) {
+    $gsRlStatuses[] = $gsErr($gsSubmitWith($gsRlClass, $gsRlToken, ['password' => "Nope-{$gsTag}-{$gsI}"]))[1];
+}
+expect_same(array_fill(0, 10, 'INVALID_PASSWORD'), $gsRlStatuses, 'Rate limit: ten wrong passwords are all answered INVALID_PASSWORD (missing-value requests did not count)');
+expect_same([429, 'RATE_LIMITED', 'Too many attempts. Wait 5 minutes, then try again.'], $gsErr($gsSubmitWith($gsRlClass, $gsRlToken, ['password' => $saPass])), 'Rate limit: the eleventh request with a value is 429 RATE_LIMITED, even with the right password');
+expect_same(null, $gsColumns($gsRlClass)['grades_submitted_at'], 'Rate limit: the limited submit changed nothing');
+expect_same(10, count($gsIdRows($gsRlClass)), 'Rate limit: the 429 writes no identity_check_failed row');
 
 // ---- 11. Fallback when academic_terms has no row for the current term (9.30) ----
 $gsFbClass = $gsMakeClass('FB');

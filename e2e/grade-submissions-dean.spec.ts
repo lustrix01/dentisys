@@ -27,7 +27,7 @@ const submissions = {
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 // Routes registered here win over the fixtures' catch-all because Playwright tries the latest route first.
-async function mockGradeApi(page: Page) {
+async function mockGradeApi(page: Page, approveFailures: { status: number; code: string; message: string }[] = []) {
   const calls: { path: string; body: any }[] = [];
   let pending = true;
   await page.route('**/api/admin/grade-submissions**', route => route.fulfill(json(submissions)));
@@ -36,6 +36,8 @@ async function mockGradeApi(page: Page) {
     const method = route.request().method();
     if (method === 'POST') {
       calls.push({ path: url.pathname, body: route.request().postDataJSON() });
+      const failure = url.pathname.endsWith('/approve') ? approveFailures.shift() : undefined;
+      if (failure) return route.fulfill(json({ status: 'error', code: failure.code, message: failure.message }, failure.status));
       pending = false;
       return route.fulfill(json({ status: 'ok', message: url.pathname.endsWith('/approve') ? 'Grade change approved.' : 'Grade change rejected.' }));
     }
@@ -115,9 +117,53 @@ test('Dean approves a grade change after a confirmation', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true }).click();
+  // GRD-004 identity check: the confirmation is followed by the Confirm It Is You dialog.
+  const identity = page.getByRole('dialog');
+  await expect(identity.getByRole('heading', { name: 'Confirm It Is You' })).toBeVisible();
+  await expect(identity).toContainText('Enter your password to approve the grade change for DENT 101 (A).');
+  expect(calls).toEqual([]);
+  await identity.getByLabel('Password', { exact: true }).fill('Admin123!');
+  await identity.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(page.getByText('Grade change approved.')).toBeVisible();
-  expect(calls).toEqual([{ path: '/api/admin/grade-change-requests/approve', body: { batchId: 7 } }]);
+  expect(calls).toEqual([{ path: '/api/admin/grade-change-requests/approve', body: { batchId: 7, password: 'Admin123!' } }]);
   await expect(page.getByText('Nothing waiting for you.')).toBeVisible();
+});
+
+test('Dean approve: a wrong password shows the message, keeps the dialog open and clears the field', async ({ page }) => {
+  const calls = await mockGradeApi(page, [{ status: 403, code: 'INVALID_PASSWORD', message: 'Incorrect password.' }]);
+  await signInAs(page, 'admin');
+  await page.goto('/admin/grade-submissions?tab=changes');
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true }).click();
+  const identity = page.getByRole('dialog');
+  const field = identity.getByLabel('Password', { exact: true });
+  await field.fill('not-the-password');
+  await identity.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(identity.getByRole('alert')).toHaveText('Incorrect password.');
+  await expect(identity.getByRole('heading', { name: 'Confirm It Is You' })).toBeVisible();
+  await expect(field).toHaveValue('');
+  expect(calls).toEqual([{ path: '/api/admin/grade-change-requests/approve', body: { batchId: 7, password: 'not-the-password' } }]);
+  // The request is still waiting; a retry with the right password goes through.
+  await field.fill('Admin123!');
+  await identity.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(page.getByText('Grade change approved.')).toBeVisible();
+  expect(calls[1]).toEqual({ path: '/api/admin/grade-change-requests/approve', body: { batchId: 7, password: 'Admin123!' } });
+});
+
+test('Dean approve with authenticator 2FA asks for the code and sends it', async ({ page }) => {
+  const calls = await mockGradeApi(page);
+  await page.route('**/api/auth/mfa/settings', route => route.fulfill(json({ status: 'ok', two_factor: { enabled: true, authenticator_enabled: true, recovery_code_count: 8, trusted_device_count: 0 } })));
+  await signInAs(page, 'admin');
+  await page.goto('/admin/grade-submissions?tab=changes');
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true }).click();
+  const identity = page.getByRole('dialog');
+  await expect(identity).toContainText('Enter the current code from your authenticator app to approve the grade change for DENT 101 (A).');
+  await expect(identity.getByLabel('Password', { exact: true })).toHaveCount(0);
+  await identity.getByLabel('Authenticator code').fill('123456');
+  await identity.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(page.getByText('Grade change approved.')).toBeVisible();
+  expect(calls).toEqual([{ path: '/api/admin/grade-change-requests/approve', body: { batchId: 7, code: '123456' } }]);
 });
 
 test('Superadmin sees Grade Submissions read-only, without Approve or Reject', async ({ page }) => {

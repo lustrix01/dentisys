@@ -4654,7 +4654,7 @@ expect_same(1, (int) $archiveNoticeCount->fetchColumn(), 'Restoring a cancelled 
 [$archiveNotArchivedStatus, $archiveNotArchivedBody] = integration_http_json('/api/faculty/classes/restore', $generatedFacultyAccessToken, ['csId' => $archiveIds['C']]);
 expect_same([409, 'This class is not archived.'], [$archiveNotArchivedStatus, $archiveNotArchivedBody['message'] ?? null], 'Restore needs an archived class');
 
-expect_same(200, integration_http_json('/api/faculty/classes/grade-submission', $generatedFacultyAccessToken, ['csId' => $archiveIds['F']])[0], 'Archive fixture: the grades are submitted before archiving as Finished (GRD-004)');
+expect_same(200, integration_http_json('/api/faculty/classes/grade-submission', $generatedFacultyAccessToken, ['csId' => $archiveIds['F'], 'password' => $newResetPassword])[0], 'Archive fixture: the grades are submitted before archiving as Finished (GRD-004)');
 [$archiveFinishStatus] = $archiveClass($archiveIds['F'], 'finished');
 expect_same(200, $archiveFinishStatus, 'Faculty can archive a class as Finished');
 expect_same(true, $archiveStudentVisible($archiveIds['F']), 'A finished class stays visible to the Student');

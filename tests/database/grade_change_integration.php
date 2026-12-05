@@ -146,7 +146,9 @@ $gdStudentLogStatus = static function (int $recordId, string $token): ?string {
 };
 $gdRequests = static fn(string $state, string $token): array => integration_http_get_json('/api/admin/grade-change-requests?state=' . $state, $token);
 $gdDetail = static fn(int $batchId, string $token): array => integration_http_get_json('/api/admin/grade-change-requests/detail?batchId=' . $batchId, $token);
-$gdDecide = static fn(string $action, int $batchId, string $token, array $extra = []): array => integration_http_json('/api/admin/grade-change-requests/' . $action, $token, ['batchId' => $batchId] + $extra);
+// GRD-004 identity check (12.17): approve sends the Dean's password unless $extra says otherwise; $gdDecideRaw sends exactly $extra.
+$gdDecideRaw = static fn(string $action, int $batchId, string $token, array $extra = []): array => integration_http_json('/api/admin/grade-change-requests/' . $action, $token, ['batchId' => $batchId] + $extra);
+$gdDecide = static fn(string $action, int $batchId, string $token, array $extra = []): array => $gdDecideRaw($action, $batchId, $token, $extra + ($action === 'approve' ? ['password' => $gsDeanPass] : []));
 
 // ======== Flow A: open, draft, send, pull back, Dean views, reject ========
 $gdA = $gdFixture('A');
@@ -333,6 +335,23 @@ expect_same($gdBBefore, $gdGradeDb($gdBS1['enrollmentId']), 'Approve setup: the 
 $gdBApproveAudit = $gsAuditCount('grade_change_approved', $gdBCs);
 $gdBFacultyNotes = $gdNotes($gdFa);
 $gdBFacultyMail = $gdMail($gdFa);
+// Identity check (12.17): no value / wrong password change nothing; Reject needs no password.
+$gdIdFailsBefore = $gsAuditCount('identity_check_failed');
+$gdDeanErr = static fn(array $r): array => [$r[0], $r[1]['code'] ?? null, $gsMessage($r[1])];
+expect_same([403, 'PASSWORD_REQUIRED', 'Enter your password to continue.'], $gdDeanErr($gdDecideRaw('approve', $gdBBatchId, $adminAccessToken)), 'Identity check: Dean approve without a password is 403 PASSWORD_REQUIRED');
+expect_same($gdIdFailsBefore, $gsAuditCount('identity_check_failed'), 'Identity check: the missing-password approve writes no failed row');
+$gdWrongPass = "Wrong-{$gdTag}-Pw9!";
+expect_same([403, 'INVALID_PASSWORD', 'Incorrect password.'], $gdDeanErr($gdDecideRaw('approve', $gdBBatchId, $adminAccessToken, ['password' => $gdWrongPass])), 'Identity check: Dean approve with a wrong password is 403 INVALID_PASSWORD');
+expect_same('pending', (string) ($gdBatchRow($gdBBatchId)['status'] ?? ''), 'Identity check: the refused approvals left the batch pending');
+expect_same($gdBBefore, $gdGradeDb($gdBS1['enrollmentId']), 'Identity check: the refused approvals changed no grade');
+expect_same($gdBApproveAudit, $gsAuditCount('grade_change_approved', $gdBCs), 'Identity check: the refused approvals wrote no grade_change_approved row');
+expect_same($gdBFacultyNotes, $gdNotes($gdFa), 'Identity check: the refused approvals sent no notification');
+$gdFailRow = $gsRows("SELECT event_status, module_code, target_type, target_id, description, reason, after_state_json, before_state_json FROM audit_events WHERE action_code = 'identity_check_failed' AND target_id = ?", [(string) $gdBCs]);
+expect_same(1, count($gdFailRow), 'Identity check: a wrong Dean password writes one identity_check_failed row');
+$gdFailAfter = json_decode((string) ($gdFailRow[0]['after_state_json'] ?? ''), true) ?: [];
+expect_same(['Failed', 'grading', 'class_section'], [$gdFailRow[0]['event_status'] ?? null, $gdFailRow[0]['module_code'] ?? null, $gdFailRow[0]['target_type'] ?? null], 'Identity check: the Dean failed row is Failed, grading, class_section');
+expect_same(['action' => 'approve_grade_change', 'csId' => $gdBCs, 'kind' => 'password'], array_intersect_key($gdFailAfter, array_flip(['action', 'csId', 'kind'])), 'Identity check: the Dean failed row records action, csId and kind');
+expect_true(!str_contains(json_encode($gdFailRow[0]), $gdWrongPass), 'Identity check: the typed password appears nowhere in the Dean failed row');
 [$gdApproveStatus, $gdApprove] = $gdDecide('approve', $gdBBatchId, $adminAccessToken);
 expect_same(200, $gdApproveStatus, 'Approve: 200 (' . json_encode($gdApprove) . ')');
 expect_same('ok', $gdApprove['status'] ?? null, 'Approve: status ok');
@@ -352,6 +371,8 @@ expect_same('approved', $gdBRead['batch']['status'] ?? null, 'Approve: the Facul
 expect_true(is_string($gdBRead['batch']['decidedAt'] ?? null), 'Approve: the Faculty read carries the approval date');
 expect_same(409, $gdSave($gdBExam, $gdBS1['studentId'], 55.0, $gdTokenFa)[0], 'Approve: the class is locked again');
 expect_same($gdBApproveAudit + 1, $gsAuditCount('grade_change_approved', $gdBCs), 'Approve: one grade_change_approved audit row');
+$gdApprovedAudit = json_decode((string) ($gsRows("SELECT after_state_json FROM audit_events WHERE action_code = 'grade_change_approved' AND scope_cs_id = ? ORDER BY event_id DESC LIMIT 1", [$gdBCs])[0]['after_state_json'] ?? ''), true) ?: [];
+expect_same('password', $gdApprovedAudit['stepUp'] ?? null, 'Identity check: the grade_change_approved row records stepUp password');
 expect_true($gdNotes($gdFa) >= $gdBFacultyNotes + 1, 'Approve: the Faculty member gets an in-app notification');
 expect_true($gdMail($gdFa) >= $gdBFacultyMail + 1, 'Approve: the Faculty member gets an email in the outbox');
 [$gdAgainStatus, $gdAgain] = $gdDecide('approve', $gdBBatchId, $adminAccessToken);
@@ -367,6 +388,8 @@ expect_same(200, $gdSave($gdBExam, $gdBS1['studentId'], 50.0, $gdTokenFa)[0], 'R
 $gdRaceBatch = (int) ($gdRaceSent['batch']['batchId'] ?? 0);
 expect_true($gdRaceBatch > 0 && $gdRaceBatch !== $gdBBatchId, 'Race setup: the new batch has its own id');
 expect_same(200, $gdPullBack($gdBCs, $gdTokenFa)[0], 'Race setup: the Faculty pull it back');
+expect_same(409, $gdDecideRaw('approve', $gdRaceBatch, $adminAccessToken)[0], 'Identity check: approving a pulled-back request is 409 before any password is asked');
+expect_same(404, $gdDecideRaw('approve', 999999999, $adminAccessToken)[0], 'Identity check: approving an unknown request is 404 before any password is asked');
 [$gdRaceStatus, $gdRace] = $gdDecide('approve', $gdRaceBatch, $adminAccessToken);
 expect_same(409, $gdRaceStatus, 'Race: the Dean approve of a pulled-back request is 409');
 expect_same('This request was pulled back by the Faculty.', $gsMessage($gdRace), 'Race: the message');

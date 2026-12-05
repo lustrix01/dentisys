@@ -25,7 +25,7 @@ test.afterEach(async ({ request }) => {
   const archived = await request.post('/api/faculty/classes/archive', { headers, data: { csId: Number(csId), reason: 'cancelled' } });
   if (!archived.ok()) {
     // Classes with a pending remedial can only be archived as Finished (CLS-003), which requires submitted grades (GRD-004).
-    await request.post('/api/faculty/classes/grade-submission', { headers, data: { csId: Number(csId) } });
+    await request.post('/api/faculty/classes/grade-submission', { headers, data: { csId: Number(csId), password: facultyPassword } });
     await request.post('/api/faculty/classes/archive', { headers, data: { csId: Number(csId), reason: 'finished' } });
   }
 });
@@ -120,6 +120,10 @@ test('Faculty submit a class, see it view-only, and withdraw it', async ({ page 
   await expect(dialog).toContainText('Unscored');
   await expect(dialog).not.toContainText('Scored, Live (');
   await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
+  // GRD-004 identity check (12.17): the password dialog follows the confirmation.
+  await expect(dialog.getByRole('heading', { name: 'Confirm It Is You' })).toBeVisible();
+  await dialog.getByLabel('Password', { exact: true }).fill(facultyPassword);
+  await dialog.getByRole('button', { name: 'Submit Grades', exact: true }).click();
 
   // After: emerald banner with the withdraw window, view-only (no Scores tab), no Submit button.
   const banner = main.getByRole('status').filter({ hasText: 'Submitted. You can withdraw until' });
@@ -315,6 +319,10 @@ test('Faculty publish Midterm advisory, update after score edits, and submit wit
   await expect(dialog).toContainText('Clear, Live');
   await expect(dialog).toContainText('Remedial');
   await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
+  // GRD-004 identity check (12.17): the password dialog follows the confirmation.
+  await expect(dialog.getByRole('heading', { name: 'Confirm It Is You' })).toBeVisible();
+  await dialog.getByLabel('Password', { exact: true }).fill(facultyPassword);
+  await dialog.getByRole('button', { name: 'Submit Grades', exact: true }).click();
 
   const submittedBanner = main.getByRole('status').filter({ hasText: 'Submitted. You can withdraw until' });
   await expect(submittedBanner).toBeVisible();

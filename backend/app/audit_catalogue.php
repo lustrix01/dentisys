@@ -21,7 +21,7 @@ const AUDIT_PAGE_SIZE = 50;
 // Dean attention cards: each card counts, and filters to, exactly these codes.
 const AUDIT_ATTENTION_CARDS = [
     'failedSignIns' => ['login_failed', 'google_login_denied'],
-    'securityAlerts' => ['refresh_reuse_detected', 'mfa_verification_failed'],
+    'securityAlerts' => ['refresh_reuse_detected', 'mfa_verification_failed', 'identity_check_failed'],
     'mfaTurnedOff' => ['mfa_revoked', 'mfa_reset_by_dean'],
 ];
 const AUDIT_TIMEZONE = 'Asia/Manila';
@@ -58,6 +58,7 @@ function audit_catalogue(): array
         'mfa_verification_success' => ['2FA code accepted', $S, false, true],
         'mfa_recovery_success' => ['Recovery code used', $S, false, true],
         'mfa_verification_failed' => ['Wrong 2FA or recovery code', $S, true, true],
+        'identity_check_failed' => ['Identity check failed', $S, true, true],
         'mfa_recovery_codes_regenerated' => ['Recovery codes regenerated', $S, true, false],
         'mfa_revoked' => ['2FA turned off', $S, true, false],
         'trusted_device_remembered' => ['Device remembered', $S, true, false],
@@ -493,13 +494,13 @@ function audit_read_entries(PDO $pdo, array $viewer, array $p): array
     }
     if ($role === 'superadmin') {
         // Attention cards: same date range, every overview failure/alert (not narrowed by the other filters).
-        $attWhere = array_merge(["e.action_code IN ('login_failed','google_login_denied','refresh_reuse_detected','mfa_verification_failed','mfa_revoked','mfa_reset_by_dean')"], $dateWhere);
+        $attWhere = array_merge(["e.action_code IN ('login_failed','google_login_denied','refresh_reuse_detected','mfa_verification_failed','identity_check_failed','mfa_revoked','mfa_reset_by_dean')"], $dateWhere);
         $att = $pdo->prepare('SELECT e.action_code, COUNT(*) FROM audit_events e WHERE ' . implode(' AND ', $attWhere) . ' GROUP BY 1');
         $att->execute($dateParams);
         $c = $att->fetchAll(PDO::FETCH_KEY_PAIR);
         $result['attention'] = [
             'failedSignIns' => (int) ($c['login_failed'] ?? 0) + (int) ($c['google_login_denied'] ?? 0),
-            'securityAlerts' => (int) ($c['refresh_reuse_detected'] ?? 0) + (int) ($c['mfa_verification_failed'] ?? 0),
+            'securityAlerts' => (int) ($c['refresh_reuse_detected'] ?? 0) + (int) ($c['mfa_verification_failed'] ?? 0) + (int) ($c['identity_check_failed'] ?? 0),
             'mfaTurnedOff' => (int) ($c['mfa_revoked'] ?? 0) + (int) ($c['mfa_reset_by_dean'] ?? 0),
         ];
     }

@@ -83,7 +83,7 @@ Faculty (own classes only; others 403):
 | GET | `/api/faculty/classes/grade-submission` | `csId` | `{status, deadlineStatus, deadline, submittedAt, graceUntil, missing:[{name, studentNumber, missingCount}], retentionImpact, midterm, batch:{batchId, status, reason, sentAt, decidedAt, decisionReason}\|null}`; `batch` is the open (`draft`/`pending`) batch, else the latest batch when it is `approved` or `rejected` since the latest submission |
 | POST | `/api/faculty/classes/midterm-advisory/publish` | `{csId}` | same object (`midterm.published = true`, `dirty = false`) |
 | POST | `/api/faculty/classes/midterm-advisory/unpublish` | `{csId}` | same object (`midterm.published = false`) |
-| POST | `/api/faculty/classes/grade-submission` | `{csId}` | same object |
+| POST | `/api/faculty/classes/grade-submission` | `{csId, password}` or `{csId, code}` (identity check) | same object |
 | POST | `/api/faculty/classes/grade-submission/withdraw` | `{csId}` | same object |
 | POST | `/api/faculty/classes/grade-change` | `{csId}` | same object (batch in `draft`) |
 | POST | `/api/faculty/classes/grade-change/send` | `{csId, reason}` | same object (batch `pending`) |
@@ -97,7 +97,7 @@ Dean (decides) and Superadmin (read-only GETs; POSTs 403):
 | GET | `/api/admin/grade-submissions` | `termId` (default current term), `courseId`, `status` | `{classes:[{csId, courseCode, section, faculty, deadline, deadlineStatus, submittedAt}], lateFromEarlierTerms}` |
 | GET | `/api/admin/grade-change-requests` | `state=pending\|decided` | `{requests:[{batchId, csId, courseCode, section, faculty, reason, sentAt, status, studentCount}], pendingCount}` |
 | GET | `/api/admin/grade-change-requests/detail` | `batchId` | `{request, students:[{name, studentNumber, oldGrade, newGrade, changes:[{kind:"score"\|"attendance"\|"assessment", label, old, new}]}]}` |
-| POST | `/api/admin/grade-change-requests/approve` | `{batchId}` | `{status:"ok", message}` |
+| POST | `/api/admin/grade-change-requests/approve` | `{batchId, password}` or `{batchId, code}` (identity check) | `{status:"ok", message}` |
 | POST | `/api/admin/grade-change-requests/reject` | `{batchId, reason}` | `{status:"ok", message}` |
 
 The deadline is one more field, `gradeDeadline`, on the existing `/api/admin/academic-terms` save.
@@ -115,7 +115,11 @@ Errors (409 unless stated):
 - "Change at least one score before sending." (Send with no changed student)
 - "Send or discard the grade change first." (archive)
 - "This request was pulled back by the Faculty." / "Only a pending request can be decided."
+- 403 (identity check, backlog 12.17): `PASSWORD_REQUIRED` "Enter your password to continue." · `TWO_FACTOR_REQUIRED` "Enter your current authenticator code to continue." · `INVALID_PASSWORD` "Incorrect password." · `INVALID_TWO_FACTOR_CODE` "Invalid or already used authenticator code."
+- 429 `RATE_LIMITED`: "Too many attempts. Wait 5 minutes, then try again."
 - 422: "Give a reason of at least 8 characters." · "The deadline must be on or after the term end (<date>)."
+
+Identity check (backlog 12.17, Owner 2026-12-05): Submit and Approve need the account password, or only the current 6-digit authenticator code when authenticator 2FA is on; recovery codes are refused. It runs after the refusals above and before any change, on every request (no grace window). Limit: 10 requests that carry a password or code per user per 5 minutes; no account lock.
 
 Example:
 
@@ -133,11 +137,11 @@ POST /api/faculty/classes/grade-change/send
 
 ## Audit
 
-`grades_submitted`, `grades_withdrawn`, `grade_change_sent`, `grade_change_pulled_back`, `grade_change_discarded`, `grade_change_approved`, `grade_change_rejected` (with reason), `grade_deadline_changed`; area Grading. Draft edits are audited as usual (scores, assessments, attendance; Owner 2026-11-21), except the automatic grade recompute rows; the decided batch also keeps old → new values.
+`grades_submitted`, `grades_withdrawn`, `grade_change_sent`, `grade_change_pulled_back`, `grade_change_discarded`, `grade_change_approved`, `grade_change_rejected` (with reason), `grade_deadline_changed`; area Grading. `grades_submitted` and `grade_change_approved` record `stepUp` (`password` or `totp`); each wrong password or code writes `identity_check_failed` (Failed; action, class and kind, never the value; no email). Draft edits are audited as usual (scores, assessments, attendance; Owner 2026-11-21), except the automatic grade recompute rows; the decided batch also keeps old → new values.
 
 ## Screens (parts confirmed in the ui-fix-demo Stage 1 demo, approved 2026-11-21: https://claude.ai/artifact/M9dwYpjY5NLAXW6gS4hUX3)
 
-- Faculty class: status chip on the class card (`Not submitted`, `Midterm published`, `Late`, `Submitted`, `Submitted late`, `Grade change draft`, `Awaiting Dean approval`); pre-submit Midterm advisory lifecycle in the class picker's `Midterm advisory ▾` menu (`Publish Midterm advisory` / `Update advisory` / `Unpublish` in `periods` mode); banner per state (Q5, Q22): in grace "Submitted. You can withdraw until <date, time>." + Withdraw; submitted "Grades submitted on <date>." + Request grade change; draft "Grade change draft. Edit scores, then send for Dean approval." + Send for Dean approval / Discard; pending "Sent for Dean approval on <date>." + Pull back; rejected "Grade change rejected: <reason>." + Request grade change; approved "Grades submitted on <date>. Grade change approved on <date>." + Request another grade change, until the next grade change opens. Submit confirmation lists missing scores and Remedial/Irregular reenrollment impact. Grade Weights shows the weights-locked message (rule 4). See [grade-release-gates.md](grade-release-gates.md) for the Retention Monitoring and Email Management signpost banners.
+- Faculty class: status chip on the class card (`Not submitted`, `Midterm published`, `Late`, `Submitted`, `Submitted late`, `Grade change draft`, `Awaiting Dean approval`); pre-submit Midterm advisory lifecycle in the class picker's `Midterm advisory ▾` menu (`Publish Midterm advisory` / `Update advisory` / `Unpublish` in `periods` mode); banner per state (Q5, Q22): in grace "Submitted. You can withdraw until <date, time>." + Withdraw; submitted "Grades submitted on <date>." + Request grade change; draft "Grade change draft. Edit scores, then send for Dean approval." + Send for Dean approval / Discard; pending "Sent for Dean approval on <date>." + Pull back; rejected "Grade change rejected: <reason>." + Request grade change; approved "Grades submitted on <date>. Grade change approved on <date>." + Request another grade change, until the next grade change opens. Submit confirmation lists missing scores and Remedial/Irregular reenrollment impact, then the Confirm It Is You dialog asks for the password or authenticator code (also after the Dean's Approve confirmation). Grade Weights shows the weights-locked message (rule 4). See [grade-release-gates.md](grade-release-gates.md) for the Retention Monitoring and Email Management signpost banners.
 - Dean: sidebar item "Grade Submissions" with a pending count badge; tabs, filter bar and table copy the Attendance Monitoring Secretary requests tab; batch rows expand to their changes.
 - Superadmin: same page in Superadmin mode, without Approve / Reject.
 
