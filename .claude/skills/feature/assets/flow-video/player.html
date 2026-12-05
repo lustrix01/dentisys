@@ -1,0 +1,44 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dentisys-demo" content="behaviour"><title>Submit Flow Comparison</title>
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--fg:#0f172a;--mut:#64748b;--line:#cbd5e1;--new:#15803d;--newbg:#dcfce7;--pill:#e2e8f0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1220;--card:#111a2e;--fg:#e2e8f0;--mut:#94a3b8;--line:#334155;--new:#4ade80;--newbg:#14532d;--pill:#1e293b}}
+:root[data-theme="dark"]{--bg:#0b1220;--card:#111a2e;--fg:#e2e8f0;--mut:#94a3b8;--line:#334155;--new:#4ade80;--newbg:#14532d;--pill:#1e293b}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1500px;margin:0 auto;padding:20px 16px}h1{font-size:20px;margin:0 0 4px}p{color:var(--mut);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.pane{min-width:0}.pane+.pane{border-left:3px solid var(--line)}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.head b{font-size:14px}.pill{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--pill);white-space:nowrap}
+.pill.new{background:var(--newbg);color:var(--new)}.pill.done{background:var(--fg);color:var(--card)}
+video{display:block;width:100%;aspect-ratio:960/760;background:#000;transition:opacity .3s}video.dim{opacity:.55}
+.bar{display:flex;gap:8px;align-items:center;margin-top:12px}button{font:inherit;font-weight:700;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+@media (max-width:760px){.grid{grid-template-columns:1fr}.pane+.pane{border-left:0;border-top:3px solid var(--line)}}
+</style></head><body><main>
+<h1>Submit grades: current flow vs new flow (12.17)</h1>
+<p>Both start on the same screen and click <b>Submit grades</b> at the same moment. The current flow finishes after the confirmation and freezes; the new flow adds <b>Confirm It Is You</b>. Real local app; the final submit answer is faked so no grades were changed.</p>
+<div class="grid">
+ <div class="pane"><div class="head"><b>Current flow (1 step)</b><span class="pill" id="pb">Start</span></div><video id="vb" src="before.webm" muted playsinline preload="auto"></video></div>
+ <div class="pane"><div class="head"><b>New flow (2 steps)</b><span class="pill" id="pa">Start</span></div><video id="va" src="after.webm" muted playsinline preload="auto"></video></div>
+</div>
+<div class="bar"><button id="pp">Pause</button><button id="rp">Replay</button><input id="sc" type="range" min="0" step="0.05" value="0" style="flex:1;max-width:480px" aria-label="Scrub"><span style="color:var(--mut)" id="t">0.0 s</span></div>
+</main><script>
+const MA={"zero":7.033,"confirm":9.071,"identity":11.758,"done":16.263,"end":18.914}, MB={"zero":6.874,"confirm":8.919,"done":12.464,"end":15.145}, HOLD=2.5;
+const va=document.getElementById('va'), vb=document.getElementById('vb'), pa=document.getElementById('pa'), pb=document.getElementById('pb');
+const lenA=MA.end-MA.zero, lenB=MB.end-MB.zero;
+let t=0, last=null, playing=true;
+function pill(el,txt,cls){el.textContent=txt;el.className='pill'+(cls?' '+cls:'');}
+function step(m,tt,two,el){const at=k=>m[k]-m.zero;
+ if(tt<at('confirm'))return pill(el,'Start');
+ if(two&&tt>=at('identity')&&tt<at('done'))return pill(el,'Step 2 of 2 · New','new');
+ if(tt<at('done'))return pill(el,two?'Step 1 of 2':'Step 1 of 1');
+ pill(el,'Done','done');}
+function seek(v,m,tt,len){const maxT=Number.isFinite(v.duration)?Math.max(0,v.duration-0.05):Infinity;const want=Math.min(m.zero+Math.min(tt,len),maxT);if(tt>=len){if(!v.paused)v.pause();if(Math.abs(v.currentTime-want)>.05)v.currentTime=want;v.classList.toggle('dim',v===vb&&tt<lenA);return;}
+ v.classList.remove('dim');if(v.paused&&playing)v.play().catch(()=>{});if(Math.abs(v.currentTime-want)>(playing?.25:.03))v.currentTime=want;}
+function frame(now){if(last!=null&&playing)t+=(now-last)/1000;last=now;
+ if(t>Math.max(lenA,lenB)+HOLD)t=0;
+ seek(va,MA,t,lenA);seek(vb,MB,t,lenB);step(MA,t,true,pa);step(MB,t,false,pb);
+ document.getElementById('t').textContent=t.toFixed(1)+' s';sc.max=(Math.max(lenA,lenB)+HOLD).toFixed(2);if(document.activeElement!==sc)sc.value=t;requestAnimationFrame(frame);}
+const sc=document.getElementById('sc');sc.oninput=()=>{t=+sc.value;};document.getElementById('rp').onclick=()=>{t=0;};document.getElementById('pp').onclick=e=>{playing=!playing;e.target.textContent=playing?'Pause':'Play';if(!playing){va.pause();vb.pause();}};
+Promise.all([va,vb].map(v=>new Promise(r=>v.readyState>0?r():v.addEventListener('loadedmetadata',r,{once:true})))).then(()=>requestAnimationFrame(frame));
+</script></body></html>
