@@ -346,10 +346,11 @@ expect_same('pending', (string) ($gdBatchRow($gdBBatchId)['status'] ?? ''), 'Ide
 expect_same($gdBBefore, $gdGradeDb($gdBS1['enrollmentId']), 'Identity check: the refused approvals changed no grade');
 expect_same($gdBApproveAudit, $gsAuditCount('grade_change_approved', $gdBCs), 'Identity check: the refused approvals wrote no grade_change_approved row');
 expect_same($gdBFacultyNotes, $gdNotes($gdFa), 'Identity check: the refused approvals sent no notification');
-$gdFailRow = $gsRows("SELECT event_status, module_code, target_type, target_id, description, reason, after_state_json, before_state_json FROM audit_events WHERE action_code = 'identity_check_failed' AND target_id = ?", [(string) $gdBCs]);
+$gdFailRow = $gsRows("SELECT event_status, module_code, target_type, target_id, scope_cs_id, description, reason, after_state_json, before_state_json FROM audit_events WHERE action_code = 'identity_check_failed' AND target_id = ?", [(string) $gdBCs]);
 expect_same(1, count($gdFailRow), 'Identity check: a wrong Dean password writes one identity_check_failed row');
 $gdFailAfter = json_decode((string) ($gdFailRow[0]['after_state_json'] ?? ''), true) ?: [];
 expect_same(['Failed', 'grading', 'class_section'], [$gdFailRow[0]['event_status'] ?? null, $gdFailRow[0]['module_code'] ?? null, $gdFailRow[0]['target_type'] ?? null], 'Identity check: the Dean failed row is Failed, grading, class_section');
+expect_same($gdBCs, (int) ($gdFailRow[0]['scope_cs_id'] ?? 0), 'Identity check: the Dean failed row sets scope_cs_id to the class');
 expect_same(['action' => 'approve_grade_change', 'csId' => $gdBCs, 'kind' => 'password'], array_intersect_key($gdFailAfter, array_flip(['action', 'csId', 'kind'])), 'Identity check: the Dean failed row records action, csId and kind');
 expect_true(!str_contains(json_encode($gdFailRow[0]), $gdWrongPass), 'Identity check: the typed password appears nowhere in the Dean failed row');
 [$gdApproveStatus, $gdApprove] = $gdDecide('approve', $gdBBatchId, $adminAccessToken);

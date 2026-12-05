@@ -319,7 +319,7 @@ expect_same(200, integration_http_json('/api/admin/academic-terms', $superAccess
 expect_same($gsDeadlineAudit + 1, $gsAuditCount('grade_deadline_changed'), 'Deadline: an unchanged deadline writes no new audit row');
 
 // ---- 10b. Identity check on Submit (backlog 12.17, GRD-004) ----
-$gsIdRows = static fn(int $csId): array => $gsRows("SELECT actor_user_id, event_status, module_code, target_type, target_id, description, reason, before_state_json, after_state_json FROM audit_events WHERE action_code = 'identity_check_failed' AND target_id = ? ORDER BY event_id", [(string) $csId]);
+$gsIdRows = static fn(int $csId): array => $gsRows("SELECT actor_user_id, event_status, module_code, target_type, target_id, scope_cs_id, description, reason, before_state_json, after_state_json FROM audit_events WHERE action_code = 'identity_check_failed' AND target_id = ? ORDER BY event_id", [(string) $csId]);
 $gsMaxNotification = static fn(): int => (int) $gsOne('SELECT COALESCE(MAX(notification_id), 0) FROM notifications');
 $gsErr = static fn(array $r): array => [$r[0], $r[1]['code'] ?? null, $gsMessage($r[1])];
 $gsMint = static function (int $userId) use ($pdo): string {
@@ -349,6 +349,7 @@ expect_same(1, count($gsFailRows), 'Identity check: one wrong password writes on
 $gsFailRow = $gsFailRows[0] ?? [];
 $gsFailAfter = json_decode((string) ($gsFailRow['after_state_json'] ?? ''), true) ?: [];
 expect_same(['Failed', 'grading', 'class_section', (string) $gsI1, $gsFa], [$gsFailRow['event_status'] ?? null, $gsFailRow['module_code'] ?? null, $gsFailRow['target_type'] ?? null, $gsFailRow['target_id'] ?? null, (int) ($gsFailRow['actor_user_id'] ?? 0)], 'Identity check: the failed row is Failed, grading, class_section, the class and the actor');
+expect_same($gsI1, (int) ($gsFailRow['scope_cs_id'] ?? 0), 'Identity check: the failed row sets scope_cs_id to the class');
 expect_same(['action' => 'submit_grades', 'csId' => $gsI1, 'kind' => 'password'], array_intersect_key($gsFailAfter, array_flip(['action', 'csId', 'kind'])), 'Identity check: the failed row records action, csId and kind password');
 expect_true(is_string($gsFailAfter['class'] ?? null) && $gsFailAfter['class'] !== '', 'Identity check: the failed row names the class');
 expect_true(!str_contains(json_encode($gsFailRow), $gsWrong) && !str_contains(json_encode($gsFailRow), $saPass), 'Identity check: the typed password appears nowhere in the failed row');
@@ -394,6 +395,10 @@ expect_same(null, $gsColumns($gsI3)['grades_submitted_at'], 'Identity check: the
 $gsRl = $saAccount("gs-rl-{$gsTag}@bicol-u.edu.ph", 'faculty', "Gs Limit {$gsLetters}");
 $gsRlToken = $gsLogin($gsEmail($gsRl));
 $gsRlClass = $gsMakeClass('RL', $gsRl);
+for ($gsI = 0; $gsI < 11; $gsI++) {
+    expect_same(200, $gsSubmitWith($gsRlClass, $gsRlToken, ['password' => $saPass])[0], "Rate limit: valid submit #{$gsI} is not rate-limited");
+    expect_same(200, $gsWithdraw($gsRlClass, $gsRlToken)[0], "Rate limit: withdraw after valid submit #{$gsI}");
+}
 for ($gsI = 0; $gsI < 3; $gsI++) {
     $gsSubmitWith($gsRlClass, $gsRlToken, []);
 }

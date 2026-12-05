@@ -312,7 +312,7 @@ export const SubmitGradesButton: React.FC<{ classItem: FacultyClassItem; onChang
         open={identityOpen}
         task={`submit the grades for ${courseCode} (${csName}).`}
         submitLabel="Submit Grades"
-          tone="clinical"
+        tone="clinical"
         onClose={() => setIdentityOpen(false)}
         onSubmit={async proof => {
           await gradeSubmissionActionApi('submit', csId, undefined, proof);

@@ -105,6 +105,7 @@ $lookups = ['class' => [5 => 'DENT 101-A'], 'assessment' => [], 'student' => [],
 assert_audit_catalogue(audit_row_record($row(['target_type' => 'assessment', 'target_id' => '42']), $lookups, null, null) === 'Assessment #42', 'An old row with a missing target falls back to "<Target type> #<id>"');
 assert_audit_catalogue(audit_row_record($row(['target_type' => 'class_section', 'target_id' => '5']), $lookups, null, null) === 'DENT 101-A', 'A class record reads as its name');
 assert_audit_catalogue(audit_row_record($row(['action_code' => 'login_success', 'target_type' => 'user_account', 'target_id' => '2']), $lookups, null, null) === '—', 'Sign-in rows have no record');
+assert_audit_catalogue(audit_row_record($row(['action_code' => 'identity_check_failed', 'target_type' => 'class_section', 'target_id' => '5', 'scope_cs_id' => 5]), $lookups, null, null) === 'DENT 101-A', 'Failed identity checks show the class name in Record');
 
 $scores = $row(['action_code' => 'assessment_scores_saved']);
 $after = ['changes' => [['studentId' => '1', 'studentNumber' => '1-1', 'studentName' => 'Ann', 'assessment' => 'Quiz 2', 'field' => 'remarks', 'before' => null, 'after' => 'good']],

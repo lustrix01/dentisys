@@ -119,7 +119,7 @@ Errors (409 unless stated):
 - 429 `RATE_LIMITED`: "Too many attempts. Wait 5 minutes, then try again."
 - 422: "Give a reason of at least 8 characters." · "The deadline must be on or after the term end (<date>)."
 
-Identity check (backlog 12.17, Owner 2026-12-05): Submit and Approve need the account password, or only the current 6-digit authenticator code when authenticator 2FA is on; recovery codes are refused. It runs after the refusals above and before any change, on every request (no grace window). Limit: 10 requests that carry a password or code per user per 5 minutes; no account lock.
+Identity check (backlog 12.17, Owner 2026-12-05): Submit and Approve need the account password, or only the current 6-digit authenticator code when authenticator 2FA is on; recovery codes are refused. It runs after the refusals above and before any change, on every request (no grace window). Limit: 10 wrong attempts per user per 5 minutes; no account lock.
 
 Example:
 

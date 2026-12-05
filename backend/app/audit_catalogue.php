@@ -740,10 +740,10 @@ function audit_row_change_text(array $r, ?array $before, ?array $after, array $c
 /** "Record" column: a readable name, or "<Target type> #<id>" when the target is gone or the row is old (R13). */
 function audit_row_record(array $r, array $lk, ?array $before, ?array $after): string
 {
-    if (audit_code_info((string) $r['action_code'])['isSignIn']) {
+    $type = (string) $r['target_type'];
+    if (audit_code_info((string) $r['action_code'])['isSignIn'] && $type !== 'class_section') {
         return '—'; // the account itself is the Who
     }
-    $type = (string) $r['target_type'];
     $id = (string) $r['target_id'];
     $key = ctype_digit($id) ? (int) $id : 0;
     $class = static fn(?int $cs): ?string => $cs !== null && isset($lk['class'][$cs]) ? $lk['class'][$cs] : null;

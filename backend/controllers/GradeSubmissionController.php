@@ -20,8 +20,8 @@ final class GradeIdentityCheckException extends RuntimeException
 /**
  * GRD-004 identity check for Faculty "Submit grades" and the Dean's "Approve grade change": the account password,
  * or the current authenticator code when the account has authenticator 2FA (recovery codes are refused). Runs inside
- * the caller's transaction; returns 'password' or 'totp'. Only a request carrying the expected value counts toward
- * the 10 attempts per 5 minutes.
+ * the caller's transaction; returns 'password' or 'totp'. Only wrong attempts count toward the 10 attempts per
+ * 5 minutes.
  */
 function grade_identity_check(PDO $pdo, array $config, int $userId, array $data): string
 {
@@ -42,9 +42,10 @@ function grade_identity_check(PDO $pdo, array $config, int $userId, array $data)
             : new GradeIdentityCheckException('Enter your password to continue.', 403, 'PASSWORD_REQUIRED');
     }
 
+    $rateStorage = ['dir' => $config['rate_limit']['storage_dir']];
+    $userScope = bin2hex(hash('sha256', 'user:' . $userId, true));
     try {
-        $userScope = bin2hex(hash('sha256', 'user:' . $userId, true));
-        rate_limit_check(['dir' => $config['rate_limit']['storage_dir']], $userScope, 'post_grade_identity_check', 300, 10);
+        rate_limit_assert_not_blocked($rateStorage, $userScope, 'post_grade_identity_check', 300, 10);
     } catch (RateLimitException) {
         throw new GradeIdentityCheckException('Too many attempts. Wait 5 minutes, then try again.', 429, 'RATE_LIMITED');
     }
@@ -53,15 +54,25 @@ function grade_identity_check(PDO $pdo, array $config, int $userId, array $data)
         try {
             mfa_require_step_up($pdo, $config, $userId, is_string($value) ? $value : 'invalid-code');
         } catch (MfaException) {
+            try {
+                rate_limit_record_login_failure($rateStorage, $userScope, 'post_grade_identity_check', 300, 10, 300);
+            } catch (RateLimitException) {
+            }
             throw new GradeIdentityCheckException('Invalid or already used authenticator code.', 403, 'INVALID_TWO_FACTOR_CODE', 'totp');
         }
+        rate_limit_clear($rateStorage, $userScope, 'post_grade_identity_check');
         return 'totp';
     }
     $hashStmt = $pdo->prepare('SELECT password_hash FROM user_accounts WHERE user_id = ?');
     $hashStmt->execute([$userId]);
     if (!is_string($value) || !password_verify_user_password($value, (string) $hashStmt->fetchColumn())) {
+        try {
+            rate_limit_record_login_failure($rateStorage, $userScope, 'post_grade_identity_check', 300, 10, 300);
+        } catch (RateLimitException) {
+        }
         throw new GradeIdentityCheckException('Incorrect password.', 403, 'INVALID_PASSWORD', 'password');
     }
+    rate_limit_clear($rateStorage, $userScope, 'post_grade_identity_check');
     return 'password';
 }
 
@@ -79,7 +90,7 @@ function grade_identity_check_fail(PDO $pdo, array $config, array $authCtx, Grad
             $doing = $action === 'submit_grades' ? 'submitting the grades of' : 'approving the grade change of';
             audit_record_action($pdo, $config, $authCtx, 'grading', 'identity_check_failed', 'class_section', (string) $csId,
                 "Wrong {$what} when {$doing} {$label}.",
-                ['event_status' => 'Failed', 'reason' => 'Wrong ' . $what, 'after' => ['action' => $action, 'csId' => $csId, 'class' => $label, 'kind' => $e->wrongKind]]);
+                ['scope_cs_id' => $csId, 'event_status' => 'Failed', 'reason' => 'Wrong ' . $what, 'after' => ['action' => $action, 'csId' => $csId, 'class' => $label, 'kind' => $e->wrongKind]]);
             $pdo->commit();
         } catch (\Throwable $auditError) {
             if ($pdo->inTransaction()) { $pdo->rollBack(); }
@@ -879,7 +890,6 @@ function grade_change_admin_handle(string $action): void
 
         $csId = (int) $row['cs_id'];
         grade_submission_class_row($pdo, $csId, true);
-        $students = grade_change_diff($pdo, $row);
         $now = attendance_session_now_utc();
         $label = $row['course_code'] . ' (' . $row['cs_name'] . ')';
         $approve = $action === 'approve';
@@ -890,6 +900,9 @@ function grade_change_admin_handle(string $action): void
                 grade_identity_check_fail($pdo, $config, $authCtx, $identityError, 'approve_grade_change', $csId, $label);
                 return;
             }
+        }
+        $students = grade_change_diff($pdo, $row);
+        if ($approve) {
             $draftResults = json_decode((string) $row['draft_results'], true) ?: [];
             $draftEnrollmentIds = array_values(array_filter(array_map('intval', array_keys($draftResults)), static fn(int $id): bool => $id > 0));
             $preApprovalGrades = [];

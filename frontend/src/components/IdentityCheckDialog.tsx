@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { Modal } from './Modal';
 import { getMfaSettingsApi } from '../services/apiClient';
@@ -29,6 +29,7 @@ export function IdentityCheckDialog({ open, task, submitLabel, tone, onClose, on
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -43,9 +44,17 @@ export function IdentityCheckDialog({ open, task, submitLabel, tone, onClose, on
     return () => { active = false; };
   }, [open]);
 
+  useEffect(() => {
+    if (open && kind !== null) {
+      inputRef.current?.focus();
+    }
+  }, [open, kind]);
+
+  const canSubmit = !busy && (kind === 'code' ? value.length === 6 : kind === 'password' && value.length > 0);
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (busy || !kind || !value) return;
+    if (!canSubmit) return;
     setBusy(true);
     setError('');
     try {
@@ -57,6 +66,7 @@ export function IdentityCheckDialog({ open, task, submitLabel, tone, onClose, on
       if (apiError?.code === 'PASSWORD_REQUIRED') setKind('password');
       setValue('');
       setError(apiError?.message || 'Something went wrong.');
+      inputRef.current?.focus();
     } finally {
       setBusy(false);
     }
@@ -65,13 +75,18 @@ export function IdentityCheckDialog({ open, task, submitLabel, tone, onClose, on
   return (
     <Modal isOpen={open} onClose={() => { if (!busy) onClose(); }} title="Confirm It Is You" size="sm">
       <form onSubmit={submit} className="space-y-4">
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          {kind === 'code' ? 'Enter the current code from your authenticator app to ' : 'Enter your password to '}{task}
-        </p>
+        {kind === null ? (
+          <p role="status" className="py-2 text-sm text-slate-500 dark:text-slate-400">Checking your sign-in method...</p>
+        ) : (
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            {kind === 'code' ? 'Enter the current code from your authenticator app to ' : 'Enter your password to '}{task}
+          </p>
+        )}
         {kind === 'code' && (
           <label className="block max-w-xs text-xs font-bold text-slate-600 dark:text-slate-300">
             Authenticator Code
             <input
+              ref={inputRef}
               aria-label="Authenticator code"
               type="text"
               inputMode="numeric"
@@ -90,6 +105,7 @@ export function IdentityCheckDialog({ open, task, submitLabel, tone, onClose, on
             <label htmlFor="identity-check-password" className="block text-xs font-bold text-slate-600 dark:text-slate-300">Password</label>
             <div className="relative mt-1.5">
               <input
+                ref={inputRef}
                 type={showPassword ? 'text' : 'password'}
                 name="current-password"
                 id="identity-check-password"
@@ -118,7 +134,7 @@ export function IdentityCheckDialog({ open, task, submitLabel, tone, onClose, on
           <button type="button" disabled={busy} onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold dark:border-slate-700">Cancel</button>
           <button
             type="submit"
-            disabled={busy || !kind || !value}
+            disabled={!canSubmit}
             className={`rounded-lg px-4 py-2 text-sm font-bold text-white ${TONE[tone].button} disabled:opacity-50`}
           >{submitLabel}</button>
         </div>

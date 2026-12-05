@@ -434,6 +434,39 @@ test.describe('Grade release gates (Backlog 12.12 + 12.13)', () => {
     expect(submitCalls[0]).toEqual({ csId: 41, code: '654321' });
   });
 
+  test('Submit grades: Confirm It Is You shows loading state while checking MFA settings, then focuses authenticator input', async ({ page }) => {
+    let resolveMfa!: () => void;
+    const mfaReady = new Promise<void>(resolve => { resolveMfa = resolve; });
+    await page.route('**/api/auth/mfa/settings', async route => {
+      await mfaReady;
+      await route.fulfill(json({ status: 'ok', two_factor: { enabled: true, authenticator_enabled: true, recovery_code_count: 8, trusted_device_count: 0 } }));
+    });
+    const { identity } = await openIdentityDialog(page, [], false);
+    await expect(identity.getByRole('status')).toContainText('Checking your sign-in method...');
+    await expect(identity).not.toContainText('Enter your password');
+    resolveMfa();
+    await expect(identity).toContainText('Enter the current code from your authenticator app to submit the grades for CLIN401 (A).');
+    await expect(identity.getByLabel('Authenticator code')).toBeFocused();
+  });
+
+  test('Submit grades: Confirm It Is You focuses the password input for password accounts', async ({ page }) => {
+    await page.route('**/api/auth/mfa/settings', route =>
+      route.fulfill(json({ status: 'ok', two_factor: { enabled: false, authenticator_enabled: false, recovery_code_count: 0, trusted_device_count: 0 } })),
+    );
+    const { identity } = await openIdentityDialog(page, [], false);
+    await expect(identity.getByLabel('Password', { exact: true })).toBeFocused();
+  });
+
+  test('Submit grades: authenticator mode disables Submit Grades until 6 digits are entered', async ({ page }) => {
+    const { identity } = await openIdentityDialog(page, [], true);
+    const codeInput = identity.getByLabel('Authenticator code');
+    const submitBtn = identity.getByRole('button', { name: 'Submit Grades', exact: true });
+    await codeInput.fill('123');
+    await expect(submitBtn).toBeDisabled();
+    await codeInput.fill('654321');
+    await expect(submitBtn).toBeEnabled();
+  });
+
   test('Retention Monitoring & Email Management show /grades signpost banners and disable Remedial controls when unsubmitted or open grade change', async ({ page }) => {
     const classes = [
       { ...baseClass41, id: '41', csId: 41, csName: 'CLIN401-A', gradesSubmitted: false, midtermPublished: false, gradeChangeStatus: null },
