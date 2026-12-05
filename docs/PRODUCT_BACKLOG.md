@@ -83,16 +83,17 @@ Nothing open: every item is on production (see Done).
 
 # On the demo, awaiting promotion
 
-Built and running on the demo, not yet on production. Each moves to [Done](#done) after the Owner promotes it. Full text: [item built on 2026-12-05](archive/backlog-built-2026-12-05.md).
+Built and running on the demo, not yet on production. Each moves to [Done](#done) after the Owner promotes it.
 
-- **12.17** Identity check before Faculty Submit grades and Dean Approve grade change (`GRD-004`; `ef6d2aec`).
+Nothing at the moment.
 
 ---
 
 # Done
 
-Full text and Owner decisions of these items: [backlog items closed before 2026-11-14](archive/backlog-done-2026-11.md). Promoted to production on 2026-11-21 (sha c17ad942): [items built on 2026-11-20](archive/backlog-built-2026-11-20.md) [items from the Owhie merge](archive/backlog-built-2026-11-20-owhie.md) and [13.8](archive/backlog-built-2026-11-21.md). Promoted to production on 2026-11-23 (sha 37cf7379): [items from the emergency branch](archive/backlog-built-2026-11-23.md). Promoted to production on 2026-11-24 (sha 1bb190c1): [items from the polish branch](archive/backlog-built-2026-11-24.md), [changelog](archive/changelog-2026-11-24.md). Promoted to production on 2026-11-24 (sha 87d4e08c): [items from the Gemini swarm](archive/backlog-built-2026-11-24-swarm1124.md), [changelog](archive/changelog-2026-11-24-swarm1124.md). Promoted to production on 2026-11-29 (sha 2156313a): [combined changelog (includes ee1db3b5)](archive/changelog-2026-11-29.md). Promoted to production on 2026-12-02 (sha cbd061b2): [items built on 2026-12-02](archive/backlog-built-2026-12-02.md).
+Full text and Owner decisions of these items: [backlog items closed before 2026-11-14](archive/backlog-done-2026-11.md). Promoted to production on 2026-11-21 (sha c17ad942): [items built on 2026-11-20](archive/backlog-built-2026-11-20.md) [items from the Owhie merge](archive/backlog-built-2026-11-20-owhie.md) and [13.8](archive/backlog-built-2026-11-21.md). Promoted to production on 2026-11-23 (sha 37cf7379): [items from the emergency branch](archive/backlog-built-2026-11-23.md). Promoted to production on 2026-11-24 (sha 1bb190c1): [items from the polish branch](archive/backlog-built-2026-11-24.md), [changelog](archive/changelog-2026-11-24.md). Promoted to production on 2026-11-24 (sha 87d4e08c): [items from the Gemini swarm](archive/backlog-built-2026-11-24-swarm1124.md), [changelog](archive/changelog-2026-11-24-swarm1124.md). Promoted to production on 2026-11-29 (sha 2156313a): [combined changelog (includes ee1db3b5)](archive/changelog-2026-11-29.md). Promoted to production on 2026-12-02 (sha cbd061b2): [items built on 2026-12-02](archive/backlog-built-2026-12-02.md). Promoted to production on 2026-12-05 (sha 58fd3d7c): [item built on 2026-12-05](archive/backlog-built-2026-12-05.md).
 
+- **12.17** Identity check before Faculty Submit grades and Dean Approve grade change (`GRD-004`; `ef6d2aec`).
 - **12.16** Personal Faculty assessment presets (`GRD-005`, migration 074; `ee9dc903`).
 - **9.37** Dean Grade Submissions `Approve` button uses Dean purple (`accent`) and `Change Requests` tab badge uses amber `countTone` (`d01f41b3`).
 - **9.38** Faculty Grade Change banner styles `Discard` as rose outline (`draft` and `pending`) and `Pull back` as Faculty primary green filled (`d01f41b3`).
