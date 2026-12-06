@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openMoreSettings, setSessionTime } from '../sessionTimes';
+import { showStudentNames } from './showStudentNames';
 import { createHmac } from 'node:crypto';
 
 // Person names cannot contain digits, so unique suffixes are spelled with letters.
@@ -96,6 +97,7 @@ function manilaSessionWindow() {
 }
 
 test.beforeEach(async ({ page }) => {
+  await showStudentNames(page);
   const errors: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(`console: ${message.text()}`);

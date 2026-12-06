@@ -13,6 +13,7 @@ import { percentageToGWA } from '../utils/gradeHelper';
 import GradeValue from './GradeValue';
 import { clearMatrixDraft, matrixDraftKey, matrixDraftRestoreCells, readMatrixDraft } from '../utils/matrixDraft';
 import { sheetName } from '../utils/officialGradeSheetExport';
+import { NamesToggle, StudentName } from './NamePrivacyToggle';
 
 interface MatrixStudent {
   id: string;
@@ -635,7 +636,7 @@ export const GradebookMatrix: React.FC<GradebookMatrixProps> = ({
           <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {/* ROW 1: Period Headers */}
             <tr>
-              <th className={th} colSpan={2}>Student Details</th>
+              <th className={th} colSpan={2}><span className="inline-flex items-center gap-2">Student Details<NamesToggle /></span></th>
               {periodMode && visiblePeriods.map(period => (
                 <th key={period.key} className={th} colSpan={periodColumnCount(period.key)}>{period.label}</th>
               ))}
@@ -781,7 +782,7 @@ export const GradebookMatrix: React.FC<GradebookMatrixProps> = ({
                   className="matrix-selectable-row cursor-pointer hover:bg-slate-50/40 dark:hover:bg-slate-900/20"
                 >
                   <td className={`px-3 py-2 font-mono text-[11px] text-slate-500 whitespace-nowrap ${pinId} ${pinBoth ? pinBody : ''}`}>{student.studentId}</td>
-                  <td className={`px-3 py-2 font-bold text-slate-800 dark:text-slate-200 ${pinName} ${pinBody}`}>{formatStudentName(student)}</td>
+                  <td className={`px-3 py-2 font-bold text-slate-800 dark:text-slate-200 ${pinName} ${pinBody}`}><StudentName name={formatStudentName(student)} /></td>
                   {periodMode && visiblePeriods.map(period => (
                     <React.Fragment key={period.key}>
                       {getVisibleComponents(period.key).map(comp => (

@@ -6,6 +6,7 @@ import { RuntimeConfigProvider, useRuntimeConfig } from './context/RuntimeConfig
 import { Layout } from './components/Layout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { FeedbackCenter } from './components/FeedbackCenter';
+import { ShowNamesDialog } from './components/NamePrivacyToggle';
 import { peekJoinReturn } from './utils/classJoinCode';
 
 // Faculty Page Imports
@@ -323,6 +324,7 @@ function App() {
             </Route>
               </Routes>
               <FeedbackCenter />
+              <ShowNamesDialog />
             </AppProvider>
           </RuntimeConfigProvider>
         </AuthProvider>

@@ -101,6 +101,7 @@ import {
 import { formatGrade, percentageToGWAExact, matchesActivityFilters, saveStatusBadge, defaultTransmutationEnabled } from '../../utils/gradeHelper';
 import { exportGradeWorkbook, prepareGradeWorkbook } from '../../utils/gradeSheetExportFlow';
 import { buildGradeSheetPdfPeriods, sheetName } from '../../utils/officialGradeSheetExport';
+import { ensureStudentNamesShown, NamesToggle, StudentName } from '../../components/NamePrivacyToggle';
 import type {
   PeriodDraftState,
   PeriodCategoryDraftRow,
@@ -108,7 +109,7 @@ import type {
 } from '../../utils/periodGradingHelper';
 import GradeValue from '../../components/GradeValue';
 import { isViewOnlyClass, isArchivedCurrentYear, orderCurrentYearClasses } from '../../utils/classArchiving';
-import { invalidScoresMessage, focusInvalidScore, type InvalidScoreEntry } from './gradeScoreErrors';
+import { invalidScoresNotice, focusInvalidScore, type InvalidScoreEntry } from './gradeScoreErrors';
 import {
   computeAutoNumberedTitle,
   eligibleCategoriesForPeriod,
@@ -117,6 +118,9 @@ import {
   validatePresetDraft,
 } from './assessmentPresets';
 import type { XlsxSheet } from '../../utils/xlsxDownload';
+
+// The invalid-score toast names Students, so each name is the inline hidden-name bar until Show names (15.2).
+const invalidScoresMessage = (entries: InvalidScoreEntry[]) => invalidScoresNotice(entries, name => <StudentName name={name} inline />);
 
 export interface EditorCategoryRow {
   tempId: string;
@@ -3545,6 +3549,7 @@ export const GradeComputation: React.FC = () => {
   const [isPreparingGradePdf, setIsPreparingGradePdf] = useState(false);
   const [gradeSheetPrint, setGradeSheetPrint] = useState<GradeSheetPrintSnapshot | null>(null);
   const handleExportExcel = async () => {
+    if (!(await ensureStudentNamesShown())) return;
     const cls = facultyClasses.find(c => c.id === selectedClassId);
     if (!cls) {
       showFeedback('Your classes are still loading. Try Export Excel again in a moment.', 'info');
@@ -3568,6 +3573,7 @@ export const GradeComputation: React.FC = () => {
 
   const [printedAt, setPrintedAt] = useState<Date | null>(null);
   const handleExportPDF = async () => {
+    if (!(await ensureStudentNamesShown())) return;
     const cls = facultyClasses.find(c => c.id === selectedClassId);
     if (!cls) {
       showFeedback('Your classes are still loading. Try Export PDF again in a moment.', 'info');
@@ -4106,7 +4112,7 @@ export const GradeComputation: React.FC = () => {
                 <Card className="p-0 overflow-hidden">
                   <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/20 dark:bg-slate-900/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200">Roster Score Entries</h3>
+                      <div className="flex flex-wrap items-center gap-x-2"><h3 className="font-bold text-sm text-slate-800 dark:text-slate-200">Roster Score Entries</h3><NamesToggle /></div>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Use Enter / Down / Up arrow keys to quickly navigate between student score boxes.</p>
                     </div>
 
@@ -4135,7 +4141,7 @@ export const GradeComputation: React.FC = () => {
                         return (
                           <div key={student.id} className="px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-slate-50/30 dark:hover:bg-slate-900/10">
                             <div className="min-w-0">
-                              <h4 className="font-bold text-xs text-slate-800 dark:text-slate-200">{sheetName(student)}</h4>
+                              <h4 className="font-bold text-xs text-slate-800 dark:text-slate-200"><StudentName name={sheetName(student)} /></h4>
                               <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">{student.studentId}</span>
                             </div>
 
@@ -5775,8 +5781,8 @@ export const GradeComputation: React.FC = () => {
             </div>
           </div>
 
-          <div className="px-5 py-3 border-b dark:border-slate-800/80 bg-slate-50/10 dark:bg-slate-900/10 flex items-center justify-between gap-3">
-            <div className="relative flex-1 max-w-sm">
+          <div className="px-5 py-3 border-b dark:border-slate-800/80 bg-slate-50/10 dark:bg-slate-900/10 flex items-center justify-between gap-3 max-sm:flex-wrap max-sm:gap-y-2">
+            <div className="relative flex-1 max-w-sm max-sm:min-w-56">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
               <input
                 type="text"
@@ -5786,6 +5792,7 @@ export const GradeComputation: React.FC = () => {
                 className="w-full pl-9 pr-3 py-2 rounded-xl border dark:border-slate-800 bg-white dark:bg-slate-900 text-xs focus:outline-none focus:ring-1 focus:ring-clinical-500"
               />
             </div>
+            <NamesToggle className="sm:hidden" />
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hidden sm:inline">
               Showing {sortedSummaryStudents.length} {sortedSummaryStudents.length === 1 ? 'student' : 'students'}
             </span>
@@ -5904,7 +5911,7 @@ export const GradeComputation: React.FC = () => {
                     <table className={`w-full text-left text-xs ${isPeriodMode && isLectureLaboratoryMode ? 'min-w-[780px]' : 'min-w-[580px]'}`}>
                       <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         <tr>
-                          <th scope="col" className="pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4" aria-sort={ariaSort(summarySort, 'name')}><SortableHeader label="Student Details" sortKey="name" sort={summarySort} onSort={setSummarySort} /></th>
+                          <th scope="col" className="pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4" aria-sort={ariaSort(summarySort, 'name')}><span className="inline-flex items-center gap-2"><SortableHeader label="Student Details" sortKey="name" sort={summarySort} onSort={setSummarySort} /><NamesToggle /></span></th>
                           {isPeriodMode ? (
                             <>
                               {isLectureLaboratoryMode ? (
@@ -5945,7 +5952,7 @@ export const GradeComputation: React.FC = () => {
                         ) : summaryRows.map(({ student, subj, evalResult, remarkLabel, remarkTone, finalGradeNode }) => (
                           <tr key={student.id}>
                             <td className="pl-3.5 pr-2 py-3 xl:pl-5 xl:pr-4">
-                              <div className="font-bold text-slate-800 dark:text-slate-100">{sheetName(student)}</div>
+                              <div className="font-bold text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} /></div>
                               <span className="whitespace-nowrap text-[10px] font-bold text-clinical-800 dark:text-clinical-300">{student.studentId}</span>
                             </td>
                             {isPeriodMode ? (
@@ -6021,7 +6028,7 @@ export const GradeComputation: React.FC = () => {
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-700 dark:text-clinical-300">{student.studentId}</p>
-                              <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{sheetName(student)}</h3>
+                              <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} /></h3>
                             </div>
                             <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${remarkTone}`}>{remarkLabel}</span>
                           </div>

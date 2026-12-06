@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Mail, Briefcase, CheckCircle2, XCircle, GraduationCap, Calendar, Clock, Copy, Check, BookOpen } from 'lucide-react';
 import { Modal } from '../Modal';
+import { StudentEmail, StudentName } from '../NamePrivacyToggle';
 
 export type EmailPreviewType =
   | 'class_invitation'
@@ -29,7 +30,7 @@ interface EmailPreviewModalProps {
   onSend?: () => void;
   isSending?: boolean;
   recipientCount?: number;
-  recipientList?: string[];
+  recipientList?: React.ReactNode[];
   remedialAttempt?: number;
   scheduledDate?: string;
 }
@@ -136,6 +137,8 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
   };
 
   const meta = getSubjectAndMeta();
+  // 15.2: the recipient's name in the preview is the inline hidden-name bar until Show names.
+  const recipient = <StudentName name={recipientName} inline />;
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Email Message Preview" size="lg">
@@ -157,14 +160,14 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-slate-500 dark:text-slate-400 w-14 font-mono uppercase text-[10px]">To:</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-100">{recipientCount > 1 ? `${recipientCount} selected students · preview for ${recipientName}` : recipientName}</span>
-              {recipientEmail && <span className="text-slate-500 dark:text-slate-400 font-mono text-[10px]">&lt;{recipientEmail}&gt;</span>}
+              <span className="font-semibold text-slate-800 dark:text-slate-100">{recipientCount > 1 ? <>{recipientCount} selected students · preview for {recipient}</> : recipient}</span>
+              {recipientEmail && <span className="text-slate-500 dark:text-slate-400 font-mono text-[10px]">&lt;<StudentEmail email={recipientEmail} />&gt;</span>}
             </div>
             {recipientList.length > 0 && (
               <div className="flex min-w-0 items-start gap-2">
                 <span className="w-14 shrink-0 font-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">Recipients:</span>
                 <ul className="max-h-24 min-w-0 flex-1 space-y-1 overflow-y-auto pr-1 text-[10px] font-medium text-slate-600 dark:text-slate-300">
-                  {recipientList.map((recipient, index) => <li key={`${index}-${recipient}`} className="break-all">{recipient}</li>)}
+                  {recipientList.map((entry, index) => <li key={index} className="break-all">{entry}</li>)}
                 </ul>
               </div>
             )}
@@ -188,7 +191,7 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
                 {/* Hero Invitation Message */}
                 <div className="space-y-2">
                   <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
-                    Hello {recipientName},
+                    Hello {recipient},
                   </p>
                   <p className="leading-relaxed">
                     <strong>{facultyName}</strong> invited you to join <strong>{className || 'Clinical Dentistry'}</strong> on DentiSYS.
@@ -286,7 +289,7 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
 
             {type === 'midterm_advisory' && (
               <>
-                <p>Dear {recipientName},</p>
+                <p>Dear {recipient},</p>
                 <p>
                   Your completed Midterm results in <strong>{className || 'your course'}</strong> meet the criteria for a Midterm Advisory.
                 </p>
@@ -296,7 +299,7 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
 
             {type === 'remedial_notice' && (
               <>
-                <p>Dear {recipientName},</p>
+                <p>Dear {recipient},</p>
                 <p>
                   A remedial exam for <strong>{className || 'your course'}</strong> has been scheduled or updated.
                 </p>
@@ -307,7 +310,7 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
 
             {type === 'risk' && (
               <>
-                <p>Dear {recipientName},</p>
+                <p>Dear {recipient},</p>
                 <p>
                   Your current standing in <strong>{className || 'Dental Course'}</strong> requires advising: <strong>{academicSummary || 'At-Risk Academic Standing'}</strong>.
                 </p>
@@ -323,7 +326,7 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
 
             {type === 'secretary' && (
               <>
-                <p>Dear {recipientName},</p>
+                <p>Dear {recipient},</p>
                 <p>
                   <strong>{facultyName}</strong> invited you to serve as Class Secretary for <strong>{className}</strong> (S.Y. {schoolYear}).
                 </p>

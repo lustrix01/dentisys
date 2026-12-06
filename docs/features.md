@@ -99,6 +99,7 @@ What DentiSYS does today. Behaviour is defined by [spec.md](../spec.md); open an
 - Students export their Attendance Logs to Excel and PDF, with the rows shown after search, filters and sort, in that order; the PDF is saved from the print dialog — backlog 14.5.
 - Filters carry across pages: within one sign-in and browser tab, a school year, course or class chosen in one page's filter carries to the user's other pages with that filter, for every role; "All" never replaces a single-class page's class; signing out forgets it — backlog 14.10.
 - Every list, table, picker and card of people shows names as `DELA CRUZ, Juan Miguel Jr.` in surname order, the same as the exports; search finds a name typed in either order — backlog 15.8.
+- Faculty grade, roster, attendance, retention, report and email screens, and the Dean and Superadmin Grade Submissions page, open with each Student name (and email) hidden behind a frosted bar with a lock; grades and student numbers stay visible. Selecting a hidden name, or Show names on the name column, asks for the account password or authenticator code; names then stay shown in every tab until Hide names, 15 minutes without activity, or sign-out. Exports and prints keep full names and ask for Show names first. Details: [contracts/name-privacy.md](contracts/name-privacy.md) — backlog 15.2.
 - Schema changes are ordered, additive migrations — DATA-001 — implemented, tests passing.
 
 ## Superadmin and Dean

@@ -28,6 +28,7 @@ import type {
 import GradeValue from '../../components/GradeValue';
 import { watchlistStatusText } from '../../utils/reportWorkbook';
 import { sheetName } from '../../utils/officialGradeSheetExport';
+import { NamesToggle, StudentName } from '../../components/NamePrivacyToggle';
 
 type RemedialStage =
   | 'none'
@@ -102,6 +103,12 @@ const textOrUnavailable = (value: string | null | undefined, label: string): str
 const listName = (record: FacultyRetentionRecord): string | null => (
   isPersistedText(record.studentName) ? sheetName({ ...record, name: record.studentName }) : null
 );
+
+/** A Student name drawn through StudentName (hidden until Show names), or the fallback text when there is no name. */
+const nameNode = (name: string | null | undefined, fallback: string | null = null, inline = false): React.ReactNode => (
+  isPersistedText(name) ? <StudentName name={name} inline={inline} /> : fallback
+);
+const listNameNode = (record: FacultyRetentionRecord, fallback: string | null = null): React.ReactNode => nameNode(listName(record), fallback);
 
 const isRecordValue = (value: unknown): value is Record<string, unknown> => (
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -712,7 +719,7 @@ export const RetentionMonitoring: React.FC = () => {
     }
     const costRecoveryOutcome = grade <= 2.4 ? 'pass and clear the student' : 'not pass and remain in cost recovery';
     const confirmed = await requestConfirmation(
-      `Record cost recovery grade ${grade.toFixed(1)} for ${textOrUnavailable(costRecoveryRecord.studentName, 'this Student')} in ${textOrUnavailable(costRecoveryRecord.subjectCode, 'this class')}? This will ${costRecoveryOutcome}.`,
+      <>Record cost recovery grade {grade.toFixed(1)} for {nameNode(costRecoveryRecord.studentName, 'this Student', true)} in {textOrUnavailable(costRecoveryRecord.subjectCode, 'this class')}? This will {costRecoveryOutcome}.</>,
       'Confirm Cost Recovery Result',
       'Record result',
     );
@@ -876,7 +883,7 @@ export const RetentionMonitoring: React.FC = () => {
         ? `attempt 2 will become available${reattemptDate.trim() ? ` and be scheduled for ${reattemptDate.trim()}` : ''}`
         : 'the student will move to cost recovery';
     const confirmed = await requestConfirmation(
-      `Record ${textOrUnavailable(selectedResolveRecord.studentName, 'this Student')}'s Attempt ${resolveAttemptNumber} score of ${score.toFixed(2)}% in ${textOrUnavailable(selectedResolveRecord.subjectCode, 'this class')}? At the 75% threshold, ${resultSummary}. The Student may receive an in-app notification.`,
+      <>Record {nameNode(selectedResolveRecord.studentName, 'this Student', true)}'s Attempt {resolveAttemptNumber} score of {score.toFixed(2)}% in {textOrUnavailable(selectedResolveRecord.subjectCode, 'this class')}? At the 75% threshold, {resultSummary}. The Student may receive an in-app notification.</>,
       'Confirm Remedial Result',
       'Save result',
     );
@@ -1159,9 +1166,12 @@ export const RetentionMonitoring: React.FC = () => {
         <Card className="p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4">
             <div className="sm:flex-1 sm:basis-64">
-              <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">
-                At-Risk Students
-              </h2>
+              <div className="flex flex-wrap items-center gap-x-2">
+                <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">
+                  At-Risk Students
+                </h2>
+                <NamesToggle className="sm:hidden" />
+              </div>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Students whose midterm is fully graded and whose weighted midterm grade is 2.5 or worse (84% or below on the BUCDM table). Students with a final course grade move to Retention Status.
               </p>
@@ -1238,7 +1248,7 @@ export const RetentionMonitoring: React.FC = () => {
                 <table className="w-full min-w-[650px] md:min-w-0 lg:min-w-[650px] text-left text-xs">
                   <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     <tr>
-                      <th scope="col" className="whitespace-nowrap pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4" aria-sort={ariaSort(midSort, 'student')}><SortableHeader label="Student" sortKey="student" sort={midSort} onSort={setMidSort} /></th>
+                      <th scope="col" className="whitespace-nowrap pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4" aria-sort={ariaSort(midSort, 'student')}><span className="inline-flex items-center gap-2"><SortableHeader label="Student" sortKey="student" sort={midSort} onSort={setMidSort} /><NamesToggle /></span></th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 text-right dark:border-slate-800 xl:px-4" aria-sort={ariaSort(midSort, 'grade')}><SortableHeader label="Final Midterm Grade" sortKey="grade" sort={midSort} onSort={setMidSort} align="right" /></th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 dark:border-slate-800 xl:px-4">Class</th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 text-center dark:border-slate-800 xl:px-4">Risk Standing</th>
@@ -1250,7 +1260,7 @@ export const RetentionMonitoring: React.FC = () => {
                       <tr key={record.enrollmentId}>
                         <td className="pl-3.5 pr-2 py-3 xl:pl-5 xl:pr-4">
                           <div className="min-w-0">
-                            <div className="font-bold text-slate-800 dark:text-slate-100">{listName(record)}</div>
+                            <div className="font-bold text-slate-800 dark:text-slate-100">{listNameNode(record)}</div>
                             <span className="mt-0.5 block whitespace-nowrap text-[11px] font-bold text-clinical-800 dark:text-clinical-300">{record.studentNumber}</span>
                           </div>
                         </td>
@@ -1289,7 +1299,7 @@ export const RetentionMonitoring: React.FC = () => {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{record.studentNumber}</p>
-                        <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{listName(record)}</h3>
+                        <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{listNameNode(record)}</h3>
                       </div>
                       <div className="flex flex-wrap items-center justify-end gap-1 min-[480px]:shrink-0">
                         {isMidtermAtRisk(record) && (
@@ -1334,7 +1344,7 @@ export const RetentionMonitoring: React.FC = () => {
       {activeTab === 'watchlist' && (
         <Card className="p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-100 dark:border-slate-800">
-            <div><h2 className="text-base font-bold font-heading text-slate-800 dark:text-slate-100">Retention Status ({watchlistRecords.length})</h2><p className="text-xs text-slate-500 dark:text-slate-400">Final grades and computed retention status. Select a status to view policy progression.</p></div>
+            <div><div className="flex flex-wrap items-center gap-x-2"><h2 className="text-base font-bold font-heading text-slate-800 dark:text-slate-100">Retention Status ({watchlistRecords.length})</h2><NamesToggle className="sm:hidden" /></div><p className="text-xs text-slate-500 dark:text-slate-400">Final grades and computed retention status. Select a status to view policy progression.</p></div>
           </div>
           {!isLoading && isCurrentOrAllSchoolYear && unsubmittedFinalClassCount > 0 && (
             <div role="status" className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
@@ -1357,7 +1367,7 @@ export const RetentionMonitoring: React.FC = () => {
                 <table className="w-full min-w-[680px] md:min-w-0 lg:min-w-[700px] text-left text-[11px] lg:text-xs">
                   <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     <tr>
-                      <th scope="col" className="whitespace-nowrap pl-2 pr-1 py-2.5 lg:pl-3.5 lg:pr-2 xl:pl-5 xl:pr-4" aria-sort={ariaSort(watchSort, 'student')}><SortableHeader label="Student" sortKey="student" sort={watchSort} onSort={setWatchSort} /></th>
+                      <th scope="col" className="whitespace-nowrap pl-2 pr-1 py-2.5 lg:pl-3.5 lg:pr-2 xl:pl-5 xl:pr-4" aria-sort={ariaSort(watchSort, 'student')}><span className="inline-flex items-center gap-2"><SortableHeader label="Student" sortKey="student" sort={watchSort} onSort={setWatchSort} /><NamesToggle /></span></th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-1 py-2.5 text-right dark:border-slate-800 lg:px-2 xl:px-4" aria-sort={ariaSort(watchSort, 'grade')}><SortableHeader label="Course Grade" sortKey="grade" sort={watchSort} onSort={setWatchSort} align="right" /></th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-1 py-2.5 dark:border-slate-800 lg:px-2 xl:px-4">Student No.</th>
                       <th scope="col" className="whitespace-nowrap px-1 py-2.5 lg:px-2 xl:px-4">Subject</th>
@@ -1369,7 +1379,7 @@ export const RetentionMonitoring: React.FC = () => {
                   <tbody>
                     {sortedWatchlist.map(record => (
                       <tr key={record.enrollmentId}>
-                        <td className="pl-2 pr-1 py-3 font-bold text-slate-800 dark:text-slate-100 lg:pl-3.5 lg:pr-2 xl:pl-5 xl:pr-4">{textOrUnavailable(listName(record), 'Student name unavailable')}</td>
+                        <td className="pl-2 pr-1 py-3 font-bold text-slate-800 dark:text-slate-100 lg:pl-3.5 lg:pr-2 xl:pl-5 xl:pr-4">{listNameNode(record, 'Student name unavailable')}</td>
                         <td className="whitespace-nowrap border-l border-slate-100 px-1 py-3 text-right tabular-nums dark:border-slate-800/80 lg:px-2 xl:px-4">
                           <div className="font-bold text-slate-800 dark:text-slate-100">{isFiniteNumber(record.gwa) ? <GradeValue percentage={record.percentage} grade={record.gwa}>{formatGrade(record.gwa)}</GradeValue> : 'Grade unavailable'}</div>
                           <span className="block text-[10px] font-normal text-slate-500 dark:text-slate-400">{isFiniteNumber(record.percentage) ? `${record.percentage.toFixed(2)}%` : 'Percentage unavailable'}</span>
@@ -1395,7 +1405,7 @@ export const RetentionMonitoring: React.FC = () => {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{textOrUnavailable(record.studentNumber, 'Student number unavailable')}</p>
-                        <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{textOrUnavailable(listName(record), 'Student name unavailable')}</h3>
+                        <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{listNameNode(record, 'Student name unavailable')}</h3>
                       </div>
                       <button type="button" onClick={() => openPolicyProgression(record)} className="inline-flex items-center gap-1 rounded-full transition-colors hover:ring-2 hover:ring-emerald-300 min-[480px]:shrink-0 min-[480px]:whitespace-nowrap" title="View retention policy progression">
                         <span>{renderStatusBadge(record.state)}</span>
@@ -1432,7 +1442,7 @@ export const RetentionMonitoring: React.FC = () => {
       {activeTab === 'remedials' && (
         <Card className="p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-100 dark:border-slate-800">
-            <div><h2 className="text-base font-bold font-heading text-slate-800 dark:text-slate-100">Remedial Progression ({remedialRows.length})</h2><p className="text-xs text-slate-500 dark:text-slate-400">Attempt stages, scores and outcomes are read from the authoritative retention API. Removal is unavailable because no approved authoritative delete contract exists.</p></div>
+            <div><div className="flex flex-wrap items-center gap-x-2"><h2 className="text-base font-bold font-heading text-slate-800 dark:text-slate-100">Remedial Progression ({remedialRows.length})</h2><NamesToggle className="sm:hidden" /></div><p className="text-xs text-slate-500 dark:text-slate-400">Attempt stages, scores and outcomes are read from the authoritative retention API. Removal is unavailable because no approved authoritative delete contract exists.</p></div>
             <Link
               to="/email-management?tab=remedial"
               className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-700"
@@ -1461,7 +1471,7 @@ export const RetentionMonitoring: React.FC = () => {
                 <table className="w-full min-w-[720px] md:min-w-0 lg:min-w-[820px] text-left text-[11px] lg:text-xs">
                   <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     <tr>
-                      <th scope="col" className="whitespace-nowrap pl-2.5 pr-1.5 py-2.5 lg:pl-3.5 lg:pr-2 xl:pl-5 xl:pr-4" aria-sort={ariaSort(remSort, 'student')}><SortableHeader label="Student" sortKey="student" sort={remSort} onSort={setRemSort} /></th>
+                      <th scope="col" className="whitespace-nowrap pl-2.5 pr-1.5 py-2.5 lg:pl-3.5 lg:pr-2 xl:pl-5 xl:pr-4" aria-sort={ariaSort(remSort, 'student')}><span className="inline-flex items-center gap-2"><SortableHeader label="Student" sortKey="student" sort={remSort} onSort={setRemSort} /><NamesToggle /></span></th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-1.5 py-2.5 text-right dark:border-slate-800 lg:px-2 xl:px-4">Original Grade</th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-1.5 py-2.5 dark:border-slate-800 lg:px-2 xl:px-4">Subject / Class</th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-1.5 py-2.5 text-right dark:border-slate-800 lg:px-2 xl:px-4">Attempts</th>
@@ -1478,7 +1488,7 @@ export const RetentionMonitoring: React.FC = () => {
                         <tr key={row.record.enrollmentId}>
                           <td className="pl-2.5 pr-1.5 py-3 lg:pl-3.5 lg:pr-2 xl:pl-5 xl:pr-4">
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-800 dark:text-slate-100">{textOrUnavailable(listName(row.record), 'Student name unavailable')}</div>
+                              <div className="font-bold text-slate-800 dark:text-slate-100">{listNameNode(row.record, 'Student name unavailable')}</div>
                               <span className="mt-0.5 block whitespace-nowrap text-[11px] font-bold text-clinical-800 dark:text-clinical-300">{textOrUnavailable(row.record.studentNumber, 'Student number unavailable')}</span>
                             </div>
                           </td>
@@ -1515,7 +1525,7 @@ export const RetentionMonitoring: React.FC = () => {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{textOrUnavailable(row.record.studentNumber, 'Student number unavailable')}</p>
-                          <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{textOrUnavailable(listName(row.record), 'Student name unavailable')}</h3>
+                          <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{listNameNode(row.record, 'Student name unavailable')}</h3>
                         </div>
                         {renderRemedialStageBadge(row.progression.stage, 'min-[480px]:shrink-0 min-[480px]:whitespace-nowrap')}
                       </div>
@@ -1556,7 +1566,7 @@ export const RetentionMonitoring: React.FC = () => {
           <form onSubmit={handleScheduleSubmit} className="space-y-4 text-xs">
             {selectedScheduleRecord && (
               <dl className="grid grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 dark:border-slate-700 dark:bg-slate-900">
-                <div><dt className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Student</dt><dd className="font-bold text-slate-800 dark:text-slate-100">{textOrUnavailable(selectedScheduleRecord.studentName, 'Student name unavailable')}<span className="block font-mono text-[10px] font-normal text-slate-500 dark:text-slate-400">{textOrUnavailable(selectedScheduleRecord.studentNumber, 'Student number unavailable')}</span></dd></div>
+                <div><dt className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Student</dt><dd className="font-bold text-slate-800 dark:text-slate-100">{nameNode(selectedScheduleRecord.studentName, 'Student name unavailable')}<span className="block font-mono text-[10px] font-normal text-slate-500 dark:text-slate-400">{textOrUnavailable(selectedScheduleRecord.studentNumber, 'Student number unavailable')}</span></dd></div>
                 <div><dt className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Course</dt><dd className="font-mono font-bold text-slate-800 dark:text-slate-100">{textOrUnavailable(selectedScheduleRecord.subjectCode, 'Subject code unavailable')}</dd></div>
                 <div><dt className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Section</dt><dd className="font-bold text-slate-800 dark:text-slate-100">{textOrUnavailable(selectedScheduleRecord.className, `Class name unavailable (${selectedScheduleRecord.classId})`)}</dd></div>
               </dl>
@@ -1575,7 +1585,7 @@ export const RetentionMonitoring: React.FC = () => {
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <div>
                 <p className="font-bold text-slate-800 dark:text-slate-100 text-sm">
-                  {textOrUnavailable(selectedResolveRecord.studentName, 'Student name unavailable')}
+                  {nameNode(selectedResolveRecord.studentName, 'Student name unavailable')}
                 </p>
                 <p className="text-slate-500 dark:text-slate-400 text-[11px] font-mono">
                   {textOrUnavailable(selectedResolveRecord.studentNumber, 'No ID')} · {textOrUnavailable(selectedResolveRecord.subjectCode, 'Subject unavailable')}
@@ -1746,7 +1756,7 @@ export const RetentionMonitoring: React.FC = () => {
       {costRecoveryRecord && (
         <Modal isOpen={Boolean(costRecoveryRecord)} onClose={() => setCostRecoveryRecord(null)} title="Record Cost Recovery Result">
           <form onSubmit={handleCostRecoverySubmit} className="space-y-4 text-xs">
-            <p className="text-slate-600 dark:text-slate-300">{textOrUnavailable(costRecoveryRecord.studentName, 'Student name unavailable')} · {textOrUnavailable(costRecoveryRecord.subjectCode, 'Subject code unavailable')}</p>
+            <p className="text-slate-600 dark:text-slate-300">{nameNode(costRecoveryRecord.studentName, 'Student name unavailable')} · {textOrUnavailable(costRecoveryRecord.subjectCode, 'Subject code unavailable')}</p>
             <p className="text-slate-500 dark:text-slate-400">Both remedial attempts were failed. Enter the final grade earned in the cost recovery program. A grade better than the retention trigger clears the student; otherwise the course is failed. The original course grade is not changed.</p>
             <label className="font-bold text-slate-700 dark:text-slate-300 block">
               Cost Recovery Final Grade (1.0 – 5.0)
@@ -1774,7 +1784,7 @@ export const RetentionMonitoring: React.FC = () => {
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/60">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="font-bold text-slate-800 dark:text-slate-100">{textOrUnavailable(selectedPolicyRecord.studentName, 'Student name unavailable')}</p>
+                  <p className="font-bold text-slate-800 dark:text-slate-100">{nameNode(selectedPolicyRecord.studentName, 'Student name unavailable')}</p>
                   <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{textOrUnavailable(selectedPolicyRecord.studentNumber, 'Student number unavailable')} · {textOrUnavailable(selectedPolicyRecord.subjectCode, 'Subject code unavailable')} · {textOrUnavailable(selectedPolicyRecord.className, `Class name unavailable (${selectedPolicyRecord.classId})`)}</p>
                 </div>
                 {renderStatusBadge(selectedPolicyRecord.state)}

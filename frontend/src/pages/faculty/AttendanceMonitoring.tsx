@@ -55,6 +55,7 @@ import {
 
 import { SortableHeader, ariaSort, comparePersonNames, compareValues, type SortState } from '../../components/SortableHeader';
 import { sheetName } from '../../utils/officialGradeSheetExport';
+import { NamesToggle, StudentName } from '../../components/NamePrivacyToggle';
 import { formatShortDate } from '../../utils/sessionDate';
 import { formatSchoolYear } from '../../utils/schoolYear';
 import { isViewOnlyClass, isArchivedCurrentYear, archiveGroup, orderCurrentYearClasses } from '../../utils/classArchiving';
@@ -216,7 +217,7 @@ export const AttendanceMonitoring: React.FC = () => {
 
   // Row mutation states
   const [savingStudentId, setSavingStudentId] = useState<string | null>(null);
-  const [notification, setNotificationState] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [notification, setNotificationState] = useState<{ type: 'success' | 'error'; message: React.ReactNode } | null>(null);
   // Pending Secretary requests, by "studentId:sessionId" (chip in the roll call; the panel owns Approve/Reject).
   const [pendingByRow, setPendingByRow] = useState<Record<string, string>>({});
   const [pendingRows, setPendingRows] = useState<{ id: string; classId: string }[]>([]);
@@ -226,7 +227,7 @@ export const AttendanceMonitoring: React.FC = () => {
   const [urlRequest] = useState({ classId: searchParams.get('class') ?? undefined, requestId: searchParams.get('request') ?? undefined });
   const openRequestsTab = useCallback(() => setTab('requests'), []);
   // Also raise the corner notice: the banner is off-screen when the page is scrolled.
-  const setNotification = (n: { type: 'success' | 'error'; message: string } | null) => {
+  const setNotification = (n: { type: 'success' | 'error'; message: React.ReactNode } | null) => {
     setNotificationState(n);
     if (n) showFeedback(n.message, n.type);
   };
@@ -621,7 +622,7 @@ export const AttendanceMonitoring: React.FC = () => {
     finishWorksheetMutation(writeScope);
     setNotification(failed.length === 0
       ? { type: 'success', message: `Marked ${saved} student${saved === 1 ? '' : 's'} as present.` }
-      : { type: 'error', message: `Marked ${saved} as present; could not record ${failed.join(', ')}.` });
+      : { type: 'error', message: <>Marked {saved} as present; could not record {failed.map((name, index) => <React.Fragment key={index}>{index > 0 && ', '}<StudentName name={name} inline /></React.Fragment>)}.</> });
   };
 
   // Submit Correction / Override (sends minimal payload { recordId/initial, status, reason })
@@ -640,12 +641,13 @@ export const AttendanceMonitoring: React.FC = () => {
       return;
     }
 
+    const who = <StudentName name={correctionTarget.studentName} inline />;
     const attendanceChange = correctionTarget.status
-      ? `Change ${correctionTarget.studentName}'s status from ${correctionTarget.status} to ${targetStatus}`
-      : `Record ${correctionTarget.studentName}'s status as ${targetStatus}`;
+      ? <>Change {who}'s status from {correctionTarget.status} to {targetStatus}</>
+      : <>Record {who}'s status as {targetStatus}</>;
     const classLabel = selectedClass ? `${selectedClass.courseCode} · ${selectedClass.block}` : 'the selected class';
     const confirmed = await requestConfirmation(
-      `${attendanceChange} in ${classLabel} on ${formatShortDate(selectedDate)}?${trimmedReason ? `\nReason: ${trimmedReason}` : ''}`,
+      <>{attendanceChange} in {classLabel} on {formatShortDate(selectedDate)}?{trimmedReason ? `\nReason: ${trimmedReason}` : ''}</>,
       'Confirm Attendance Change',
       correctionTarget.status ? 'Save correction' : 'Record attendance',
     );
@@ -719,8 +721,8 @@ export const AttendanceMonitoring: React.FC = () => {
       setNotification({
         type: 'success',
         message: correctionTarget.status
-          ? `Attendance corrected for ${correctionTarget.studentName} (${targetStatus}).`
-          : `Attendance updated for ${correctionTarget.studentName} (${targetStatus}).`,
+          ? <>Attendance corrected for {who} ({targetStatus}).</>
+          : <>Attendance updated for {who} ({targetStatus}).</>,
       });
     } catch (err) {
       const reasonError = apiFieldErrors(err).reason;
@@ -1599,7 +1601,7 @@ export const AttendanceMonitoring: React.FC = () => {
       {/* 4. One count summary for the roll call */}
       {worksheet && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3 shadow-xs">
-          <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 mr-2">Class Roll Call ({stats.total} {stats.total === 1 ? 'student' : 'students'})</span>
+          <div className="flex flex-wrap items-center gap-x-2"><span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 mr-2">Class Roll Call ({stats.total} {stats.total === 1 ? 'student' : 'students'})</span><NamesToggle className="sm:hidden" /></div>
           <span className="rounded-lg bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">Present: {stats.present}</span>
           <span className="rounded-lg bg-amber-500/10 px-2.5 py-1 text-[10px] font-bold text-amber-700 dark:text-amber-300">Late: {stats.late}</span>
           <span className="rounded-lg bg-rose-500/10 px-2.5 py-1 text-[10px] font-bold text-rose-700 dark:text-rose-300">Absent: {stats.absent}</span>
@@ -1778,7 +1780,7 @@ export const AttendanceMonitoring: React.FC = () => {
                 <table className="w-full min-w-[600px] text-left text-xs">
                   <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     <tr>
-                      <th className="pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4" aria-sort={ariaSort(rosterSort, 'studentName')}><SortableHeader label="Student Details" sortKey="studentName" sort={rosterSort} onSort={setRosterSort} /></th>
+                      <th className="pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4" aria-sort={ariaSort(rosterSort, 'studentName')}><span className="inline-flex items-center gap-2"><SortableHeader label="Student Details" sortKey="studentName" sort={rosterSort} onSort={setRosterSort} /><NamesToggle /></span></th>
                       <th className="border-l border-slate-200/70 px-2 py-2.5 dark:border-slate-800 xl:px-4">Check-In Time</th>
                       <th className="px-2 py-2.5 xl:px-4">Verification Method</th>
                       <th className="px-2 py-2.5 text-center xl:px-4" aria-sort={ariaSort(rosterSort, 'status')}><SortableHeader label="Attendance Status" sortKey="status" sort={rosterSort} onSort={setRosterSort} align="center" /></th>
@@ -1791,7 +1793,7 @@ export const AttendanceMonitoring: React.FC = () => {
                         {/* Column 1: STUDENT DETAILS */}
                         <td className="pl-3.5 pr-2 py-3 xl:pl-5 xl:pr-4">
                           <span className="font-bold text-slate-800 dark:text-slate-100 block text-xs sm:text-sm">
-                            {sheetName({ ...item, name: item.studentName })}
+                            <StudentName name={sheetName({ ...item, name: item.studentName })} />
                           </span>
                           <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                             <span className="whitespace-nowrap font-bold text-clinical-800 dark:text-clinical-300">{item.studentNumber}</span> · Year {item.yearLevel || 1}
@@ -1842,7 +1844,7 @@ export const AttendanceMonitoring: React.FC = () => {
                           {item.studentNumber} · Year {item.yearLevel || 1}
                         </p>
                         <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100 break-words">
-                          {sheetName({ ...item, name: item.studentName })}
+                          <StudentName name={sheetName({ ...item, name: item.studentName })} />
                         </h3>
                       </div>
                       <div className="shrink-0 flex flex-col items-end gap-1" data-testid="attendance-status">
@@ -1974,7 +1976,7 @@ export const AttendanceMonitoring: React.FC = () => {
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-slate-700 dark:text-slate-300">Student:</span>
-                <span className="font-bold text-slate-900 dark:text-slate-100">{correctionTarget.studentName}</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100"><StudentName name={correctionTarget.studentName} /></span>
               </div>
               <div className="flex justify-between items-center text-slate-500">
                 <span>Student Number:</span>

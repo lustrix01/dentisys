@@ -17,6 +17,7 @@ import { requestConfirmation, showFeedback } from './FeedbackCenter';
 import { Modal } from './Modal';
 import { IdentityCheckDialog } from './IdentityCheckDialog';
 import { ExportMenu } from './ExportMenu';
+import { StudentName } from './NamePrivacyToggle';
 
 const SECONDARY = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border bg-white dark:bg-slate-900 font-bold text-xs whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 const SECONDARY_TONES = {
@@ -65,17 +66,26 @@ async function runAction(
   }
 }
 
-function formatMidtermConfirmMessage(label: string, midterm: GradeSubmissionMidtermState, isUpdate: boolean): string {
-  const sections: string[] = [
+/** A heading, then one "• Name (rest)" line per Student up to `limit`, then "...and N more". Each Student name is the inline bar while names are hidden (15.2). */
+function studentLines<T extends Parameters<typeof sheetName>[0]>(heading: string, list: T[], limit: number, rest: (item: T) => string): React.ReactNode {
+  return (
+    <>
+      {heading}
+      {list.slice(0, limit).map((item, index) => <React.Fragment key={index}>{'\n• '}<StudentName name={sheetName(item)} inline />{rest(item)}</React.Fragment>)}
+      {list.length > limit && `\n• ...and ${list.length - limit} more`}
+    </>
+  );
+}
+
+function formatMidtermConfirmMessage(label: string, midterm: GradeSubmissionMidtermState, isUpdate: boolean): React.ReactNode {
+  const sections: React.ReactNode[] = [
     isUpdate
       ? `Update the published Midterm advisory for ${label}?`
       : `Publish the Midterm advisory for ${label}?`,
   ];
 
   if (midterm.atRisk.length > 0) {
-    const atRiskLines = midterm.atRisk.slice(0, 8).map(s => `• ${sheetName(s)} (${s.studentNumber}) — ${s.grade.toFixed(1)}`);
-    if (midterm.atRisk.length > 8) atRiskLines.push(`• ...and ${midterm.atRisk.length - 8} more`);
-    sections.push(`At-Risk students (${midterm.atRisk.length}):\n${atRiskLines.join('\n')}`);
+    sections.push(studentLines(`At-Risk students (${midterm.atRisk.length}):`, midterm.atRisk, 8, s => ` (${s.studentNumber}) — ${s.grade.toFixed(1)}`));
   } else {
     sections.push('No students are At Risk. Publishing makes computed Midterm grades visible to students.');
   }
@@ -84,25 +94,19 @@ function formatMidtermConfirmMessage(label: string, midterm: GradeSubmissionMidt
     const added = midterm.diff?.added ?? [];
     const removed = midterm.diff?.removed ?? [];
     if (added.length > 0) {
-      const addedLines = added.slice(0, 5).map(s => `• ${sheetName(s)} (${s.studentNumber}) — ${s.grade.toFixed(1)}`);
-      if (added.length > 5) addedLines.push(`• ...and ${added.length - 5} more`);
-      sections.push(`Newly added to At Risk (${added.length}):\n${addedLines.join('\n')}`);
+      sections.push(studentLines(`Newly added to At Risk (${added.length}):`, added, 5, s => ` (${s.studentNumber}) — ${s.grade.toFixed(1)}`));
     }
     if (removed.length > 0) {
-      const removedLines = removed.slice(0, 5).map(s => `• ${sheetName(s)} (${s.studentNumber})${s.grade !== null ? ` — ${s.grade.toFixed(1)}` : ''}`);
-      if (removed.length > 5) removedLines.push(`• ...and ${removed.length - 5} more`);
-      sections.push(`Cleared from At Risk (${removed.length}):\n${removedLines.join('\n')}`);
+      sections.push(studentLines(`Cleared from At Risk (${removed.length}):`, removed, 5, s => ` (${s.studentNumber})${s.grade !== null ? ` — ${s.grade.toFixed(1)}` : ''}`));
     }
   }
 
   if (midterm.missing.length > 0) {
-    const missingLines = midterm.missing.slice(0, 5).map(m => `• ${sheetName(m)} (${m.studentNumber}) — ${m.missingCount} missing`);
-    if (midterm.missing.length > 5) missingLines.push(`• ...and ${midterm.missing.length - 5} more`);
-    sections.push(`${midterm.missing.length} ${midterm.missing.length === 1 ? 'student has' : 'students have'} missing Midterm scores:\n${missingLines.join('\n')}`);
+    sections.push(studentLines(`${midterm.missing.length} ${midterm.missing.length === 1 ? 'student has' : 'students have'} missing Midterm scores:`, midterm.missing, 5, m => ` (${m.studentNumber}) — ${m.missingCount} missing`));
   }
 
   sections.push('Flagged students will appear on At-Risk Students and Midterm Advisory and receive an in-app notice. Emails are sent separately from Email Management.');
-  return sections.join('\n\n');
+  return <>{sections.map((section, index) => <React.Fragment key={index}>{index > 0 && '\n\n'}{section}</React.Fragment>)}</>;
 }
 
 export const GradeSubmissionBanner: React.FC<{
@@ -273,22 +277,29 @@ export const SubmitGradesButton: React.FC<{ classItem: FacultyClassItem; onChang
     setBusy(true);
     try {
       const { missing, retentionImpact = [] } = await getGradeSubmissionApi(csId);
-      let message = `Submit the grades for ${courseCode} ${csName}? The class becomes view-only. You can withdraw within 24 hours.`;
-      if (missing.length > 0) {
-        const lines = missing.slice(0, 5).map(m => `• ${sheetName(m)} (${m.missingCount} missing)`);
-        if (missing.length > 5) lines.push(`• ...and ${missing.length - 5} more`);
-        message += `\n\n${missing.length} ${missing.length === 1 ? 'student has' : 'students have'} missing scores:\n${lines.join('\n')}\n\nYou can still submit.`;
-      }
-      if (retentionImpact.length > 0) {
-        const impactLines = retentionImpact.slice(0, 8).map(item => {
-          const outcomeLabel = item.outcome === 'irregular_reenrollment' ? 'Irregular reenrollment' : 'Remedial';
-          const gradeText = typeof item.grade === 'number' ? item.grade.toFixed(1) : String(item.grade);
-          return `• ${sheetName(item)} (${item.studentNumber}) — ${gradeText} (${outcomeLabel})`;
-        });
-        if (retentionImpact.length > 8) impactLines.push(`• ...and ${retentionImpact.length - 8} more`);
-        message += `\n\n${retentionImpact.length} ${retentionImpact.length === 1 ? 'student enters' : 'students enter'} Retention Status:\n${impactLines.join('\n')}`;
-      }
-      message += '\n\nSubmitted grades activate Retention Status and notify Remedial students in-app.';
+      const message = (
+        <>
+          {`Submit the grades for ${courseCode} ${csName}? The class becomes view-only. You can withdraw within 24 hours.`}
+          {missing.length > 0 && (
+            <>
+              {'\n\n'}
+              {studentLines(`${missing.length} ${missing.length === 1 ? 'student has' : 'students have'} missing scores:`, missing, 5, m => ` (${m.missingCount} missing)`)}
+              {'\n\nYou can still submit.'}
+            </>
+          )}
+          {retentionImpact.length > 0 && (
+            <>
+              {'\n\n'}
+              {studentLines(`${retentionImpact.length} ${retentionImpact.length === 1 ? 'student enters' : 'students enter'} Retention Status:`, retentionImpact, 8, item => {
+                const outcomeLabel = item.outcome === 'irregular_reenrollment' ? 'Irregular reenrollment' : 'Remedial';
+                const gradeText = typeof item.grade === 'number' ? item.grade.toFixed(1) : String(item.grade);
+                return ` (${item.studentNumber}) — ${gradeText} (${outcomeLabel})`;
+              })}
+            </>
+          )}
+          {'\n\nSubmitted grades activate Retention Status and notify Remedial students in-app.'}
+        </>
+      );
       if (!(await requestConfirmation(message, 'Submit Grades', 'Submit'))) return;
       setIdentityOpen(true);
     } catch (err) {

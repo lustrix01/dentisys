@@ -6,6 +6,7 @@ import * as auditService from '../services/auditService';
 import { clearCurrentSecretaryUser } from '../pages/secretary/utils';
 import { clearAllMatrixDrafts } from '../utils/matrixDraft';
 import { clearSharedFilters } from '../utils/sharedFilters';
+import { clearStudentNamesShown } from '../components/NamePrivacyToggle';
 
 const LEGACY_CREDENTIAL_KEYS = [
   'dentisys_user',
@@ -222,6 +223,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     auditService.clearAuditIdentity();
     clearCurrentSecretaryUser();
     clearSharedFilters();
+    clearStudentNamesShown();
     setState({ ...initialState, phase: 'unauthenticated' });
   }, []);
 
@@ -237,6 +239,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     auditService.clearAuditIdentity();
     clearCurrentSecretaryUser();
     clearSharedFilters();
+    clearStudentNamesShown();
     setState({ ...initialState, phase: 'unauthenticated' });
     try {
       await logoutRequest;

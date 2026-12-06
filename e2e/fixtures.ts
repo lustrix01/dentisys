@@ -40,7 +40,7 @@ const KNOWN_API_PATHS = new Set([
   '/api/admin/people/transfer-dean', '/api/admin/classes/change-faculty', '/api/health', '/api/runtime-config', '/api/auth/login', '/api/auth/google', '/api/auth/google/link', '/api/auth/google/link/profile', '/api/auth/google/link/status', '/api/auth/faculty/invitation', '/api/auth/faculty/activate', '/api/auth/mfa/enroll/start',
   '/api/auth/mfa/enroll/confirm', '/api/auth/mfa/verify', '/api/auth/mfa/recover', '/api/auth/mfa/settings',
   '/api/auth/mfa/settings/recovery-codes', '/api/auth/mfa/settings/revoke', '/api/auth/mfa/trusted-devices/forget', '/api/auth/me', '/api/auth/refresh', '/api/auth/theme',
-  '/api/auth/logout', '/api/auth/password/reset-request', '/api/auth/password/reset-confirm',
+  '/api/auth/logout', '/api/auth/identity-check', '/api/auth/password/reset-request', '/api/auth/password/reset-confirm',
   '/api/auth/student/invitation', '/api/auth/student/activate', '/api/auth/development/mock-student-session',
   '/api/admin/faculty-invitations', '/api/admin/faculty-invitations/reissue', '/api/faculty/student-invitations', '/api/admin/dashboard/kpis', '/api/admin/retention/criteria',
   '/api/admin/academic-terms', '/api/admin/academic-terms/preview', '/api/admin/academic-terms/delete', '/api/admin/academic-terms/copy',
@@ -114,6 +114,8 @@ function isKnownApiRequest(pathname: string, method: string): boolean {
 
 function responseFor(pathname: string, method: string): unknown {
   if (pathname === '/api/rooms') return roomsJson();
+  // 15.2: the "Show names" identity check passes.
+  if (pathname === '/api/auth/identity-check') return { status: 'ok' };
   // GRD-004 (13.8): a class not yet submitted; no grade change waiting for the Dean.
   if (pathname === '/api/faculty/classes/grade-submission') return { status: 'not_submitted', deadlineStatus: 'not_submitted', deadline: null, submittedAt: null, graceUntil: null, missing: [], batch: null };
   if (pathname === '/api/admin/grade-change-requests') return { status: 'ok', requests: [], pendingCount: 0 };
@@ -287,29 +289,55 @@ function responseFor(pathname: string, method: string): unknown {
   return { status: 'ok', message: 'Deterministic mocked response.' };
 }
 
-export const test = base.extend<{ mockApi: void }>({
+// The fixtures' API mock for one page. The auto fixture below installs it on the test's `page`; a spec that opens a
+// second tab (`context.newPage()`) calls this on that tab. Returns the list of unhandled requests it collects.
+export async function installMockApi(page: Page): Promise<string[]> {
+  const unhandled: string[] = [];
+  await page.route('**/api/**', async (route: Route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    if (!isKnownApiRequest(path, request.method())) {
+      unhandled.push(`${request.method()} ${path}`);
+      await route.fulfill({
+        status: 599,
+        contentType: 'application/json',
+        body: JSON.stringify({ status: 'error', message: 'Unhandled mocked API request.' }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(responseFor(path, request.method())),
+    });
+  });
+  return unhandled;
+}
+
+// 15.2: Student names on staff screens start hidden. Existing specs assert real names, so by default every page of the
+// context starts with names shown and a fresh activity time (names lapse 15 minutes after the last activity; the
+// activity time is only filled in when missing, which AuthContext treats as "now" anyway). e2e/name-privacy.spec.ts
+// sets `test.use({ studentNamesShown: false })` to test the hidden start.
+export const test = base.extend<{ mockApi: void; studentNamesShown: boolean; namesShownInit: void }>({
+  studentNamesShown: [true, { option: true }],
+  namesShownInit: [
+    async ({ context, studentNamesShown }, use) => {
+      if (studentNamesShown) {
+        await context.addInitScript(() => {
+          try {
+            localStorage.setItem('dentisys_student_names_shown', '1');
+            if (!Number(localStorage.getItem('dentisys_auth_last_activity_at'))) localStorage.setItem('dentisys_auth_last_activity_at', String(Date.now()));
+          } catch { /* a page without storage stays hidden */ }
+        });
+      }
+      await use();
+    },
+    { auto: true },
+  ],
   mockApi: [
     async ({ page }, use) => {
-      const unhandled: string[] = [];
-      await page.route('**/api/**', async (route: Route) => {
-        const request = route.request();
-        const url = new URL(request.url());
-        const path = url.pathname;
-        if (!isKnownApiRequest(path, request.method())) {
-          unhandled.push(`${request.method()} ${path}`);
-          await route.fulfill({
-            status: 599,
-            contentType: 'application/json',
-            body: JSON.stringify({ status: 'error', message: 'Unhandled mocked API request.' }),
-          });
-          return;
-        }
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(responseFor(path, request.method())),
-        });
-      });
+      const unhandled = await installMockApi(page);
       await use();
       if (unhandled.length > 0) {
         throw new Error(`Unhandled mocked API requests:\n${[...new Set(unhandled)].join('\n')}`);

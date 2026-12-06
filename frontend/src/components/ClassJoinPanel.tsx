@@ -5,6 +5,7 @@ import { formatManilaWhen } from '../services/auditService';
 import { comparePersonNames } from './SortableHeader';
 import { sheetName } from '../utils/officialGradeSheetExport';
 import { requestConfirmation, showFeedback } from './FeedbackCenter';
+import { NamesToggle, StudentEmail, StudentName } from './NamePrivacyToggle';
 import {
   decideClassJoinRequestApi,
   getClassJoinRequestsApi,
@@ -100,13 +101,14 @@ export const ClassJoinButton: React.FC<{ csId: number; onApproved?: () => void }
   };
   const decide = async (action: 'approve' | 'reject', request: ClassJoinRequestItem) => {
     const actionLabel = action === 'approve' ? 'Approve' : 'Reject';
+    const who = <StudentName name={request.name} inline />;
     const detail = action === 'approve'
-      ? `${request.name} will be added to the class.`
-      : `${request.name}'s request to join will be rejected.`;
-    if (!await requestConfirmation(`${actionLabel} ${request.name}'s request to join? ${detail}`, `${actionLabel} join request`, actionLabel)) return;
+      ? <>{who} will be added to the class.</>
+      : <>{who}'s request to join will be rejected.</>;
+    if (!await requestConfirmation(<>{actionLabel} {who}'s request to join? {detail}</>, `${actionLabel} join request`, actionLabel)) return;
     await run(async () => {
       await decideClassJoinRequestApi(action, { csId, requestId: request.requestId });
-      showFeedback(action === 'approve' ? `${request.name} was added to the class.` : 'Request rejected.', 'success');
+      showFeedback(action === 'approve' ? <>{who} was added to the class.</> : 'Request rejected.', 'success');
       await load();
       if (action === 'approve') onApproved?.();
     }, 'Could not save the decision.');
@@ -153,7 +155,7 @@ export const ClassJoinButton: React.FC<{ csId: number; onApproved?: () => void }
             </div>
 
             <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
-              <h3 className="text-sm font-bold font-heading text-slate-800 dark:text-slate-100">Wants to Join</h3>
+              <div className="flex flex-wrap items-center gap-x-2"><h3 className="text-sm font-bold font-heading text-slate-800 dark:text-slate-100">Wants to Join</h3><NamesToggle /></div>
               {requests.length === 0 ? (
                 <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">No requests waiting.</p>
               ) : (
@@ -161,8 +163,8 @@ export const ClassJoinButton: React.FC<{ csId: number; onApproved?: () => void }
                   {[...requests].sort((a, b) => comparePersonNames(a, b, 'asc')).map((r) => (
                     <li key={r.requestId} className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:gap-4">
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{sheetName(r)}</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400"><span className="font-mono font-bold text-slate-700 dark:text-slate-200">{r.studentNumber}</span>{r.email && <> · <span className="break-all">{r.email}</span></>} · {formatManilaWhen(r.requestedAt)}</p>
+                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100"><StudentName name={sheetName(r)} /></p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400"><span className="font-mono font-bold text-slate-700 dark:text-slate-200">{r.studentNumber}</span>{r.email && <> · <span className="break-all"><StudentEmail email={r.email} /></span></>} · {formatManilaWhen(r.requestedAt)}</p>
                       </div>
                       <div className="flex items-center gap-2">
                         <button type="button" disabled={busy} onClick={() => void decide('approve', r)} className={primaryButton}>Approve</button>

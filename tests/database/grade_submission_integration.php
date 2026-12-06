@@ -411,6 +411,159 @@ expect_same([429, 'RATE_LIMITED', 'Too many attempts. Wait 5 minutes, then try a
 expect_same(null, $gsColumns($gsRlClass)['grades_submitted_at'], 'Rate limit: the limited submit changed nothing');
 expect_same(10, count($gsIdRows($gsRlClass)), 'Rate limit: the 429 writes no identity_check_failed row');
 
+// ---- 10c. POST /api/auth/identity-check, purpose show_names (backlog 15.2) ----
+// Faculty, Dean and Superadmin re-enter their password (or the current authenticator code) to show student names. It shares the
+// attempt counter of 10b, audits only a wrong value (module auth, target the user's own account) and changes no data.
+$gsShowPath = '/api/auth/identity-check';
+$gsShow = static fn(string $token, array $body): array => integration_http_json($gsShowPath, $token, $body + ['purpose' => 'show_names']);
+$gsShowRows = static fn(int $userId): array => $gsRows("SELECT actor_user_id, event_status, module_code, target_type, target_id, scope_cs_id, description, reason, before_state_json, after_state_json FROM audit_events WHERE action_code = 'identity_check_failed' AND target_type = 'user_account' AND target_id = ? ORDER BY event_id", [(string) $userId]);
+$gsActorEvents = static fn(int $userId): int => (int) $gsOne('SELECT count(*) FROM audit_events WHERE actor_user_id = ?', [$userId]);
+$gsMfaOn = static fn(int $userId): bool => (int) $gsOne("SELECT count(*) FROM security_tokens WHERE user_id = ? AND purpose = 'mfa_credential' AND mfa_status = 'enabled' AND revoked_at IS NULL", [$userId]) > 0;
+$gsRaw = static function (string $token, ?string $body): array {
+    $headers = "Accept: application/json\r\n" . ($body !== null ? "Content-Type: application/json\r\n" : '') . ($token !== '' ? "Authorization: Bearer {$token}\r\n" : '');
+    $http = ['method' => 'POST', 'header' => $headers, 'ignore_errors' => true, 'timeout' => 10];
+    if ($body !== null) {
+        $http['content'] = $body;
+    }
+    $raw = @file_get_contents('http://127.0.0.1/api/auth/identity-check', false, stream_context_create(['http' => $http]));
+    $status = 0;
+    foreach ($http_response_header ?? [] as $headerLine) {
+        if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $headerLine, $match)) {
+            $status = (int) $match[1];
+            break;
+        }
+    }
+    return [$status, is_string($raw) ? (json_decode($raw, true) ?: []) : []];
+};
+
+// Faculty with a password: right value, missing value, wrong value.
+$gsSn = $saAccount("gs-sn-{$gsTag}@bicol-u.edu.ph", 'faculty', "Gs Names {$gsLetters}");
+$gsSnToken = $gsLogin($gsEmail($gsSn));
+$gsSnEvents = $gsActorEvents($gsSn);
+$gsSnRight = $gsShow($gsSnToken, ['password' => $saPass]);
+expect_same([200, ['status' => 'ok']], $gsSnRight, 'Show names: the right password is 200 {status: ok}');
+expect_same($gsSnEvents, $gsActorEvents($gsSn), 'Show names: a right password writes no audit row at all');
+expect_same(0, count($gsShowRows($gsSn)), 'Show names: a right password writes no identity_check_failed row');
+expect_same([403, 'PASSWORD_REQUIRED', 'Enter your password to continue.'], $gsErr($gsShow($gsSnToken, [])), 'Show names: no password is 403 PASSWORD_REQUIRED');
+expect_same([403, 'PASSWORD_REQUIRED', 'Enter your password to continue.'], $gsErr($gsShow($gsSnToken, ['password' => ''])), 'Show names: an empty password is 403 PASSWORD_REQUIRED');
+expect_same(0, count($gsShowRows($gsSn)), 'Show names: a missing password writes no identity_check_failed row');
+$gsShowWrong = "Wrong-show-{$gsTag}-Pw9!";
+expect_same([403, 'INVALID_PASSWORD', 'Incorrect password.'], $gsErr($gsShow($gsSnToken, ['password' => $gsShowWrong])), 'Show names: a wrong password is 403 INVALID_PASSWORD');
+$gsShowFails = $gsShowRows($gsSn);
+expect_same(1, count($gsShowFails), 'Show names: one wrong password writes one identity_check_failed row');
+$gsShowFail = $gsShowFails[0] ?? [];
+expect_same(['Failed', 'auth', 'user_account', (string) $gsSn, $gsSn], [$gsShowFail['event_status'] ?? null, $gsShowFail['module_code'] ?? null, $gsShowFail['target_type'] ?? null, $gsShowFail['target_id'] ?? null, (int) ($gsShowFail['actor_user_id'] ?? 0)], 'Show names: the failed row is Failed, auth, user_account, the user and the actor');
+expect_same(['Wrong password when showing student names.', 'Wrong password'], [$gsShowFail['description'] ?? null, $gsShowFail['reason'] ?? null], 'Show names: the failed row description and reason');
+expect_same(['action' => 'show_names', 'kind' => 'password'], json_decode((string) ($gsShowFail['after_state_json'] ?? ''), true), 'Show names: the failed row records only action show_names and kind password');
+expect_true(array_key_exists('scope_cs_id', $gsShowFail) && $gsShowFail['scope_cs_id'] === null, 'Show names: the failed row has no class scope');
+expect_true(array_key_exists('before_state_json', $gsShowFail) && $gsShowFail['before_state_json'] === null, 'Show names: the failed row has no before state');
+expect_true(!str_contains(json_encode($gsShowFail), $gsShowWrong) && !str_contains(json_encode($gsShowFail), $saPass), 'Show names: the typed password appears nowhere in the failed row');
+expect_same(0, (int) $gsOne("SELECT count(*) FROM audit_events WHERE description LIKE ? OR COALESCE(reason, '') LIKE ? OR COALESCE(after_state_json::text, '') LIKE ? OR COALESCE(before_state_json::text, '') LIKE ?", array_fill(0, 4, '%' . $gsShowWrong . '%')), 'Show names: no audit row at all carries the typed password');
+expect_same(200, $gsShow($gsSnToken, ['password' => $saPass])[0], 'Show names: the right password still works after a wrong one');
+expect_same(1, count($gsShowRows($gsSn)), 'Show names: a right password after a wrong one adds no row');
+// Request shape.
+expect_same([400, 'Request body required.'], [$gsRaw($gsSnToken, null)[0], $gsRaw($gsSnToken, null)[1]['message'] ?? null], 'Show names: no body is 400 "Request body required."');
+expect_same(400, integration_http_json($gsShowPath, $gsSnToken, ['password' => $saPass])[0], 'Show names: no purpose is 400');
+expect_same(400, integration_http_json($gsShowPath, $gsSnToken, ['purpose' => 'submit_grades', 'password' => $saPass])[0], 'Show names: another purpose is 400');
+expect_same(400, integration_http_json($gsShowPath, $gsSnToken, ['purpose' => 'SHOW_NAMES', 'password' => $saPass])[0], 'Show names: the purpose is matched exactly');
+expect_same(1, count($gsShowRows($gsSn)), 'Show names: the 400 refusals write no row');
+
+// Roles and tokens.
+$gsStudentToken = (string) (integration_http_json('/api/auth/login', '', ['email' => 'student@bicol-u.edu.ph', 'password' => $demoPasswords['student@bicol-u.edu.ph']])[1]['access_token'] ?? '');
+expect_true($gsStudentToken !== '', 'Show names setup: the seeded Student signs in');
+expect_same(403, $gsShow($gsStudentToken, ['password' => $demoPasswords['student@bicol-u.edu.ph']])[0], 'Show names: a Student is 403');
+expect_same(403, $gsShow($gsTokenSecretary, ['password' => $saPass])[0], 'Show names: a Class Secretary is 403');
+expect_same(401, $gsShow('', ['password' => $saPass])[0], 'Show names: no token is 401');
+expect_same(401, $gsShow('not-a-real-token', ['password' => $saPass])[0], 'Show names: a bad token is 401');
+expect_same(0, (int) $gsOne("SELECT count(*) FROM audit_events WHERE action_code = 'identity_check_failed' AND actor_user_id IN (SELECT user_id FROM user_accounts WHERE login_email = 'student@bicol-u.edu.ph') AND target_type = 'user_account'"), 'Show names: the refused roles write no identity_check_failed row');
+
+// Dean and Superadmin.
+$gsDeanId = (int) $gsOne("SELECT user_id FROM user_accounts WHERE login_email = 'admin@bicol-u.edu.ph'");
+if ($gsMfaOn($gsDeanId)) {
+    echo "SKIP: Show names for the Dean (the Dean has an authenticator in this database)\n";
+} else {
+    $gsDeanEvents = $gsActorEvents($gsDeanId);
+    expect_same([200, ['status' => 'ok']], $gsShow($adminAccessToken, ['password' => $gsDeanPass]), 'Show names: the Dean with the right password is 200');
+    expect_same($gsDeanEvents, $gsActorEvents($gsDeanId), 'Show names: the Dean right password writes no audit row');
+}
+if ($gsMfaOn($superUserId)) {
+    $gsSuperRowsBefore = count($gsShowRows($superUserId));
+    // 2FA is required for the Superadmin: the value is the current authenticator code, never the password.
+    expect_same([403, 'TWO_FACTOR_REQUIRED', 'Enter your current authenticator code to continue.'], $gsErr($gsShow($superAccessToken, [])), 'Show names: the Superadmin without a code is 403 TWO_FACTOR_REQUIRED');
+    expect_same($gsSuperRowsBefore, count($gsShowRows($superUserId)), 'Show names: the missing-code refusal writes no row');
+    $gsSuperSecret = null;
+    try {
+        $gsSuperStmt = $pdo->prepare("SELECT ciphertext, nonce, auth_tag FROM security_tokens WHERE user_id = ? AND purpose = 'mfa_credential' AND mfa_status = 'enabled' AND revoked_at IS NULL");
+        $gsSuperStmt->execute([$superUserId]);
+        $gsSuperToken = $gsSuperStmt->fetch(PDO::FETCH_ASSOC);
+        $gsSuperSecret = mfa_decrypt_secret(pdo_binary_value($gsSuperToken['ciphertext']), pdo_binary_value($gsSuperToken['nonce']), pdo_binary_value($gsSuperToken['auth_tag']), config_key_bytes_exact(app_config()['mfa']['encryption_key_b64'], 32, 'MFA_ENCRYPTION_KEY'));
+    } catch (Throwable) {
+        echo "SKIP: Show names with the Superadmin authenticator code (the stored secret cannot be read with this key)\n";
+    }
+    $gsSuperBad = $gsSuperSecret !== null ? mfa_compute_totp($gsSuperSecret, intdiv(time(), 30) + 10)['code'] : '000000';
+    expect_same([403, 'INVALID_TWO_FACTOR_CODE', 'Invalid or already used authenticator code.'], $gsErr($gsShow($superAccessToken, ['code' => $gsSuperBad])), 'Show names: the Superadmin with a wrong code is 403 INVALID_TWO_FACTOR_CODE');
+    $gsSuperRows = $gsShowRows($superUserId);
+    expect_same($gsSuperRowsBefore + 1, count($gsSuperRows), 'Show names: a wrong Superadmin code writes one row');
+    $gsSuperLast = $gsSuperRows[count($gsSuperRows) - 1] ?? [];
+    expect_same(['Wrong authenticator code when showing student names.', 'Wrong authenticator code', ['action' => 'show_names', 'kind' => 'totp']], [$gsSuperLast['description'] ?? null, $gsSuperLast['reason'] ?? null, json_decode((string) ($gsSuperLast['after_state_json'] ?? ''), true)], 'Show names: the Superadmin failed row records kind totp');
+    if ($gsSuperSecret !== null) {
+        $gsSuperEvents = $gsActorEvents($superUserId);
+        expect_same([200, ['status' => 'ok']], $gsShow($superAccessToken, ['code' => mfa_compute_totp($gsSuperSecret, intdiv(time(), 30))['code']]), 'Show names: the Superadmin with the current code is 200');
+        expect_same($gsSuperEvents, $gsActorEvents($superUserId), 'Show names: the Superadmin right code writes no audit row');
+    }
+} elseif (password_verify('Superadmin123!', (string) $gsOne('SELECT password_hash FROM user_accounts WHERE user_id = ?', [$superUserId]))) {
+    $gsSuperEvents = $gsActorEvents($superUserId);
+    expect_same([200, ['status' => 'ok']], $gsShow($superAccessToken, ['password' => 'Superadmin123!']), 'Show names: the Superadmin without 2FA and the right password is 200');
+    expect_same($gsSuperEvents, $gsActorEvents($superUserId), 'Show names: the Superadmin right password writes no audit row');
+} else {
+    echo "SKIP: Show names for the Superadmin (no authenticator and no known password in this database)\n";
+}
+
+// Authenticator account: the value is the current code; password alone and recovery codes are refused.
+$gsShowMfa = $createMfaFixture($pdo, $config, "gs-shmfa-{$gsTag}@bicol-u.edu.ph");
+$gsShowMfaToken = $gsMint($gsShowMfa['user_id']);
+$gsShowTotp = static fn(int $offset = 0): string => mfa_compute_totp($gsShowMfa['secret'], intdiv(time(), 30) + $offset)['code'];
+expect_same([403, 'TWO_FACTOR_REQUIRED', 'Enter your current authenticator code to continue.'], $gsErr($gsShow($gsShowMfaToken, [])), 'Show names: a 2FA account without a code is 403 TWO_FACTOR_REQUIRED');
+expect_same([403, 'TWO_FACTOR_REQUIRED', 'Enter your current authenticator code to continue.'], $gsErr($gsShow($gsShowMfaToken, ['password' => 'GoogleMfaPass1!'])), 'Show names: a 2FA account sending only its password is 403 TWO_FACTOR_REQUIRED');
+expect_same(0, count($gsShowRows($gsShowMfa['user_id'])), 'Show names: the 2FA missing-code refusals write no row');
+expect_same([403, 'INVALID_TWO_FACTOR_CODE', 'Invalid or already used authenticator code.'], $gsErr($gsShow($gsShowMfaToken, ['code' => $gsShowTotp(10)])), 'Show names: a wrong authenticator code is 403 INVALID_TWO_FACTOR_CODE');
+expect_same([403, 'INVALID_TWO_FACTOR_CODE', 'Invalid or already used authenticator code.'], $gsErr($gsShow($gsShowMfaToken, ['code' => $gsShowMfa['recovery_code']])), 'Show names: a recovery code is refused');
+$gsShowMfaRows = $gsShowRows($gsShowMfa['user_id']);
+expect_same(2, count($gsShowMfaRows), 'Show names: each wrong code and recovery code writes one row');
+expect_same(['Wrong authenticator code when showing student names.', 'Wrong authenticator code', ['action' => 'show_names', 'kind' => 'totp']], [$gsShowMfaRows[0]['description'] ?? null, $gsShowMfaRows[0]['reason'] ?? null, json_decode((string) ($gsShowMfaRows[0]['after_state_json'] ?? ''), true)], 'Show names: the 2FA failed row records kind totp and the authenticator wording');
+expect_true(!str_contains(json_encode($gsShowMfaRows[1] ?? []), (string) $gsShowMfa['recovery_code']) && !str_contains(json_encode($gsShowMfaRows[0] ?? []), $gsShowTotp(10)), 'Show names: the typed codes appear nowhere in the failed rows');
+$gsShowMfaEvents = $gsActorEvents($gsShowMfa['user_id']);
+expect_same([200, ['status' => 'ok']], $gsShow($gsShowMfaToken, ['code' => $gsShowTotp(0)]), 'Show names: the current authenticator code is 200');
+expect_same($gsShowMfaEvents, $gsActorEvents($gsShowMfa['user_id']), 'Show names: a right code writes no audit row');
+
+// Shared counter: 10 wrong values per user per 5 minutes across Submit grades, Approve grade change and Show names (a throwaway user per direction).
+$gsShA = $saAccount("gs-sha-{$gsTag}@bicol-u.edu.ph", 'faculty', "Gs ShareA {$gsLetters}");
+$gsShAToken = $gsLogin($gsEmail($gsShA));
+$gsShAClass = $gsMakeClass('SHA', $gsShA);
+for ($gsI = 0; $gsI < 10; $gsI++) {
+    expect_same('INVALID_PASSWORD', $gsErr($gsShow($gsShAToken, ['password' => "Nope-sha-{$gsTag}-{$gsI}"]))[1], "Show names: wrong attempt #{$gsI} is INVALID_PASSWORD");
+}
+expect_same([429, 'RATE_LIMITED', 'Too many attempts. Wait 5 minutes, then try again.'], $gsErr($gsShow($gsShAToken, ['password' => $saPass])), 'Show names: the eleventh request is 429 RATE_LIMITED, even with the right password');
+expect_same([429, 'RATE_LIMITED', 'Too many attempts. Wait 5 minutes, then try again.'], $gsErr($gsSubmitWith($gsShAClass, $gsShAToken, ['password' => $saPass])), 'Show names: ten wrong attempts also block Submit grades (shared counter)');
+expect_same(null, $gsColumns($gsShAClass)['grades_submitted_at'], 'Show names: the blocked submit changed nothing');
+expect_same(10, count($gsShowRows($gsShA)), 'Show names: the 429 writes no row (ten wrong attempts, ten rows)');
+expect_same(0, count($gsIdRows($gsShAClass)), 'Show names: show_names rows are not written against a class');
+$gsShB = $saAccount("gs-shb-{$gsTag}@bicol-u.edu.ph", 'faculty', "Gs ShareB {$gsLetters}");
+$gsShBToken = $gsLogin($gsEmail($gsShB));
+$gsShBClass = $gsMakeClass('SHB', $gsShB);
+for ($gsI = 0; $gsI < 10; $gsI++) {
+    expect_same('INVALID_PASSWORD', $gsErr($gsSubmitWith($gsShBClass, $gsShBToken, ['password' => "Nope-shb-{$gsTag}-{$gsI}"]))[1], "Show names: wrong Submit attempt #{$gsI} is INVALID_PASSWORD");
+}
+expect_same([429, 'RATE_LIMITED', 'Too many attempts. Wait 5 minutes, then try again.'], $gsErr($gsShow($gsShBToken, ['password' => $saPass])), 'Show names: ten wrong Submit attempts also block Show names (shared counter)');
+expect_same(0, count($gsShowRows($gsShB)), 'Show names: the blocked request writes no row');
+// A missing value does not count toward the limit.
+$gsShC = $saAccount("gs-shc-{$gsTag}@bicol-u.edu.ph", 'faculty', "Gs ShareC {$gsLetters}");
+$gsShCToken = $gsLogin($gsEmail($gsShC));
+for ($gsI = 0; $gsI < 12; $gsI++) {
+    $gsShow($gsShCToken, []);
+}
+expect_same(200, $gsShow($gsShCToken, ['password' => $saPass])[0], 'Show names: requests with no value do not count toward the limit');
+
 // ---- 11. Fallback when academic_terms has no row for the current term (9.30) ----
 $gsFbClass = $gsMakeClass('FB');
 $pdo->prepare('UPDATE class_sections SET term_end_date = ? WHERE cs_id = ?')->execute(['2026-11-20', $gsFbClass]);

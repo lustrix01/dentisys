@@ -48,6 +48,7 @@ import { AutoSessionsPanel } from '../../components/AutoSessionsPanel';
 import Tabs from '../../components/Tabs';
 import { ListToolbar, SearchField } from '../../components/FilterBars';
 import { showFeedback, requestConfirmation } from '../../components/FeedbackCenter';
+import { ensureStudentNamesShown, NamesToggle, StudentEmail, StudentName } from '../../components/NamePrivacyToggle';
 import {
   getFacultyClassesApi,
   type AcademicTerm,
@@ -396,9 +397,9 @@ export const ClassesAndRosters: React.FC = () => {
 
 
   // Notification Banner
-  const [notification, setNotificationState] = useState<{ type: 'success' | 'info'; message: string } | null>(null);
+  const [notification, setNotificationState] = useState<{ type: 'success' | 'info'; message: React.ReactNode } | null>(null);
   // Also raise the corner notice: the banner is off-screen when the page is scrolled.
-  const setNotification = (n: { type: 'success' | 'info'; message: string } | null) => {
+  const setNotification = (n: { type: 'success' | 'info'; message: React.ReactNode } | null) => {
     setNotificationState(n);
     if (n) showFeedback(n.message, n.type);
   };
@@ -1201,7 +1202,7 @@ export const ClassesAndRosters: React.FC = () => {
     e.preventDefault();
     if (existingStudentMatch) {
       if (!isOfficialBicolEmail(existingStudentMatch.email)) {
-        showFeedback(`Cannot add ${existingStudentMatch.name}: correct the Student's email to an official @bicol-u.edu.ph address in the roster, then try again.`, 'error');
+        showFeedback(<>Cannot add <StudentName name={existingStudentMatch.name} inline />: correct the Student's email to an official @bicol-u.edu.ph address in the roster, then try again.</>, 'error');
         return;
       }
       if (!targetEnrollCsId || targetEnrollCsId <= 0) {
@@ -1297,7 +1298,7 @@ export const ClassesAndRosters: React.FC = () => {
     }
 
     if (!csId || isNaN(csId)) {
-      showFeedback(`No assigned class section found to remove ${student.name} from.`, 'error');
+      showFeedback(<>No assigned class section found to remove <StudentName name={student.name} inline /> from.</>, 'error');
       return;
     }
 
@@ -1309,7 +1310,7 @@ export const ClassesAndRosters: React.FC = () => {
     const className = targetClass ? `${targetClass.courseCode} (${targetClass.block})` : `Class #${csId}`;
 
     const confirmed = await requestConfirmation(
-      `Are you sure you want to remove ${student.name} (${student.studentId}) from ${className}?`,
+      <>Are you sure you want to remove <StudentName name={student.name} inline /> ({student.studentId}) from {className}?</>,
       'Remove Student from Class'
     );
     if (!confirmed) return;
@@ -1319,7 +1320,7 @@ export const ClassesAndRosters: React.FC = () => {
         csId,
         studentId: parseInt(student.id, 10),
       });
-      showFeedback(res.message || `${student.name} removed from ${className}.`, 'success');
+      showFeedback(res.message || <><StudentName name={student.name} inline /> removed from {className}.</>, 'success');
       await fetchData();
     } catch (err: any) {
       showFeedback(err.message || 'Failed to remove student from class section.', 'error');
@@ -1361,7 +1362,7 @@ export const ClassesAndRosters: React.FC = () => {
 
   const handleRemoveSecretary = async (student: Student, classId: string, className: string) => {
     const confirmed = await requestConfirmation(
-      `Remove ${student.name} as Class Secretary of ${className}? Their Student access stays the same.`,
+      <>Remove <StudentName name={student.name} inline /> as Class Secretary of {className}? Their Student access stays the same.</>,
       'Remove Class Secretary',
       'Remove',
     );
@@ -1377,12 +1378,12 @@ export const ClassesAndRosters: React.FC = () => {
 
   const handleSendStudentEmailInvite = async (student: Student) => {
     if (!isOfficialBicolEmail(student.email)) {
-      setNotification({ type: 'info', message: `Cannot invite ${student.name}: use an official @bicol-u.edu.ph address.` });
+      setNotification({ type: 'info', message: <>Cannot invite <StudentName name={student.name} inline />: use an official @bicol-u.edu.ph address.</> });
       return;
     }
     const classId = invitationClassId(student);
     if (!classId) {
-      setNotification({ type: 'info', message: `${student.name} has no server-authoritative class enrollment to invite from.` });
+      setNotification({ type: 'info', message: <><StudentName name={student.name} inline /> has no server-authoritative class enrollment to invite from.</> });
       return;
     }
     setIsSendingInvitations(true);
@@ -1391,7 +1392,7 @@ export const ClassesAndRosters: React.FC = () => {
       setNotification({ type: response.delivery_status === 'Failed' ? 'info' : 'success', message: response.message });
       await fetchData();
     } catch (error) {
-      setNotification({ type: 'info', message: error instanceof Error ? error.message : `Could not invite ${student.name}.` });
+      setNotification({ type: 'info', message: error instanceof Error ? error.message : <>Could not invite <StudentName name={student.name} inline />.</> });
     } finally {
       setIsSendingInvitations(false);
     }
@@ -1406,6 +1407,7 @@ export const ClassesAndRosters: React.FC = () => {
 
   // Class list Excel and printable PDF use the same enrolled-student data.
   const handleExportClassList = async () => {
+    if (!(await ensureStudentNamesShown())) return;
     if (!selectedClass) return;
     const cls = selectedClass;
     recordAudit({ action: 'Exported class list', module: 'Classes & Rosters', description: `Exported class list for ${cls.courseCode} ${cls.csName} as Excel.`, status: 'Success' });
@@ -1417,7 +1419,8 @@ export const ClassesAndRosters: React.FC = () => {
     }
   };
 
-  const handleExportClassListPDF = () => {
+  const handleExportClassListPDF = async () => {
+    if (!(await ensureStudentNamesShown())) return;
     if (!selectedClass) return;
     const cls = selectedClass;
     const { fileName } = buildClassList(classListExportInput(cls));
@@ -1993,12 +1996,15 @@ const handleSendAllStudentInvites = async () => {
                 <span>Back to classes</span>
               </button>
               <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2">
                 <h2 className="text-base font-bold font-heading text-slate-800 dark:text-slate-100 flex items-center gap-2 truncate max-sm:flex-wrap max-sm:whitespace-normal max-sm:overflow-visible">
                   <span>{selectedClass ? `${selectedClass.courseCode} (${selectedClass.block})` : 'Class'} Roster</span>
                   <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex-shrink-0">
                     {filteredStudents.length} {filteredStudents.length === 1 ? 'Student' : 'Students'}
                   </span>
                 </h2>
+                <NamesToggle className="sm:hidden" />
+                </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-sm:whitespace-normal">
                   {selectedClass?.courseName ? `${selectedClass.courseName} • ` : ''}Room: {(selectedClass && (venueSummary(selectedClass, 'Lecture', selectedClass.lecRoom) || venueSummary(selectedClass, 'Laboratory', selectedClass.labRoom))) || 'N/A'}
                 </p>
@@ -2144,7 +2150,7 @@ const handleSendAllStudentInvites = async () => {
                     <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       <tr>
                         <th scope="col" className="whitespace-nowrap pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4" aria-sort={ariaSort(rosterSort, 'studentId')}><SortableHeader label="Student No." sortKey="studentId" sort={rosterSort} onSort={setRosterSort} /></th>
-                        <th scope="col" className="px-2 py-2.5 xl:px-4" aria-sort={ariaSort(rosterSort, 'name')}><SortableHeader label="Full Name" sortKey="name" sort={rosterSort} onSort={setRosterSort} /></th>
+                        <th scope="col" className="px-2 py-2.5 xl:px-4" aria-sort={ariaSort(rosterSort, 'name')}><span className="inline-flex items-center gap-2"><SortableHeader label="Full Name" sortKey="name" sort={rosterSort} onSort={setRosterSort} /><NamesToggle /></span></th>
                         <th scope="col" className="px-2 py-2.5 xl:px-4">BU Email Address</th>
                         <th scope="col" className="px-2 py-2.5 xl:px-4">Enrolled Class Section</th>
                         <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 text-right dark:border-slate-800 xl:px-4">Year Level</th>
@@ -2165,10 +2171,10 @@ const handleSendAllStudentInvites = async () => {
                               {st.studentId}
                             </td>
                             <td className="px-2 py-3 font-medium text-slate-800 dark:text-slate-100 xl:px-4">
-                              {sheetName(st)}
+                              <StudentName name={sheetName(st)} />
                             </td>
                             <td className="max-w-[140px] break-all px-2 py-3 text-slate-600 dark:text-slate-300 xl:max-w-none xl:break-normal xl:px-4">
-                              {st.email}
+                              <StudentEmail email={st.email} />
                               {!isOfficialBicolEmail(st.email) && <span className="mt-1 block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Only @bicol-u.edu.ph addresses can receive invitations.</span>}
                             </td>
                             <td className="whitespace-nowrap px-2 py-3 font-bold text-clinical-800 dark:text-clinical-300 xl:px-4">
@@ -2217,7 +2223,7 @@ const handleSendAllStudentInvites = async () => {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{st.studentId}</p>
-                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100 break-words">{sheetName(st)}</h3>
+                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100 break-words"><StudentName name={sheetName(st)} /></h3>
                           </div>
                           <div className="flex flex-col items-end gap-1 shrink-0">
                             {renderStatusChip(st)}
@@ -2230,7 +2236,7 @@ const handleSendAllStudentInvites = async () => {
                           <div className="col-span-2 min-w-0">
                             <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">BU Email Address</dt>
                             <dd className="mt-0.5 break-all text-xs font-medium text-slate-700 dark:text-slate-200">
-                              {st.email}
+                              <StudentEmail email={st.email} />
                               {!isOfficialBicolEmail(st.email) && <span className="mt-1 block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Only @bicol-u.edu.ph addresses can receive invitations.</span>}
                             </dd>
                           </div>
@@ -2415,7 +2421,7 @@ const handleSendAllStudentInvites = async () => {
                     ? <span className="text-slate-500 dark:text-slate-400">Checking existing students…</span>
                     : existingStudentMatch
                       ? isOfficialBicolEmail(existingStudentMatch.email)
-                        ? <span className="text-emerald-600 dark:text-emerald-400">Existing student found: {existingStudentMatch.name}. Their details are filled in and they will be enrolled in this class.</span>
+                        ? <span className="text-emerald-600 dark:text-emerald-400">Existing student found: <StudentName name={existingStudentMatch.name} inline />. Their details are filled in and they will be enrolled in this class.</span>
                         : <span className="text-rose-600 dark:text-rose-300">Existing student found, but their email is not @bicol-u.edu.ph. Correct the roster email before enrolling them.</span>
                       : studentAlreadyInTargetClass
                         ? <span className="text-amber-600 dark:text-amber-400">This student is already enrolled in the selected class.</span>

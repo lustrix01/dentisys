@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { showStudentNames } from './showStudentNames';
 
 // Live check for grade submission, 13.8 (docs/contracts/grade-submission.md): submit, view-only, withdraw.
 // The 24-hour grace cannot be expired from a live spec (no database access), so Request grade change and the
@@ -56,6 +57,7 @@ test('Faculty submit a class, see it view-only, and withdraw it', async ({ page 
   expect(cls, 'the new class is listed').toBeTruthy();
   const configQuery = new URLSearchParams({ courseId: String(cls.courseId), semester: cls.semester, schoolYear: cls.schoolYear });
   // Sign in once through the screen.
+  await showStudentNames(page);
   await page.goto('/login');
   await page.fill('input[inputmode="email"]', facultyEmail);
   await page.fill('input[type="password"]', facultyPassword);
@@ -182,6 +184,7 @@ test('Faculty publish Midterm advisory, update after score edits, and submit wit
   expect(cls, 'the new class is listed').toBeTruthy();
   const configQuery = new URLSearchParams({ courseId: String(cls.courseId), semester: cls.semester, schoolYear: cls.schoolYear });
 
+  await showStudentNames(page);
   await page.goto('/login');
   await page.fill('input[inputmode="email"]', facultyEmail);
   await page.fill('input[type="password"]', facultyPassword);

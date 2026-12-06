@@ -6,6 +6,7 @@ import { Modal } from '../../components/Modal';
 import { IdentityCheckDialog } from '../../components/IdentityCheckDialog';
 import Tabs from '../../components/Tabs';
 import { requestConfirmation } from '../../components/FeedbackCenter';
+import { NamesToggle, StudentName } from '../../components/NamePrivacyToggle';
 import { useAuth } from '../../context/AuthContext';
 import { formatManilaWhen } from '../../services/auditService';
 import { formatShortDate } from '../../utils/sessionDate';
@@ -303,7 +304,7 @@ export const GradeSubmissions: React.FC = () => {
 
       {tab === 'changes' && (
         <Card className="p-4 space-y-3">
-          <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">Change Requests · {pendingCount} waiting</h2>
+          <div className="flex flex-wrap items-center gap-x-2"><h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">Change Requests · {pendingCount} waiting</h2><NamesToggle /></div>
           {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
           {message && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">{message}</p>}
           <p className="text-[11px] text-slate-500">
@@ -371,7 +372,7 @@ export const GradeSubmissions: React.FC = () => {
                     <ul className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
                       {detail.students.map(student => (
                         <li key={student.studentId} className="grid gap-1 px-3 py-2 text-xs sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,2fr)]">
-                          <span className="min-w-0"><strong>{sheetName(student)}</strong><span className="block text-[11px] text-slate-500 dark:text-slate-400">{student.studentNumber}</span></span>
+                          <span className="min-w-0"><strong><StudentName name={sheetName(student)} /></strong><span className="block text-[11px] text-slate-500 dark:text-slate-400">{student.studentNumber}</span></span>
                           <span className="font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">Grade {shown(student.oldGrade)} → {shown(student.newGrade)}</span>
                           <ul className="space-y-0.5 text-slate-700 dark:text-slate-200">
                             {student.changes.map((change, index) => (

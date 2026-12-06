@@ -69,6 +69,7 @@ import { downloadXlsx } from '../../utils/xlsxDownload';
 import { showFeedback } from '../../components/FeedbackCenter';
 import { assessmentMatrixCells, assessmentMatrixGroups, buildAssessmentScoresSheet, buildReportSheet, dayToDate, termLine, watchlistStatusText } from '../../utils/reportWorkbook';
 import { IBU_SUMMARY_COLUMNS, ibuGradeSummaryRow, savedGradeResult, sheetName } from '../../utils/officialGradeSheetExport';
+import { ensureStudentNamesShown, NamesToggle, StudentName } from '../../components/NamePrivacyToggle';
 import { buildAttendanceSheetTable, type AttendanceSheetTable } from '../../utils/attendanceSheet';
 import { ExportPair } from '../../components/ExportMenu';
 import { buildRemedialSummaryTable, filterRetentionListStudents, type RemedialSummaryTable } from '../../utils/remedialSummary';
@@ -637,7 +638,8 @@ export const Reports: React.FC = () => {
 
   const [printedAt, setPrintedAt] = useState<Date | null>(null);
   const [academicSummaryPrint, setAcademicSummaryPrint] = useState<AcademicSummaryPrintSnapshot | null>(null);
-  const handlePrint = () => {
+  const handlePrint = async () => {
+    if (!(await ensureStudentNamesShown())) return;
     flushSync(() => setPrintedAt(new Date()));
     window.print();
   };
@@ -653,6 +655,7 @@ export const Reports: React.FC = () => {
   const attendanceByName = <T extends { studentNumber?: string; studentName?: string }>(list: T[]) =>
     [...list].sort((a, b) => nameByNumber(a.studentNumber, a.studentName ?? '').localeCompare(nameByNumber(b.studentNumber, b.studentName ?? '')));
   const handleExportExcel = async (type: 'academic' | 'retention' | 'attendance') => {
+    if (!(await ensureStudentNamesShown())) return;
     if (type === 'academic') {
       setIsExportingAcademic(true);
       try {
@@ -711,6 +714,7 @@ export const Reports: React.FC = () => {
   // X31 / X32: the attendance sheet (one class, whole term) and the remedial summary; Excel and PDF share one table.
   const [sheetPrint, setSheetPrint] = useState<{ table: AttendanceSheetTable | RemedialSummaryTable; leftColumns: number } | null>(null);
   const exportSheet = async (kind: 'attendance' | 'remedial', mode: 'excel' | 'pdf') => {
+    if (!(await ensureStudentNamesShown())) return;
     try {
       let table: AttendanceSheetTable | RemedialSummaryTable;
       if (kind === 'attendance') {
@@ -831,7 +835,8 @@ export const Reports: React.FC = () => {
   };
   const assessmentStatsData = analyticsAttendanceLoading ? [] : buildAssessmentStatsData(analyticsAttendanceRecords, revokedAnalyticsSessions);
 
-  const handleExportAcademicCsv = () => {
+  const handleExportAcademicCsv = async () => {
+    if (!(await ensureStudentNamesShown())) return;
     if (!selectedClass) {
       showFeedback('Select a class before exporting the Grades & Assessment Summary.', 'info');
       return;
@@ -858,7 +863,8 @@ export const Reports: React.FC = () => {
     }
   };
 
-  const handlePrintAcademicSummary = () => {
+  const handlePrintAcademicSummary = async () => {
+    if (!(await ensureStudentNamesShown())) return;
     if (!selectedClass) {
       showFeedback('Select a class before exporting the Grades & Assessment Summary.', 'info');
       return;
@@ -992,7 +998,7 @@ export const Reports: React.FC = () => {
         <Card className="p-0 overflow-hidden no-print">
           <div className="px-5 py-4 border-b dark:border-slate-800 bg-slate-50/20 dark:bg-slate-900/10 flex flex-wrap gap-2 justify-between items-center">
             <div className="flex-1 basis-40">
-              <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200">Grades & Assessment Summary</h3>
+              <div className="flex flex-wrap items-center gap-x-2"><h3 className="font-bold text-sm text-slate-800 dark:text-slate-200">Grades & Assessment Summary</h3><NamesToggle className="sm:hidden" /></div>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
                 {selectedClass ? (() => {
                   const cleanSection = stripCourseCodePrefix(selectedClass.courseCode, selectedClass.csName);
@@ -1050,7 +1056,7 @@ export const Reports: React.FC = () => {
                   <table className={`w-full text-left text-xs ${isLectureLaboratoryMode ? 'min-w-[780px]' : 'min-w-[580px]'}`}>
                     <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       <tr>
-                        <th scope="col" className="whitespace-nowrap pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4" aria-sort={ariaSort(gradeSort, 'name')}><SortableHeader label="Student Details" sortKey="name" sort={gradeSort} onSort={setGradeSort} /></th>
+                        <th scope="col" className="whitespace-nowrap pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4" aria-sort={ariaSort(gradeSort, 'name')}><span className="inline-flex items-center gap-2"><SortableHeader label="Student Details" sortKey="name" sort={gradeSort} onSort={setGradeSort} /><NamesToggle /></span></th>
                         {isLectureLaboratoryMode && <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 text-right dark:border-slate-800 xl:px-4">Midterm Lecture</th>}
                         {isLectureLaboratoryMode && <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-right xl:px-4">Midterm Laboratory</th>}
                         <th scope="col" className={`whitespace-nowrap px-2 py-2.5 text-right xl:px-4 ${!isLectureLaboratoryMode ? 'border-l border-slate-200/70 dark:border-slate-800' : ''}`}>Midterm</th>
@@ -1070,7 +1076,7 @@ export const Reports: React.FC = () => {
                         return (
                           <tr key={student.id}>
                             <td className="pl-3.5 pr-2 py-3 xl:pl-5 xl:pr-4">
-                              <div className="font-bold text-slate-800 dark:text-slate-100">{sheetName(student)}</div>
+                              <div className="font-bold text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} /></div>
                               <span className="whitespace-nowrap text-[11px] font-bold text-clinical-800 dark:text-clinical-300">{student.studentId}</span>
                             </td>
                             {isLectureLaboratoryMode && <td className="whitespace-nowrap border-l border-slate-100 px-2 py-3 text-right tabular-nums text-slate-600 dark:border-slate-800/80 dark:text-slate-300 xl:px-4">{formatComponentResult(evaluation.midtermComponents?.lecture, evaluation.midtermStatus)}</td>}
@@ -1113,7 +1119,7 @@ export const Reports: React.FC = () => {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-700 dark:text-clinical-300">{student.studentId}</p>
-                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{sheetName(student)}</h3>
+                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} /></h3>
                           </div>
                           <span className="shrink-0 text-right">{renderRemark(courseRemark(student, subj))}</span>
                         </div>
@@ -1173,7 +1179,7 @@ export const Reports: React.FC = () => {
       {reportTab === 'retention' && (
         <Card className="p-0 overflow-hidden no-print">
           <div className="px-5 py-4 border-b dark:border-slate-800 bg-slate-50/20 dark:bg-slate-900/10 flex flex-wrap gap-2 justify-between items-center">
-            <h3 className="flex-1 basis-40 font-bold text-sm text-slate-800 dark:text-slate-200">Retention Status Reports</h3>
+            <div className="flex flex-1 basis-40 flex-wrap items-center gap-x-2"><h3 className="font-bold text-sm text-slate-800 dark:text-slate-200">Retention Status Reports</h3><NamesToggle className="sm:hidden" /></div>
             <ExportPair
               excelItems={[
                 { label: 'Retention list', onSelect: () => handleExportExcel('retention') },
@@ -1198,7 +1204,7 @@ export const Reports: React.FC = () => {
                   <table className="w-full min-w-[580px] text-left text-xs">
                     <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       <tr>
-                        <th scope="col" className="whitespace-nowrap pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4" aria-sort={ariaSort(retentionSort, 'name')}><SortableHeader label="Student Details" sortKey="name" sort={retentionSort} onSort={setRetentionSort} /></th>
+                        <th scope="col" className="whitespace-nowrap pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4" aria-sort={ariaSort(retentionSort, 'name')}><span className="inline-flex items-center gap-2"><SortableHeader label="Student Details" sortKey="name" sort={retentionSort} onSort={setRetentionSort} /><NamesToggle /></span></th>
                         <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 text-right dark:border-slate-800 xl:px-4" aria-sort={ariaSort(retentionSort, 'grade')}><SortableHeader label="Standing Grade" sortKey="grade" sort={retentionSort} onSort={setRetentionSort} align="right" /></th>
                         <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-right xl:px-4">Courses in Remedial</th>
                         <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 text-center dark:border-slate-800 xl:pl-4 xl:pr-5">Remedial Program Status</th>
@@ -1216,7 +1222,7 @@ export const Reports: React.FC = () => {
                         return (
                           <tr key={student.id}>
                             <td className="pl-3.5 pr-2 py-3 xl:pl-5 xl:pr-4">
-                              <div className="font-bold text-slate-800 dark:text-slate-100">{sheetName(student)}</div>
+                              <div className="font-bold text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} /></div>
                               <span className="whitespace-nowrap text-[11px] font-bold text-clinical-800 dark:text-clinical-300">{student.studentId} · Year {student.yearLevel}</span>
                             </td>
                             <td className="whitespace-nowrap border-l border-slate-100 px-2 py-3 text-right font-bold tabular-nums text-slate-800 dark:border-slate-800/80 dark:text-slate-100 xl:px-4">
@@ -1255,7 +1261,7 @@ export const Reports: React.FC = () => {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-700 dark:text-clinical-300">{student.studentId} · Year {student.yearLevel}</p>
-                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{sheetName(student)}</h3>
+                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} /></h3>
                           </div>
                           {remedialStatus === 'No remedial' || remedialStatus === 'Unavailable' ? (
                             <span className="shrink-0 max-w-[50%] rounded-full bg-slate-100 px-2 py-0.5 text-right text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -1297,7 +1303,7 @@ export const Reports: React.FC = () => {
         <Card className="relative z-20 p-0 overflow-visible no-print">
           <div className="px-5 py-4 border-b dark:border-slate-800 bg-slate-50/20 dark:bg-slate-900/10 flex flex-wrap gap-2 justify-between items-center">
             <div className="flex-1 basis-40">
-              <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200">Authoritative Attendance Register</h3>
+              <div className="flex flex-wrap items-center gap-x-2"><h3 className="font-bold text-sm text-slate-800 dark:text-slate-200">Authoritative Attendance Register</h3><NamesToggle className="sm:hidden" /></div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{selectedClass?.courseCode || 'Class unavailable'} · {formatShortDate(attendanceDate)}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -1397,7 +1403,7 @@ export const Reports: React.FC = () => {
                     <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       <tr>
                         <th scope="col" className="whitespace-nowrap pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4">Date</th>
-                        <th scope="col" className="px-2 py-2.5 xl:px-4">Student Details</th>
+                        <th scope="col" className="px-2 py-2.5 xl:px-4"><span className="inline-flex items-center gap-2">Student Details<NamesToggle /></span></th>
                         <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 dark:border-slate-800 xl:px-4">Subject Code</th>
                         <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 text-center dark:border-slate-800 xl:pl-4 xl:pr-5">Recorded Status</th>
                       </tr>
@@ -1407,7 +1413,7 @@ export const Reports: React.FC = () => {
                         <tr key={record.enrollmentId}>
                           <td className="whitespace-nowrap pl-3.5 pr-2 py-3 tabular-nums text-slate-700 dark:text-slate-200 xl:pl-5 xl:pr-4">{formatShortDate(record.date)}</td>
                           <td className="px-2 py-3 xl:px-4">
-                            <div className="font-bold text-slate-800 dark:text-slate-100">{nameByNumber(record.studentNumber, record.studentName || 'Student name unavailable')}</div>
+                            <div className="font-bold text-slate-800 dark:text-slate-100"><StudentName name={nameByNumber(record.studentNumber, record.studentName || 'Student name unavailable')} /></div>
                             <span className="whitespace-nowrap text-[11px] font-bold text-clinical-800 dark:text-clinical-300">{record.studentNumber || 'Student number unavailable'}</span>
                           </td>
                           <td className="whitespace-nowrap border-l border-slate-100 px-2 py-3 font-bold text-clinical-800 dark:border-slate-800/80 dark:text-clinical-300 xl:px-4">{selectedClass?.courseCode || 'Course unavailable'}</td>
@@ -1433,7 +1439,7 @@ export const Reports: React.FC = () => {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-700 dark:text-clinical-300">{record.studentNumber || 'Student number unavailable'}</p>
-                          <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{nameByNumber(record.studentNumber, record.studentName || 'Student name unavailable')}</h3>
+                          <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={nameByNumber(record.studentNumber, record.studentName || 'Student name unavailable')} /></h3>
                         </div>
                         <span className={`shrink-0 whitespace-nowrap px-2 py-0.5 rounded font-extrabold uppercase text-[9px] ${
                           record.status === 'present' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' :

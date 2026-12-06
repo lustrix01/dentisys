@@ -2095,6 +2095,10 @@ const GRADE_SUBMISSION_PATHS: Record<GradeSubmissionAction, string> = {
 export function gradeSubmissionActionApi(action: GradeSubmissionAction, csId: number, reason?: string, identity?: { password?: string; code?: string }): Promise<GradeSubmissionState> {
   return request('POST', GRADE_SUBMISSION_PATHS[action], { csId, ...(reason === undefined ? {} : { reason }), ...identity });
 }
+/** 15.2: the "Confirm It Is You" check that lets a staff member show Student names. */
+export function showNamesIdentityCheckApi(identity: { password?: string; code?: string }): Promise<{ status: 'ok' }> {
+  return request('POST', '/auth/identity-check', { purpose: 'show_names', ...identity });
+}
 export interface DeanGradeSubmissionRow { csId: number; courseCode: string; section: string; faculty: string; deadline: string | null; deadlineStatus: GradeDeadlineStatus; submittedAt: string | null }
 export function getDeanGradeSubmissionsApi(params: { termId?: number; courseId?: number; status?: GradeDeadlineStatus } = {}): Promise<{ term: { id: number; schoolYear: string; semester: string } | null; classes: DeanGradeSubmissionRow[]; lateFromEarlierTerms: number }> {
   const query = new URLSearchParams();

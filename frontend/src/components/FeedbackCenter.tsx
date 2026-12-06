@@ -3,9 +3,9 @@ import { AlertCircle, CheckCircle2, Info, TriangleAlert } from 'lucide-react';
 import { Modal } from './Modal';
 
 type FeedbackKind = 'success' | 'error' | 'info';
-type ToastDetail = { message: string; kind: FeedbackKind };
+type ToastDetail = { message: React.ReactNode; kind: FeedbackKind };
 type ConfirmDetail = {
-  message: string;
+  message: React.ReactNode;
   title?: string;
   confirmLabel?: string;
   resolve: (confirmed: boolean) => void;
@@ -14,11 +14,11 @@ type ConfirmDetail = {
 const TOAST_EVENT = 'dentisys:feedback';
 const CONFIRM_EVENT = 'dentisys:confirm';
 
-export function showFeedback(message: string, kind: FeedbackKind = 'info'): void {
+export function showFeedback(message: React.ReactNode, kind: FeedbackKind = 'info'): void {
   window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: { message, kind } }));
 }
 
-export function requestConfirmation(message: string, title = 'Confirm action', confirmLabel = 'Confirm'): Promise<boolean> {
+export function requestConfirmation(message: React.ReactNode, title = 'Confirm action', confirmLabel = 'Confirm'): Promise<boolean> {
   return new Promise((resolve) => {
     window.dispatchEvent(
       new CustomEvent<ConfirmDetail>(CONFIRM_EVENT, {

@@ -410,6 +410,12 @@ return [
         'handler' => 'handle_password_change',
         'has_params' => false,
     ],
+    [
+        'method' => 'POST',
+        'path' => '/api/auth/identity-check',
+        'handler' => 'handle_auth_identity_check',
+        'has_params' => false,
+    ],
     // Dean (Admin) Module APIs
     [
         'method' => 'GET',

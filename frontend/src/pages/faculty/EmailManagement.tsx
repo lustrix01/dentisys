@@ -38,6 +38,7 @@ import { createStudentInvitation, removeSecretaryAppointmentApi, getFacultyReten
 import { Student } from '../../types';
 import { SortableHeader, ariaSort, comparePersonNames, type PersonNameLike, type SortState } from '../../components/SortableHeader';
 import { sheetName } from '../../utils/officialGradeSheetExport';
+import { NamesToggle, StudentEmail, StudentName } from '../../components/NamePrivacyToggle';
 import { formatSchoolYear } from '../../utils/schoolYear';
 import { formatClassFilterOption } from '../../utils/classSectionLabel';
 import { courseOptions, sectionOptions } from '../../utils/emailRecipientFilter';
@@ -55,6 +56,9 @@ const sortByStudent = <T,>(rows: T[], sort: StudentSort, person: (row: T) => Per
 
 /** A notice row's Student name as listed: `SURNAME, First Middle Suffix` (UI-001); empty when the record has no name. */
 const noticeName = (row: FacultyRetentionRecord): string => (row.studentName ? sheetName({ ...row, name: row.studentName }) : '');
+/** The listed name and email of a notice row, hidden until Show names (15.2); the fallback text when the record has none. */
+const noticeNameNode = (row: FacultyRetentionRecord): React.ReactNode => (row.studentName ? <StudentName name={noticeName(row)} /> : 'Student name unavailable');
+const noticeEmailNode = (row: FacultyRetentionRecord): React.ReactNode => (row.email ? <StudentEmail email={row.email} /> : 'No valid institutional email on file');
 
 const remedialDateLabel = (value?: string | null): string | undefined => {
   if (!value) return undefined;
@@ -198,9 +202,9 @@ export const EmailManagement: React.FC = () => {
   // Development-only activation links, returned once when an invitation is issued.
   const [secretaryDevLinks, setSecretaryDevLinks] = useState<Record<string, string>>({});
 
-  const [notice, setNotice] = useState<{ type: 'success' | 'error' | 'warning'; message: string } | null>(null);
+  const [notice, setNotice] = useState<{ type: 'success' | 'error' | 'warning'; message: React.ReactNode } | null>(null);
   // Also raise the corner notice: the banner is off-screen when the page is scrolled.
-  const notify = useCallback((n: { type: 'success' | 'error' | 'warning'; message: string }) => {
+  const notify = useCallback((n: { type: 'success' | 'error' | 'warning'; message: React.ReactNode }) => {
     setNotice(n);
     showFeedback(n.message, n.type === 'warning' ? 'info' : n.type);
   }, []);
@@ -445,18 +449,18 @@ export const EmailManagement: React.FC = () => {
     if (tab === 'secretary') {
       // Send Secretary Invitations for selected students
       let count = 0;
-      const refusals: string[] = [];
+      const refusals: React.ReactNode[] = [];
       for (const key of selected) {
         const [studentId, rowClassId] = key.split('|');
         const student = safeStudents.find((s) => s.id === studentId || s.studentId === studentId);
         if (!student) continue;
         if (!isOfficialBicolEmail(student.email)) {
-          refusals.push(`${student.name}: only @bicol-u.edu.ph addresses can receive invitations.`);
+          refusals.push(<><StudentName name={student.name} inline />: only @bicol-u.edu.ph addresses can receive invitations.</>);
           continue;
         }
         const classId = /^\d+$/.test(student.id) && /^\d+$/.test(rowClassId ?? '') ? rowClassId : null;
         if (!classId) {
-          notify({ type: 'error', message: `No class section found for ${student.name}.` });
+          notify({ type: 'error', message: <>No class section found for <StudentName name={student.name} inline />.</> });
           continue;
         }
 
@@ -477,7 +481,7 @@ export const EmailManagement: React.FC = () => {
             setSecretaryDevLinks(prev => ({ ...prev, [issued.id]: issued.devLink as string }));
           }
         } else {
-          refusals.push(`${student.name}: ${res.message}`);
+          refusals.push(<><StudentName name={student.name} inline />: {res.message}</>);
         }
       }
 
@@ -489,10 +493,10 @@ export const EmailManagement: React.FC = () => {
       if (count > 0 || refusals.length > 0) {
         notify({
           type: refusals.length ? 'warning' : 'success',
-          message: (count > 0
-            ? `Class Secretary appointment processed for ${count} student${count === 1 ? '' : 's'}: students with an account are appointed now; others receive an invitation that activates their Student account.`
-            : '')
-            + (refusals.length ? ` Not appointed: ${refusals.join(' ')}` : ''),
+          message: <>
+            {count > 0 ? `Class Secretary appointment processed for ${count} student${count === 1 ? '' : 's'}: students with an account are appointed now; others receive an invitation that activates their Student account.` : ''}
+            {refusals.length > 0 && <> Not appointed: {refusals.map((refusal, index) => <React.Fragment key={index}>{index > 0 && ' '}{refusal}</React.Fragment>)}</>}
+          </>,
         });
       }
       const refreshed = await getFacultyStudentsApi();
@@ -601,7 +605,7 @@ export const EmailManagement: React.FC = () => {
 
 
   const handleRemoveSecretary = async (student: Student, classId: string, className: string) => {
-    if (!(await requestConfirmation(`Remove ${student.name} as Class Secretary of ${className}? Their Student access stays the same.`, 'Remove Class Secretary', 'Remove'))) return;
+    if (!(await requestConfirmation(<>Remove <StudentName name={student.name} inline /> as Class Secretary of {className}? Their Student access stays the same.</>, 'Remove Class Secretary', 'Remove'))) return;
     setIsSending(true);
     setNotice(null);
     try {
@@ -768,9 +772,12 @@ export const EmailManagement: React.FC = () => {
         <Card className="p-6">
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-100 dark:border-slate-800">
             <div className="sm:flex-1 sm:basis-64">
-              <h2 className="text-base font-bold font-heading text-slate-800 dark:text-slate-100">
-                Student Class Roster Invitations ({filteredStudents.length})
-              </h2>
+              <div className="flex flex-wrap items-center gap-x-2">
+                <h2 className="text-base font-bold font-heading text-slate-800 dark:text-slate-100">
+                  Student Class Roster Invitations ({filteredStudents.length})
+                </h2>
+                <NamesToggle className="sm:hidden" />
+              </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Select enrolled dental students to dispatch class onboarding invitations & activation instructions via email.
               </p>
@@ -822,7 +829,7 @@ export const EmailManagement: React.FC = () => {
                           className="w-4 h-4 accent-emerald-600 cursor-pointer"
                         />
                       </th>
-                      <th scope="col" className="px-2 py-2.5 xl:px-4" aria-sort={ariaSort(secretarySort, 'student')}><SortableHeader label="Student Details" sortKey="student" sort={secretarySort} onSort={setSecretarySort} /></th>
+                      <th scope="col" className="px-2 py-2.5 xl:px-4" aria-sort={ariaSort(secretarySort, 'student')}><span className="inline-flex items-center gap-2"><SortableHeader label="Student Details" sortKey="student" sort={secretarySort} onSort={setSecretarySort} /><NamesToggle /></span></th>
                       <th scope="col" className="whitespace-nowrap px-2 py-2.5 xl:px-4">Enrolled Class Section</th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 text-center dark:border-slate-800 xl:px-4">Roster Invitation Status</th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 text-right dark:border-slate-800 xl:pl-4 xl:pr-5">Actions</th>
@@ -865,11 +872,11 @@ export const EmailManagement: React.FC = () => {
                           </td>
 
                           <td className="px-2 py-3 xl:px-4">
-                            <span className="font-bold text-slate-800 dark:text-slate-100 block">{sheetName(student)}</span>
+                            <span className="font-bold text-slate-800 dark:text-slate-100 block"><StudentName name={sheetName(student)} /></span>
                             <span className="text-[10px] text-slate-500 dark:text-slate-400">
                               <span className="whitespace-nowrap font-bold text-clinical-800 dark:text-clinical-300">{student.studentId}</span>
                               <span> • </span>
-                              <span className="[overflow-wrap:anywhere]">{student.email}</span>
+                              <span className="[overflow-wrap:anywhere]"><StudentEmail email={student.email} /></span>
                             </span>
                             {!isOfficialBicolEmail(student.email) && <span className="mt-1 block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Only @bicol-u.edu.ph addresses can receive invitations.</span>}
                           </td>
@@ -949,7 +956,7 @@ export const EmailManagement: React.FC = () => {
                           />
                           <div className="min-w-0">
                             <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{student.studentId}</p>
-                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{sheetName(student)}</h3>
+                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} /></h3>
                           </div>
                         </div>
                         <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold min-[480px]:whitespace-nowrap text-right ${statusTone}`}>{statusLabel}</span>
@@ -957,7 +964,7 @@ export const EmailManagement: React.FC = () => {
                       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-slate-50/90 px-2.5 py-2 dark:bg-slate-800/50">
                         <div className="col-span-2 min-w-0">
                           <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Email</dt>
-                          <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200">{student.email}</dd>
+                          <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200"><StudentEmail email={student.email} /></dd>
                           {!isOfficialBicolEmail(student.email) && <p className="mt-1 text-[10px] font-semibold text-rose-600 dark:text-rose-300">Only @bicol-u.edu.ph addresses can receive invitations.</p>}
                         </div>
                         <div className="col-span-2 min-w-0">
@@ -995,9 +1002,12 @@ export const EmailManagement: React.FC = () => {
         <Card className="p-6 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
             <div>
-              <h2 className="text-base font-bold font-heading text-slate-800 dark:text-slate-100">
-                Class Secretary Appointment Invitations
-              </h2>
+              <div className="flex flex-wrap items-center gap-x-2">
+                <h2 className="text-base font-bold font-heading text-slate-800 dark:text-slate-100">
+                  Class Secretary Appointment Invitations
+                </h2>
+                <NamesToggle className="sm:hidden" />
+              </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 A Class Secretary can start attendance sessions and mark attendance for this section.
               </p>
@@ -1021,7 +1031,7 @@ export const EmailManagement: React.FC = () => {
               <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <tr>
                   <th scope="col" className="w-12 pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4">Select</th>
-                  <th scope="col" className="px-2 py-2.5 xl:px-4" aria-sort={ariaSort(studentSort, 'student')}><SortableHeader label="Student Details" sortKey="student" sort={studentSort} onSort={setStudentSort} /></th>
+                  <th scope="col" className="px-2 py-2.5 xl:px-4" aria-sort={ariaSort(studentSort, 'student')}><span className="inline-flex items-center gap-2"><SortableHeader label="Student Details" sortKey="student" sort={studentSort} onSort={setStudentSort} /><NamesToggle /></span></th>
                   <th scope="col" className="whitespace-nowrap px-2 py-2.5 xl:px-4">Class Section</th>
                   <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 text-center dark:border-slate-800 xl:pl-4 xl:pr-5">Role Standing</th>
                 </tr>
@@ -1044,11 +1054,11 @@ export const EmailManagement: React.FC = () => {
                       </td>
 
                       <td className="px-2 py-3 xl:px-4">
-                        <span className="font-bold text-slate-800 dark:text-slate-100 block">{sheetName(student)}</span>
+                        <span className="font-bold text-slate-800 dark:text-slate-100 block"><StudentName name={sheetName(student)} /></span>
                         <span className="text-[10px] text-slate-500 dark:text-slate-400">
                           <span className="whitespace-nowrap font-bold text-clinical-800 dark:text-clinical-300">{student.studentId}</span>
                           <span> • </span>
-                          <span className="[overflow-wrap:anywhere]">{student.email}</span>
+                          <span className="[overflow-wrap:anywhere]"><StudentEmail email={student.email} /></span>
                         </span>
                       </td>
 
@@ -1103,7 +1113,7 @@ export const EmailManagement: React.FC = () => {
                       />
                       <div className="min-w-0">
                         <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{student.studentId}</p>
-                        <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{sheetName(student)}</h3>
+                        <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} /></h3>
                       </div>
                     </div>
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold min-[480px]:whitespace-nowrap text-right ${roleClass}`}>{roleLabel}</span>
@@ -1111,7 +1121,7 @@ export const EmailManagement: React.FC = () => {
                   <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-slate-50/90 px-2.5 py-2 dark:bg-slate-800/50">
                     <div className="col-span-2 min-w-0">
                       <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Email</dt>
-                      <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200">{student.email}</dd>
+                      <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200"><StudentEmail email={student.email} /></dd>
                       {!isOfficialBicolEmail(student.email) && <p className="mt-1 text-[10px] font-semibold text-rose-600 dark:text-rose-300">Only @bicol-u.edu.ph addresses can receive invitations.</p>}
                     </div>
                     <div className="col-span-2 min-w-0">
@@ -1135,9 +1145,12 @@ export const EmailManagement: React.FC = () => {
 
           {/* Active Secretary Invitations Ledger */}
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-            <h3 className="font-bold text-sm text-slate-800 dark:text-slate-100">
-              Pending Secretary Invitations ({secretaryInvs.length})
-            </h3>
+            <div className="flex flex-wrap items-center gap-x-2">
+              <h3 className="font-bold text-sm text-slate-800 dark:text-slate-100">
+                Pending Secretary Invitations ({secretaryInvs.length})
+              </h3>
+              <NamesToggle />
+            </div>
 
             {secretaryInvs.length === 0 ? (
               <div className="px-6 py-14 text-center"><Inbox className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600" /><h3 className="mt-3 text-sm font-bold text-slate-800 dark:text-slate-100">No pending Secretary invitations.</h3></div>
@@ -1146,7 +1159,7 @@ export const EmailManagement: React.FC = () => {
                 {secretaryInvs.map(inv => (
                   <div key={inv.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
                     <div>
-                      <span className="font-bold text-slate-800 dark:text-slate-100 block">{invitationName(inv)} ({inv.email})</span>
+                      <span className="font-bold text-slate-800 dark:text-slate-100 block"><StudentName name={invitationName(inv)} /> (<StudentEmail email={inv.email} />)</span>
                       <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">Status: {inv.status.toUpperCase()}</span>
                     </div>
 
@@ -1184,9 +1197,12 @@ export const EmailManagement: React.FC = () => {
         <Card className="p-4 sm:p-6">
           <div className="mb-4 flex flex-col gap-3 border-b border-slate-100 pb-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <h2 className="text-base font-bold font-heading text-slate-800 dark:text-slate-100">
-                {tab === 'midterm_advisory' ? `Midterm Advisory (${noticeRows.length})` : `Scheduled Remedial Notices (${noticeRows.length})`}
-              </h2>
+              <div className="flex flex-wrap items-center gap-x-2">
+                <h2 className="text-base font-bold font-heading text-slate-800 dark:text-slate-100">
+                  {tab === 'midterm_advisory' ? `Midterm Advisory (${noticeRows.length})` : `Scheduled Remedial Notices (${noticeRows.length})`}
+                </h2>
+                <NamesToggle className="sm:hidden" />
+              </div>
               <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                 {tab === 'midterm_advisory'
                   ? 'Students currently on the Midterm Watchlist are listed with their weighted midterm grade. Students receive a portal notification when the Midterm advisory is published; this tab sends the follow-up email, which remains informational and does not include grades.'
@@ -1260,7 +1276,7 @@ export const EmailManagement: React.FC = () => {
                   <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     <tr>
                       <th scope="col" className="w-12 pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4">Select</th>
-                      <th scope="col" className="px-2 py-2.5 xl:px-4" aria-sort={ariaSort(noticeSort, 'student')}><SortableHeader label="Student details" sortKey="student" sort={noticeSort} onSort={setNoticeSort} /></th>
+                      <th scope="col" className="px-2 py-2.5 xl:px-4" aria-sort={ariaSort(noticeSort, 'student')}><span className="inline-flex items-center gap-2"><SortableHeader label="Student details" sortKey="student" sort={noticeSort} onSort={setNoticeSort} /><NamesToggle /></span></th>
                       <th scope="col" className="whitespace-nowrap px-2 py-2.5 xl:px-4">Class section</th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 text-right dark:border-slate-800 xl:px-4">Midterm grade</th>
                       <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-right xl:px-4">Midterm GWA</th>
@@ -1283,10 +1299,10 @@ export const EmailManagement: React.FC = () => {
                             />
                           </td>
                           <td className="px-2 py-3 xl:px-4">
-                            <span className="block font-bold text-slate-800 dark:text-slate-100">{noticeName(row) || 'Student name unavailable'}</span>
+                            <span className="block font-bold text-slate-800 dark:text-slate-100">{noticeNameNode(row)}</span>
                             <span className="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">
                               {row.studentNumber && <><span className="whitespace-nowrap font-bold text-clinical-800 dark:text-clinical-300">{row.studentNumber}</span><span className="px-1.5">•</span></>}
-                              <span className="[overflow-wrap:anywhere]">{row.email || 'No valid institutional email on file'}</span>
+                              <span className="[overflow-wrap:anywhere]">{noticeEmailNode(row)}</span>
                             </span>
                             {row.email && !isOfficialBicolEmail(row.email) && <span className="mt-1 block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Update to an @bicol-u.edu.ph address before sending.</span>}
                           </td>
@@ -1328,7 +1344,7 @@ export const EmailManagement: React.FC = () => {
                           />
                           <div className="min-w-0">
                             {row.studentNumber && <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{row.studentNumber}</p>}
-                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{noticeName(row) || 'Student name unavailable'}</h3>
+                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{noticeNameNode(row)}</h3>
                           </div>
                         </div>
                         <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold ${row.midtermAdvisorySent ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
@@ -1338,7 +1354,7 @@ export const EmailManagement: React.FC = () => {
                       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-slate-50/90 px-2.5 py-2 dark:bg-slate-800/50">
                         <div className="col-span-2 min-w-0">
                           <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Email</dt>
-                          <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200">{row.email || 'No valid institutional email on file'}</dd>
+                          <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200">{noticeEmailNode(row)}</dd>
                           {row.email && !isOfficialBicolEmail(row.email) && <p className="mt-1 text-[10px] font-semibold text-rose-600 dark:text-rose-300">Update to an @bicol-u.edu.ph address before sending.</p>}
                         </div>
                         <div className="col-span-2 min-w-0">
@@ -1368,7 +1384,7 @@ export const EmailManagement: React.FC = () => {
                   <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     <tr>
                       <th scope="col" className="w-12 pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4">Select</th>
-                      <th scope="col" className="px-2 py-2.5 xl:px-4" aria-sort={ariaSort(noticeSort, 'student')}><SortableHeader label="Student details" sortKey="student" sort={noticeSort} onSort={setNoticeSort} /></th>
+                      <th scope="col" className="px-2 py-2.5 xl:px-4" aria-sort={ariaSort(noticeSort, 'student')}><span className="inline-flex items-center gap-2"><SortableHeader label="Student details" sortKey="student" sort={noticeSort} onSort={setNoticeSort} /><NamesToggle /></span></th>
                       <th scope="col" className="whitespace-nowrap px-2 py-2.5 xl:px-4">Class section</th>
                       <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 dark:border-slate-800 xl:px-4">Attempt / date</th>
                       <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-center xl:px-4">Email status</th>
@@ -1414,8 +1430,8 @@ export const EmailManagement: React.FC = () => {
                             />
                           </td>
                           <td className="px-2 py-3 xl:px-4">
-                            <span className="block font-bold text-slate-800 dark:text-slate-100">{noticeName(row) || 'Student name unavailable'}</span>
-                            <span className="mt-0.5 block [overflow-wrap:anywhere] text-[11px] text-slate-500 dark:text-slate-400">{row.email || 'No valid institutional email on file'}</span>
+                            <span className="block font-bold text-slate-800 dark:text-slate-100">{noticeNameNode(row)}</span>
+                            <span className="mt-0.5 block [overflow-wrap:anywhere] text-[11px] text-slate-500 dark:text-slate-400">{noticeEmailNode(row)}</span>
                             {row.email && !isOfficialBicolEmail(row.email) && <span className="mt-1 block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Update to an @bicol-u.edu.ph address before sending.</span>}
                           </td>
                           <td className="whitespace-nowrap px-2 py-3 font-bold text-clinical-800 dark:text-clinical-300 xl:px-4">
@@ -1511,7 +1527,7 @@ export const EmailManagement: React.FC = () => {
                             className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600 disabled:opacity-40"
                           />
                           <div className="min-w-0">
-                            <h3 className="text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{noticeName(row) || 'Student name unavailable'}</h3>
+                            <h3 className="text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{noticeNameNode(row)}</h3>
                           </div>
                         </div>
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold min-[480px]:whitespace-nowrap text-right ${statusClass}`}>{statusLabel}</span>
@@ -1519,7 +1535,7 @@ export const EmailManagement: React.FC = () => {
                       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-slate-50/90 px-2.5 py-2 dark:bg-slate-800/50">
                         <div className="col-span-2 min-w-0">
                           <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Email</dt>
-                          <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200">{row.email || 'No valid institutional email on file'}</dd>
+                          <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200">{noticeEmailNode(row)}</dd>
                           {row.email && !isOfficialBicolEmail(row.email) && <p className="mt-1 text-[10px] font-semibold text-rose-600 dark:text-rose-300">Update to an @bicol-u.edu.ph address before sending.</p>}
                         </div>
                         <div className="min-w-0">
@@ -1594,7 +1610,7 @@ export const EmailManagement: React.FC = () => {
             <p className="text-xs text-slate-500 dark:text-slate-400">Complete transmission audit ledger for student notifications & invitations.</p>
           </div>
 
-          <EmailHistoryTable actions={logs} search={search} onSearch={setSearch} filter={historyTypeFilter} onFilter={setHistoryTypeFilter} color="clinical" />
+          <EmailHistoryTable actions={logs} search={search} onSearch={setSearch} filter={historyTypeFilter} onFilter={setHistoryTypeFilter} color="clinical" hideStudentNames />
         </Card>
       )}
 
@@ -1625,7 +1641,7 @@ export const EmailManagement: React.FC = () => {
             schoolYear={noticePreviewRow?.schoolYear || (selectedSchoolYear !== 'all' ? selectedSchoolYear : currentSchoolYear || '2026-2027')}
             invitationLink={`https://dentisys.bicol-u.edu.ph/activate-student?token=inv_${tokenSnippet}_act`}
             recipientCount={isNoticePreview ? selectedNoticeRows.length : 1}
-            recipientList={isNoticePreview ? selectedNoticeRows.map(row => `${row.studentName || 'Student'} <${row.email}>`) : []}
+            recipientList={isNoticePreview ? selectedNoticeRows.map(row => <><StudentName name={row.studentName || 'Student'} inline /> &lt;<StudentEmail email={row.email} />&gt;</>) : []}
             remedialAttempt={noticePreviewRow?.pendingAttempt?.attemptNumber}
             scheduledDate={remedialDateLabel(noticePreviewRow?.pendingAttempt?.scheduledDate)}
             onSend={isNoticePreview ? () => void handleSendNotices() : undefined}

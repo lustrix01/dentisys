@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Search, Mail, ChevronRight, Inbox, X } from 'lucide-react';
 import { useIsPhone } from '../../hooks/useIsPhone';
 import { formatManilaWhen } from '../../services/auditService';
-import { EmailAction, EmailStatus, filterEmailActions, recipientsLabel, summarizeStatuses } from './emailHistory';
+import { EmailAction, EmailRecipient, EmailStatus, filterEmailActions, recipientsLabel, summarizeStatuses } from './emailHistory';
+import { NamesToggle, StudentEmail, StudentName } from '../NamePrivacyToggle';
 
 // The email_type values the server stores for a Faculty member's messages.
 export type EmailType =
@@ -20,6 +21,8 @@ interface EmailHistoryTableProps {
   filter?: string;
   onFilter?: (value: string) => void;
   color?: 'accent' | 'clinical';
+  // 15.2: Faculty Email Management hides Student recipients' names and emails until Show names.
+  hideStudentNames?: boolean;
 }
 
 const statusChipClass = (status: EmailStatus) =>
@@ -38,10 +41,14 @@ export const EmailHistoryTable: React.FC<EmailHistoryTableProps> = ({
   filter,
   onFilter,
   color = 'accent',
+  hideStudentNames = false,
 }) => {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const isPhone = useIsPhone();
   const visible = filterEmailActions(actions, search, filter ?? 'all');
+  const nameOf = (r: EmailRecipient) => (hideStudentNames ? <StudentName name={r.name} /> : r.name);
+  const emailOf = (r: EmailRecipient) => (hideStudentNames ? <StudentEmail email={r.email} /> : r.email);
+  const recipientsOf = (rs: EmailRecipient[]) => (rs.length === 1 ? nameOf(rs[0]) : recipientsLabel(rs));
 
   const tableModifier = color === 'clinical' ? 'data-table-ruled-clinical' : '';
   const spineClass =
@@ -66,6 +73,7 @@ export const EmailHistoryTable: React.FC<EmailHistoryTableProps> = ({
             className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs outline-none focus:ring-2 focus:ring-clinical-500"
           />
         </label>
+        {hideStudentNames && <NamesToggle className="sm:hidden" />}
         {filter !== undefined && onFilter && (
           <select
             value={filter}
@@ -114,7 +122,7 @@ export const EmailHistoryTable: React.FC<EmailHistoryTableProps> = ({
             <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <tr>
                 <th scope="col" className="pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4">Action</th>
-                <th scope="col" className="px-2 py-2.5 xl:px-4">Recipients</th>
+                <th scope="col" className="px-2 py-2.5 xl:px-4">{hideStudentNames ? <span className="inline-flex items-center gap-2">Recipients<NamesToggle /></span> : 'Recipients'}</th>
                 <th scope="col" className="border-l border-slate-200/70 px-2 py-2.5 text-center dark:border-slate-800 xl:px-4">Status</th>
                 <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 text-right dark:border-slate-800 xl:pl-4 xl:pr-5">Date Sent</th>
               </tr>
@@ -141,7 +149,7 @@ export const EmailHistoryTable: React.FC<EmailHistoryTableProps> = ({
                       <td className="px-2 py-3 font-medium text-slate-800 dark:text-slate-100 xl:px-4">
                         <div className="flex items-center gap-2">
                           <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span>{recipientsLabel(action.recipients)}</span>
+                          <span>{recipientsOf(action.recipients)}</span>
                         </div>
                       </td>
                       <td className="border-l border-slate-100 px-2 py-3 text-center dark:border-slate-800/80 xl:px-4">
@@ -161,10 +169,10 @@ export const EmailHistoryTable: React.FC<EmailHistoryTableProps> = ({
                       action.recipients.map((recipient, index) => (
                         <tr key={`${action.id}-${index}`} className="bg-slate-50/60 dark:bg-slate-900/40">
                           <td className="pl-9 pr-2 py-2.5 font-semibold text-slate-700 dark:text-slate-200 xl:pl-11 xl:pr-4">
-                            {recipient.name}
+                            {nameOf(recipient)}
                           </td>
                           <td className="break-all px-2 py-2.5 text-slate-500 dark:text-slate-400 xl:px-4">
-                            {recipient.email}
+                            {emailOf(recipient)}
                           </td>
                           <td className="border-l border-slate-100 pl-2 pr-3.5 py-2.5 dark:border-slate-800/80 xl:pl-4 xl:pr-5" colSpan={2}>
                             <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${statusChipClass(recipient.status)}`}>
@@ -216,7 +224,7 @@ export const EmailHistoryTable: React.FC<EmailHistoryTableProps> = ({
                     <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Recipients</dt>
                     <dd className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
                       <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="min-w-0 break-words">{recipientsLabel(action.recipients)}</span>
+                      <span className="min-w-0 break-words">{recipientsOf(action.recipients)}</span>
                     </dd>
                   </div>
                   <div className="min-w-0">
@@ -231,12 +239,12 @@ export const EmailHistoryTable: React.FC<EmailHistoryTableProps> = ({
                     {action.recipients.map((recipient, index) => (
                       <div key={`${action.id}-${index}`} className="py-2 text-xs">
                         <div className="flex items-start justify-between gap-2">
-                          <span className="font-semibold text-slate-700 dark:text-slate-200">{recipient.name}</span>
+                          <span className="font-semibold text-slate-700 dark:text-slate-200">{nameOf(recipient)}</span>
                           <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold ${statusChipClass(recipient.status)}`}>
                             {recipient.status === 'Suppressed' ? 'Suppressed (test mode)' : recipient.status}
                           </span>
                         </div>
-                        <p className="mt-0.5 break-all text-slate-500 dark:text-slate-400">{recipient.email}</p>
+                        <p className="mt-0.5 break-all text-slate-500 dark:text-slate-400">{emailOf(recipient)}</p>
                         {recipient.failureReason && (
                           <p className="mt-1 text-rose-600 dark:text-rose-400">{recipient.failureReason}</p>
                         )}

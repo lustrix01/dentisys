@@ -3,6 +3,7 @@ import { Filter as FilterIcon, Inbox, Search } from 'lucide-react';
 import { Card } from './Card';
 import { Modal } from './Modal';
 import { requestConfirmation } from './FeedbackCenter';
+import { NamesToggle, StudentName } from './NamePrivacyToggle';
 import { formatManilaWhen } from '../services/auditService';
 import { formatShortDate } from '../utils/sessionDate';
 import { formatVisibleTime } from '../utils/timeDisplay.ts';
@@ -126,7 +127,8 @@ export const FacultyExcusedRequestsPanel: React.FC<{
         ? ` The attendance record will change to ${word(request.requestedStatus)}.`
         : ' The attendance record will be marked excused.';
       const detail = decision === 'approve' ? approvedText : ' The attendance record will stay as it is.';
-      if (!await requestConfirmation(`${action} the attendance request from ${request?.studentName ?? 'this student'}?${detail}`, `${action} attendance request`, action)) return;
+      const who = request ? <StudentName name={request.studentName} inline /> : 'this student';
+      if (!await requestConfirmation(<>{action} the attendance request from {who}?{detail}</>, `${action} attendance request`, action)) return;
     }
     setBusy(true);
     setError(null);
@@ -175,7 +177,7 @@ export const FacultyExcusedRequestsPanel: React.FC<{
     <section aria-label="Secretary requests" className={active ? '' : 'hidden'}>
     <Card className="p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">Secretary Requests · {pending.length} waiting</h2>
+        <div className="flex flex-wrap items-center gap-x-2"><h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">Secretary Requests · {pending.length} waiting</h2><NamesToggle className="sm:hidden" /></div>
       </div>
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">{error}</p>}
       {message && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">{message}</p>}
@@ -270,7 +272,7 @@ export const FacultyExcusedRequestsPanel: React.FC<{
                         <table className="w-full min-w-[650px] text-left text-xs">
                           <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                             <tr>
-                              <th scope="col" className="whitespace-nowrap pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4">Student</th>
+                              <th scope="col" className="whitespace-nowrap pl-3.5 pr-2 py-2.5 xl:pl-5 xl:pr-4"><span className="inline-flex items-center gap-2">Student<NamesToggle /></span></th>
                               <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 px-2 py-2.5 dark:border-slate-800 xl:px-4">Requested Change</th>
                               <th scope="col" className="border-l border-slate-200/70 px-2 py-2.5 dark:border-slate-800 xl:px-4">Reason</th>
                               <th scope="col" className="whitespace-nowrap border-l border-slate-200/70 pl-2 pr-3.5 py-2.5 text-right dark:border-slate-800 xl:pl-4 xl:pr-5">Actions</th>
@@ -296,7 +298,7 @@ export const FacultyExcusedRequestsPanel: React.FC<{
                                       />
                                     )}
                                     <div className="min-w-0">
-                                      <strong className="block font-bold text-slate-800 dark:text-slate-100">{request.studentName}</strong>
+                                      <strong className="block font-bold text-slate-800 dark:text-slate-100"><StudentName name={request.studentName} /></strong>
                                       {request.studentNumber && (
                                         <span className="block whitespace-nowrap text-[11px] font-semibold text-clinical-800 dark:text-clinical-300">{request.studentNumber}</span>
                                       )}
@@ -312,7 +314,7 @@ export const FacultyExcusedRequestsPanel: React.FC<{
                                 <td className="border-l border-slate-100 px-2 py-3 align-top text-slate-700 dark:border-slate-800/80 dark:text-slate-200 xl:px-4">
                                   <div>{request.reason || 'None given'}</div>
                                   <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                    by {request.requestedBy ?? 'Secretary'}{request.requestedAt ? ` · sent ${formatManilaWhen(request.requestedAt)}` : ''}
+                                    by {request.requestedBy ? <StudentName name={request.requestedBy} inline /> : 'Secretary'}{request.requestedAt ? ` · sent ${formatManilaWhen(request.requestedAt)}` : ''}
                                     {(request.presentCutoff || request.lateCutoff) && ` · Present until ${time12(request.presentCutoff)} · Late until ${time12(request.lateCutoff)}`}
                                   </div>
                                   {request.status === 'pending' && noteOpen[request.id] && (
@@ -368,7 +370,7 @@ export const FacultyExcusedRequestsPanel: React.FC<{
                                   {request.studentNumber && (
                                     <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{request.studentNumber}</p>
                                   )}
-                                  <h3 className="mt-0.5 break-words text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{request.studentName}</h3>
+                                  <h3 className="mt-0.5 break-words text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={request.studentName} /></h3>
                                 </div>
                               </div>
                               <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold ${statusChipTone(request.status)}`}>
@@ -390,7 +392,7 @@ export const FacultyExcusedRequestsPanel: React.FC<{
                                 <dd className="mt-0.5 break-words text-xs text-slate-700 dark:text-slate-200">
                                   {request.reason || 'None given'}
                                   <span className="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">
-                                    by {request.requestedBy ?? 'Secretary'}{request.requestedAt ? ` · sent ${formatManilaWhen(request.requestedAt)}` : ''}
+                                    by {request.requestedBy ? <StudentName name={request.requestedBy} inline /> : 'Secretary'}{request.requestedAt ? ` · sent ${formatManilaWhen(request.requestedAt)}` : ''}
                                     {(request.presentCutoff || request.lateCutoff) && ` · Present until ${time12(request.presentCutoff)} · Late until ${time12(request.lateCutoff)}`}
                                   </span>
                                 </dd>

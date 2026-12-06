@@ -121,7 +121,7 @@ Legend: **Dean** = shown in the Superadmin overview (the column keeps its old na
 | 2FA turned on | mfa_enrollment_completed | — | yes | yes | KEEP |
 | 2FA code accepted / recovery code used | mfa_verification_success, mfa_recovery_success | — | no | Sign-ins filter | KEEP |
 | Wrong 2FA or recovery code | mfa_verification_failed | which kind; never the code | yes | Sign-ins filter | **NEW** |
-| Identity check failed | identity_check_failed | action (submit grades / approve grade change), class, which kind (password or authenticator code); never the value; counts toward the security alerts card | yes | Sign-ins filter | NEW (12.17) |
+| Identity check failed | identity_check_failed | action (submit grades / approve grade change / show names), class (none for show names: the row targets the actor's own account), which kind (password or authenticator code); never the value; counts toward the security alerts card | yes | Sign-ins filter | NEW (12.17; show names 15.2: a successful Show names, Hide names and the 15-minute timeout are not written, see [name-privacy.md](name-privacy.md)) |
 | Recovery codes regenerated | mfa_recovery_codes_regenerated | never the codes | yes | yes | **NEW** |
 | 2FA turned off | mfa_revoked | reason | yes | yes | KEEP |
 | Device remembered | trusted_device_remembered | — | yes | yes | NEW (9.24) |

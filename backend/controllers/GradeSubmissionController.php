@@ -100,6 +100,72 @@ function grade_identity_check_fail(PDO $pdo, array $config, array $authCtx, Grad
     emit_response(build_error_response($e->getMessage(), $e->status, $e->apiCode));
 }
 
+/**
+ * Backlog 15.2: POST /api/auth/identity-check {purpose: "show_names", password | code}. Faculty, Dean and Superadmin
+ * re-enter their password (or the current authenticator code) to show student names. Reuses grade_identity_check()
+ * and its attempt counter. A wrong value is audited as identity_check_failed on the user's own account (never the
+ * typed value); a correct check changes and records nothing.
+ */
+function handle_auth_identity_check(): void
+{
+    try {
+        $config = app_config();
+        $pdo = create_pdo($config);
+        $authHeader = request_header('Authorization') ?? '';
+        if ($authHeader === '') {
+            auth_error_response('Authorization header required.', 401);
+            return;
+        }
+        try {
+            $token = auth_extract_bearer_token($authHeader);
+            $jwtKey = config_key_bytes_at_least($config['jwt']['signing_key_b64'], 32, 'JWT_SIGNING_KEY');
+            $authCtx = auth_verify_access_token($pdo, $config, $token, $jwtKey);
+        } catch (AuthException | \RuntimeException $e) {
+            auth_error_response($e->getMessage(), 401);
+            return;
+        }
+        if (!in_array($authCtx['role'], ['faculty', 'admin', 'superadmin'], true)) {
+            safe_error_response('Access denied. Faculty, Dean or Superadmin privileges required.', 403);
+            return;
+        }
+        if ($authCtx['role'] !== 'faculty' && account_identity_fetch($pdo, (int) $authCtx['user_id']) === null) {
+            safe_error_response('Account identity is unavailable.', 409);
+            return;
+        }
+        $body = request_body();
+        if (!$body['has_body']) { safe_error_response('Request body required.', 400); return; }
+        if (($body['data']['purpose'] ?? null) !== 'show_names') { safe_error_response('purpose must be "show_names".', 400); return; }
+
+        $pdo->beginTransaction();
+        try {
+            grade_identity_check($pdo, $config, (int) $authCtx['user_id'], $body['data']);
+        } catch (GradeIdentityCheckException $identityError) {
+            if ($pdo->inTransaction()) { $pdo->rollBack(); }
+            if ($identityError->wrongKind !== null) {
+                try {
+                    $pdo->beginTransaction();
+                    $what = $identityError->wrongKind === 'totp' ? 'authenticator code' : 'password';
+                    audit_record_action($pdo, $config, $authCtx, 'auth', 'identity_check_failed', 'user_account', (string) $authCtx['user_id'],
+                        "Wrong {$what} when showing student names.",
+                        ['event_status' => 'Failed', 'reason' => 'Wrong ' . $what, 'after' => ['action' => 'show_names', 'kind' => $identityError->wrongKind]]);
+                    $pdo->commit();
+                } catch (\Throwable $auditError) {
+                    if ($pdo->inTransaction()) { $pdo->rollBack(); }
+                    error_log('Identity check audit skipped: ' . sanitize_for_log($auditError));
+                }
+            }
+            emit_response(build_error_response($identityError->getMessage(), $identityError->status, $identityError->apiCode));
+            return;
+        }
+        $pdo->commit();
+        json_response(['status' => 'ok'], 200);
+    } catch (\Throwable $e) {
+        if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) { $pdo->rollBack(); }
+        error_log('Auth identity check error: ' . sanitize_for_log($e));
+        safe_error_response('Internal server error.', 500);
+    }
+}
+
 function grade_submission_time(?string $value, string $format = 'c'): ?string
 {
     return $value === null ? null : (new DateTimeImmutable($value))->setTimezone(new DateTimeZone('Asia/Manila'))->format($format);
