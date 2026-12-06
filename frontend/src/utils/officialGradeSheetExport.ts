@@ -14,7 +14,7 @@ import type { Cell, CellObject, XlsxSheet } from './xlsxDownload.ts';
 type Period = 'Midterm' | 'Final';
 type Comp = 'lecture' | 'laboratory';
 
-export interface OfficialSheetStudent { id: string; name: string; studentId?: string; firstName?: string; middleName?: string | null; lastName?: string }
+export interface OfficialSheetStudent { id: string; name: string; studentId?: string; firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null }
 
 export type OfficialSheetAssessment = Pick<Assessment, 'id' | 'title' | 'maxScore'> & Partial<Pick<Assessment,
   'gradingCategoryId' | 'gradingPeriod' | 'dueDate' | 'transmutationEnabled' | 'transmutationMinimumPercentage'
@@ -56,10 +56,10 @@ const alnum = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 const fileToken = (text: string) => text.replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
 
 const lastNameOf = (s: OfficialSheetStudent) => s.lastName?.trim() || s.name.trim().split(/\s+/).pop() || s.name;
-/** `LAST, First Middle` (X11). */
-export const sheetName = (s: Pick<OfficialSheetStudent, 'name' | 'firstName' | 'middleName' | 'lastName'>) =>
+/** `LAST, First Middle Suffix` (X11, spec UI-001 "Names in lists"); a name without parts stays as stored. */
+export const sheetName = (s: Pick<OfficialSheetStudent, 'name' | 'firstName' | 'middleName' | 'lastName'> & { suffix?: string | null }) =>
   s.lastName?.trim() && s.firstName?.trim()
-    ? `${s.lastName.trim().toUpperCase()}, ${[s.firstName.trim(), s.middleName?.trim()].filter(Boolean).join(' ')}`
+    ? `${s.lastName.trim().toUpperCase()}, ${[s.firstName.trim(), s.middleName?.trim(), s.suffix?.trim()].filter(Boolean).join(' ')}`
     : s.name.trim();
 
 /** `DM116_DMD-3A_Grade_Sheet_2026-2027_1st.xlsx` (X13). */
@@ -91,7 +91,7 @@ export interface IbuGradeSummaryRow {
 
 /** One Grade Summary row from the server-backed evaluation and the enrollment's remedial progression; nothing is recomputed differently from the TFG sheet. */
 export function ibuGradeSummaryRow(a: {
-  student: Pick<OfficialSheetStudent, 'name' | 'firstName' | 'middleName' | 'lastName'> & { studentId: string };
+  student: Pick<OfficialSheetStudent, 'name' | 'firstName' | 'middleName' | 'lastName' | 'suffix'> & { studentId: string };
   evaluation: StudentPeriodEvaluation;
   progression?: FacultyRemedialProgression | null;
 }): IbuGradeSummaryRow {

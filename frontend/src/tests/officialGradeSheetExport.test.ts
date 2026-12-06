@@ -201,6 +201,18 @@ test('Reports names are LAST, First Middle (sheetName) with the plain name as fa
   assert.equal(sheetName({ name: 'Alice Reyes' }), 'Alice Reyes');
 });
 
+test('15.8: sheetName ends with the suffix, skips a missing middle name and shows an unsplit name as stored', async () => {
+  const { sheetName } = await import('../utils/officialGradeSheetExport.ts');
+  assert.equal(sheetName({ name: 'Juan Miguel Dela Cruz Jr.', firstName: 'Juan', middleName: 'Miguel', lastName: 'Dela Cruz', suffix: 'Jr.' }), 'DELA CRUZ, Juan Miguel Jr.');
+  assert.equal(sheetName({ name: 'Ana Cruz Jr.', firstName: 'Ana', middleName: null, lastName: 'Cruz', suffix: 'Jr.' }), 'CRUZ, Ana Jr.');
+  assert.equal(sheetName({ name: 'Ana Cruz', firstName: 'Ana', middleName: null, lastName: 'Cruz', suffix: null }), 'CRUZ, Ana');
+  assert.equal(sheetName({ name: 'Ana Cruz', firstName: 'Ana', lastName: 'Cruz' }), 'CRUZ, Ana');
+  // A missing surname or first name falls back to the stored display name, suffix and all.
+  assert.equal(sheetName({ name: 'Madonna', firstName: 'Madonna', lastName: null, suffix: 'Jr.' }), 'Madonna');
+  assert.equal(sheetName({ name: 'Cher Sarkisian', firstName: null, lastName: 'Sarkisian', suffix: 'III' }), 'Cher Sarkisian');
+  assert.equal(sheetName({ name: '  Pia Lim  ', firstName: '  ', lastName: ' ', suffix: 'Jr.' }), 'Pia Lim');
+});
+
 test('9.13: the plain Grade Summary names students LAST, First Middle in last-name order', () => {
   const sheet = buildGradeSummarySheet({
     students: [

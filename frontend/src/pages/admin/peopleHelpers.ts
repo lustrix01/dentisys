@@ -1,5 +1,6 @@
 import type { AdminPeopleFilters, AdminPerson, PersonClass } from '../../services/apiClient';
 import type { SortState } from '../../components/SortableHeader';
+import { sheetName } from '../../utils/officialGradeSheetExport.ts';
 
 // Pure helpers for People & Accounts (9.15 email wrap, 9.16 row menu, export rows).
 
@@ -41,9 +42,12 @@ export const lastActivityText = (person: AdminPerson, when: (iso: string) => str
 export const PEOPLE_EXPORT_HEADERS = (kind: 'faculty' | 'student'): string[] =>
   ['Name', 'Email', ...(kind === 'student' ? ['Student No.'] : []), 'Classes', 'Status', '2FA', 'Last Activity'];
 
+/** A person's name as listed: `SURNAME, First Middle Suffix` (UI-001, no prefix); shown as stored without name parts. */
+export const personListName = (person: AdminPerson): string => sheetName({ ...person.nameParts, name: person.name });
+
 /** One export row per person, matching the table columns; Classes is the full list. */
 export const peopleExportRow = (person: AdminPerson, when: (iso: string) => string): string[] => [
-  person.name, person.email, ...(person.kind === 'student' ? [person.studentNo ?? ''] : []),
+  personListName(person), person.email, ...(person.kind === 'student' ? [person.studentNo ?? ''] : []),
   classesOf(person).map(c => c.label).join(', '), statusLabel(person),
   person.status === 'invited' ? '—' : person.twoFactor ? 'On' : 'Off', lastActivityText(person, when),
 ];

@@ -69,6 +69,16 @@ test('FACULTY_ACADEMIC_SUMMARY_CSV_HEADERS and buildFacultyAcademicSummaryCsv em
   assert.equal(lines[1], '1,2023-0001,SANTOS,MARIA CLARA,2.5,2.0,2.3,,');
 });
 
+test('15.8: FIRSTNAME MIDDLENAME ends with the suffix; no suffix leaves it unchanged', () => {
+  const lines = buildFacultyAcademicSummaryCsv([
+    { studentNumber: '2023-0001', firstName: 'Juan', middleName: 'Miguel', lastName: 'Dela Cruz', suffix: 'Jr.', studentName: 'Juan Miguel Dela Cruz Jr.', evaluation: makeEval() },
+    { studentNumber: '2023-0002', firstName: 'Ana', middleName: null, lastName: 'Reyes', suffix: 'III', studentName: 'Ana Reyes III', evaluation: makeEval() },
+    { studentNumber: '2023-0003', firstName: 'Zoe', middleName: 'Lim', lastName: 'Santos', suffix: null, studentName: 'Zoe Lim Santos', evaluation: makeEval() },
+  ]).slice(1).split('\r\n');
+  const cols = lines.slice(1, 4).map(line => line.split(','));
+  assert.deepEqual(cols.map(r => [r[2], r[3]]), [['DELA CRUZ', 'JUAN MIGUEL JR.'], ['REYES', 'ANA III'], ['SANTOS', 'ZOE LIM']]);
+});
+
 test('buildFacultyAcademicSummaryCsv sorts A-Z by LASTNAME (case-insensitive), tie-breaks by FIRSTNAME MIDDLENAME then ID NUMBER, and numbers sequentially', () => {
   const entries: FacultyAcademicSummaryCsvInput[] = [
     {

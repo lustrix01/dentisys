@@ -131,6 +131,7 @@ export interface FacultyAcademicSummaryCsvInput {
   firstName?: string | null;
   middleName?: string | null;
   lastName?: string | null;
+  suffix?: string | null;
   studentName: string;
   evaluation: StudentPeriodEvaluation;
   remedialProgression?: FacultyRemedialProgression | null;
@@ -144,7 +145,7 @@ function resolveCsvNameParts(entry: FacultyAcademicSummaryCsvInput): { lastName:
 
   if (explicitLastName) {
     const lastName = explicitLastName.toUpperCase();
-    let firstMiddle = [entry.firstName?.trim(), entry.middleName?.trim()]
+    let firstMiddle = [entry.firstName?.trim(), entry.middleName?.trim(), entry.suffix?.trim()]
       .filter(Boolean)
       .join(' ')
       .toUpperCase();

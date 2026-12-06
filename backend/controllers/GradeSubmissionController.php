@@ -142,17 +142,21 @@ function grade_submission_deadline_status(?string $deadline, ?string $submittedA
 function grade_submission_missing(PDO $pdo, int $csId): array
 {
     $stmt = $pdo->prepare(
-        "SELECT s.student_number, TRIM(s.last_name || ', ' || s.first_name) AS name, COUNT(*) AS missing_count
+        "SELECT s.student_number, TRIM(s.last_name || ', ' || s.first_name) AS name, COUNT(*) AS missing_count,
+                COALESCE(pi.first_name, s.first_name) AS first_name, COALESCE(pi.middle_name, s.middle_name) AS middle_name,
+                COALESCE(pi.last_name, s.last_name) AS last_name, COALESCE(pi.name_suffix, s.name_suffix) AS name_suffix
            FROM enrollments e
            JOIN students s ON s.student_id = e.student_id
+           LEFT JOIN person_identities pi ON pi.person_id = s.person_id
            JOIN assessments a ON a.cs_id = e.cs_id AND a.grading_category_id IS NOT NULL AND a.status <> 'Archived'
           WHERE e.cs_id = ? AND LOWER(e.status) = 'active'
             AND NOT EXISTS (SELECT 1 FROM assessment_scores sc WHERE sc.assessment_id = a.assessment_id AND sc.student_id = e.student_id)
-          GROUP BY s.student_id, s.student_number, s.last_name, s.first_name
+          GROUP BY s.student_id, s.student_number, s.last_name, s.first_name, pi.person_id
           ORDER BY s.last_name, s.first_name, s.student_id"
     );
     $stmt->execute([$csId]);
-    return array_map(static fn(array $r): array => ['name' => $r['name'], 'studentNumber' => $r['student_number'], 'missingCount' => (int) $r['missing_count']],
+    return array_map(static fn(array $r): array => ['name' => $r['name'], 'firstName' => $r['first_name'], 'middleName' => $r['middle_name'],
+        'lastName' => $r['last_name'], 'suffix' => $r['name_suffix'], 'studentNumber' => $r['student_number'], 'missingCount' => (int) $r['missing_count']],
         $stmt->fetchAll(PDO::FETCH_ASSOC));
 }
 
@@ -176,7 +180,9 @@ function grade_submission_retention_impact(PDO $pdo, int $csId): array
         "SELECT e.enrollment_id,
                 COALESCE(egb.final_gwa, e.final_gwa) AS final_gwa,
                 s.student_number,
-                TRIM(COALESCE(pi.last_name, s.last_name) || ', ' || COALESCE(pi.first_name, s.first_name)) AS name
+                TRIM(COALESCE(pi.last_name, s.last_name) || ', ' || COALESCE(pi.first_name, s.first_name)) AS name,
+                COALESCE(pi.first_name, s.first_name) AS first_name, COALESCE(pi.middle_name, s.middle_name) AS middle_name,
+                COALESCE(pi.last_name, s.last_name) AS last_name, COALESCE(pi.name_suffix, s.name_suffix) AS name_suffix
            FROM enrollments e
            JOIN students s ON s.student_id = e.student_id
            LEFT JOIN person_identities pi ON pi.person_id = s.person_id
@@ -194,6 +200,10 @@ function grade_submission_retention_impact(PDO $pdo, int $csId): array
         $impact[] = [
             'enrollmentId' => (int) $row['enrollment_id'],
             'name' => (string) $row['name'],
+            'firstName' => $row['first_name'],
+            'middleName' => $row['middle_name'],
+            'lastName' => $row['last_name'],
+            'suffix' => $row['name_suffix'],
             'studentNumber' => (string) $row['student_number'],
             'grade' => $gwa,
             'outcome' => $gwa >= 5.0 ? 'irregular_reenrollment' : 'remedial',
@@ -676,8 +686,11 @@ function grade_change_diff(PDO $pdo, array $batch): array
     $snapshot = json_decode((string) $batch['snapshot'], true) ?: [];
     $draft = json_decode((string) $batch['draft_results'], true) ?: [];
     $stmt = $pdo->prepare(
-        "SELECT e.enrollment_id, e.student_id, e.final_percentage, e.final_gwa, s.student_number, TRIM(s.last_name || ', ' || s.first_name) AS name
-           FROM enrollments e JOIN students s ON s.student_id = e.student_id WHERE e.cs_id = ? ORDER BY s.last_name, s.first_name, s.student_id"
+        "SELECT e.enrollment_id, e.student_id, e.final_percentage, e.final_gwa, s.student_number, TRIM(s.last_name || ', ' || s.first_name) AS name,
+                COALESCE(pi.first_name, s.first_name) AS first_name, COALESCE(pi.middle_name, s.middle_name) AS middle_name,
+                COALESCE(pi.last_name, s.last_name) AS last_name, COALESCE(pi.name_suffix, s.name_suffix) AS name_suffix
+           FROM enrollments e JOIN students s ON s.student_id = e.student_id LEFT JOIN person_identities pi ON pi.person_id = s.person_id
+          WHERE e.cs_id = ? ORDER BY s.last_name, s.first_name, s.student_id"
     );
     $stmt->execute([$csId]);
     $students = [];
@@ -685,6 +698,7 @@ function grade_change_diff(PDO $pdo, array $batch): array
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $studentOf[(int) $row['enrollment_id']] = (int) $row['student_id'];
         $students[(int) $row['student_id']] = ['studentId' => (int) $row['student_id'], 'name' => $row['name'], 'studentNumber' => $row['student_number'],
+            'firstName' => $row['first_name'], 'middleName' => $row['middle_name'], 'lastName' => $row['last_name'], 'suffix' => $row['name_suffix'],
             'oldGrade' => $row['final_gwa'] === null ? null : (float) $row['final_gwa'], 'newGrade' => $row['final_gwa'] === null ? null : (float) $row['final_gwa'], 'changes' => []];
         $result = $draft[(string) $row['enrollment_id']] ?? null;
         if ($result !== null) {

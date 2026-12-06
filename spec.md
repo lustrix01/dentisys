@@ -1134,9 +1134,11 @@ Interface wording rules. Owner decision (2026-11-15): the product name is writte
 
 Filters carry across pages. Within one sign-in and browser tab, a school year, course or class section chosen in a page's filter carries to the same user's other pages that have that filter, Dashboards included. Search, sort, status filters and tabs stay on their page. "All" never replaces the class chosen on a page that always shows one class. A page that does not have the carried value applies what fits (school year, then course) and uses its own default for the rest. Clear clears the choice on every page. Signing out or closing the browser tab forgets it.
 
+Names in lists. Person names in any table, list, picker or card of people read `SURNAME, First Middle Suffix` (surname in capitals, no title) in surname order, on screen and in exports. A name that labels another kind of row (the Faculty of a class, the actor in the Audit Trail, who sent a request) or sits in a greeting, header or sentence reads in natural order with its title. A name stored without separate parts is shown as stored. Search matches either order. Owner decision (2026-12-06, 15.8).
+
 The source branch defines the interface, not automatic approval of its backend semantics. Explicit requirements below govern PDF/source differences. Unaffected authentication, permissions, privacy, history preservation, Docker/PostgreSQL, and authoritative-data rules remain in force. Unresolved behavior remains OPEN. Visual parity is not functional completion or proof of persistence.
 
-History: 2026-10-13 never merged below 1280 px; 2026-11-03 phone blocks below 768 px and wording rules; 2026-11-06 casing; 2026-11-15 wording rules; 2026-11-11 all Student and Secretary tables; 2026-11-13 Retention Monitoring lists; 2026-11-24 filters carry across pages. Records: docs/archive/.
+History: 2026-10-13 never merged below 1280 px; 2026-11-03 phone blocks below 768 px and wording rules; 2026-11-06 casing; 2026-11-15 wording rules; 2026-11-11 all Student and Secretary tables; 2026-11-13 Retention Monitoring lists; 2026-11-24 filters carry across pages; 2026-12-06 names in lists surname-first. Records: docs/archive/.
 
 ## UI-002 - Score entry, deadlines, and weights (PDF pages 1-3)
 

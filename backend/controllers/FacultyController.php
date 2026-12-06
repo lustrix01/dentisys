@@ -5435,6 +5435,7 @@ function faculty_attendance_record_payload(array $row): array
         'firstName' => $row['first_name'] ?? null,
         'middleName' => $row['middle_name'] ?? null,
         'lastName' => $row['last_name'] ?? null,
+        'suffix' => $row['name_suffix'] ?? null,
         'yearLevel' => isset($row['year_level']) ? (int) $row['year_level'] : 1,
         'date' => $row['session_date'],
         'sessionCode' => $row['session_code'],
@@ -5555,11 +5556,13 @@ function handle_faculty_attendance_get(): void
 
         if ($selectedSession !== null) {
             $rosterStmt = $pdo->prepare(
-                "SELECT e.enrollment_id, s.student_id, s.student_number, s.first_name, s.middle_name, s.last_name, s.year_level,
+                "SELECT e.enrollment_id, s.student_id, s.student_number, s.first_name, s.middle_name, s.last_name,
+                        COALESCE(pi.name_suffix, s.name_suffix) AS name_suffix, s.year_level,
                         r.record_id, r.session_date, r.session_code, r.attendance_session_id, r.status,
                         r.verification_method, r.time_recorded, r.override_reason, r.override_at
                  FROM enrollments e
                  JOIN students s ON s.student_id = e.student_id
+                 LEFT JOIN person_identities pi ON pi.person_id = s.person_id
                  LEFT JOIN LATERAL (
                      SELECT r.record_id, r.session_date, r.session_code, r.attendance_session_id, r.status,
                             r.verification_method, r.time_recorded, r.override_reason, r.override_at
@@ -5576,11 +5579,13 @@ function handle_faculty_attendance_get(): void
             $rosterStmt->execute([$worksheetDate, (int) $selectedSession['session_id'], (int) $selectedSession['session_id'], $csId]);
         } else {
             $rosterStmt = $pdo->prepare(
-                "SELECT e.enrollment_id, s.student_id, s.student_number, s.first_name, s.middle_name, s.last_name, s.year_level,
+                "SELECT e.enrollment_id, s.student_id, s.student_number, s.first_name, s.middle_name, s.last_name,
+                        COALESCE(pi.name_suffix, s.name_suffix) AS name_suffix, s.year_level,
                         r.record_id, r.session_date, r.session_code, r.attendance_session_id, r.status,
                         r.verification_method, r.time_recorded, r.override_reason, r.override_at
                  FROM enrollments e
                  JOIN students s ON s.student_id = e.student_id
+                 LEFT JOIN person_identities pi ON pi.person_id = s.person_id
                  LEFT JOIN LATERAL (
                      SELECT r.record_id, r.session_date, r.session_code, r.attendance_session_id, r.status,
                             r.verification_method, r.time_recorded, r.override_reason, r.override_at
@@ -6946,6 +6951,7 @@ function handle_faculty_retention_get(): void
                     COALESCE(pi.first_name, s.first_name) AS first_name,
                     COALESCE(pi.middle_name, s.middle_name) AS middle_name,
                     COALESCE(pi.last_name, s.last_name) AS last_name,
+                    COALESCE(pi.name_suffix, s.name_suffix) AS name_suffix,
                     cs.cs_id, cs.cs_name, c.course_code,
                     wu.unlocked_at, cs.school_year, cs.grades_submitted_at,
                     cs.midterm_published_at, cs.midterm_published_snapshot,
@@ -7058,6 +7064,7 @@ function handle_faculty_retention_get(): void
                 'firstName' => $row['first_name'] ?? null,
                 'middleName' => $row['middle_name'] ?? null,
                 'lastName' => $row['last_name'] ?? null,
+                'suffix' => $row['name_suffix'] ?? null,
                 'email' => (string) $row['bu_email'],
                 'classId' => (string) $row['cs_id'],
                 'className' => $row['cs_name'],
@@ -8238,6 +8245,7 @@ function handle_faculty_reports_summary(): void
                     COALESCE(pi.first_name, s.first_name) AS first_name,
                     COALESCE(pi.middle_name, s.middle_name) AS middle_name,
                     COALESCE(pi.last_name, s.last_name) AS last_name,
+                    COALESCE(pi.name_suffix, s.name_suffix) AS name_suffix,
                     s.bu_email, s.year_level, s.status, b.consent_status, b.face_enrolled,
                     CASE WHEN cs.grades_submitted_at IS NOT NULL THEN COALESCE(egb.final_gwa, e.final_gwa) ELSE NULL END AS final_gwa,
                     CASE WHEN cs.grades_submitted_at IS NOT NULL THEN COALESCE(egb.final_percentage, e.final_percentage) ELSE NULL END AS final_percentage,
@@ -8277,6 +8285,7 @@ function handle_faculty_reports_summary(): void
                     'firstName' => $s['first_name'],
                     'middleName' => $s['middle_name'] ?? '',
                     'lastName' => $s['last_name'],
+                    'suffix' => $s['name_suffix'],
                     'email' => $s['bu_email'] ?? '',
                     'yearLevel' => $s['year_level'] !== null ? (int) $s['year_level'] : null,
                     'status' => $s['retention_state'],

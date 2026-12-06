@@ -275,6 +275,91 @@ expect_true(!isset($scFacultyOptions[$scDeanId]) && !isset($scFacultyOptions[$sc
 $scCourseOptions = array_column($scFilters['courses'] ?? [], null, 'courseId');
 expect_same(["SCA{$scTag}", "Sc Course One {$scTag}"], [$scCourseOptions[$scCourse1]['courseCode'] ?? null, $scCourseOptions[$scCourse1]['title'] ?? null], 'Filters: courses carry courseId, courseCode and title');
 
+// ---- 2b. Backlog 15.8: list rows carry firstName/middleName/lastName/suffix (the UI shows SURNAME, First Middle Suffix) ----
+$scPerson = static function (string $email, string $display, string $first, ?string $middle, string $last, ?string $suffix) use ($pdo, $saPass): int {
+    $stmt = $pdo->prepare("INSERT INTO user_accounts (login_email, password_hash, role, display_name, first_name, middle_name, last_name, name_suffix, status, created_at)
+        VALUES (?, ?, 'faculty', ?, ?, ?, ?, ?, 'Active', CURRENT_TIMESTAMP(6)) RETURNING user_id");
+    $stmt->execute([$email, password_hash_user_password($saPass), $display, $first, $middle, $last, $suffix]);
+    return (int) $stmt->fetchColumn();
+};
+// Display order (first name first) is the opposite of surname order: Aaron Zimmer sorts before Zed Adams by display name.
+$scFz = $scPerson("sc-fz-{$scTag}@bicol-u.edu.ph", 'Aaron Zimmer', 'Aaron', null, 'Zimmer', null);
+$scFq = $scPerson("sc-fq-{$scTag}@bicol-u.edu.ph", 'Zed Quinn Adams Jr.', 'Zed', 'Quinn', 'Adams', 'Jr.');
+[, $scFilters2] = $scGet('/api/admin/classes/filters');
+$scOpts = [];
+foreach ($scFilters2['faculty'] ?? [] as $scOption) {
+    $scOpts[(int) $scOption['userId']] = $scOption;
+}
+$scMine = array_values(array_filter(array_map(static fn(array $o): int => (int) $o['userId'], $scFilters2['faculty'] ?? []), static fn(int $id): bool => in_array($id, [$scFa, $scFb, $scFc, $scFd, $scFz, $scFq], true)));
+expect_same([$scFq, $scFa, $scFb, $scFc, $scFd, $scFz], $scMine, 'Filters 15.8: the Faculty picker is ordered by surname (Adams, then never-split names by display name, then Zimmer)');
+expect_same(['Zed', 'Quinn', 'Adams', 'Jr.', 'Zed Quinn Adams Jr.'], [$scOpts[$scFq]['firstName'] ?? 'missing', $scOpts[$scFq]['middleName'] ?? 'missing', $scOpts[$scFq]['lastName'] ?? 'missing', $scOpts[$scFq]['suffix'] ?? 'missing', $scOpts[$scFq]['name'] ?? 'missing'], 'Filters 15.8: a split Faculty name carries its four parts and the unchanged name');
+expect_same(['Aaron', 'Zimmer'], [$scOpts[$scFz]['firstName'] ?? 'missing', $scOpts[$scFz]['lastName'] ?? 'missing'], 'Filters 15.8: a split Faculty name without middle name or suffix');
+expect_true(array_key_exists('middleName', $scOpts[$scFz] ?? []) && $scOpts[$scFz]['middleName'] === null && array_key_exists('suffix', $scOpts[$scFz]) && $scOpts[$scFz]['suffix'] === null, 'Filters 15.8: missing middle name and suffix are null');
+expect_true(array_key_exists('firstName', $scOpts[$scFa] ?? []) && array_key_exists('middleName', $scOpts[$scFa]) && array_key_exists('lastName', $scOpts[$scFa]) && array_key_exists('suffix', $scOpts[$scFa])
+    && $scOpts[$scFa]['firstName'] === null && $scOpts[$scFa]['middleName'] === null && $scOpts[$scFa]['lastName'] === null && $scOpts[$scFa]['suffix'] === null
+    && $scOpts[$scFa]['name'] === "Sc Alpha {$scLetters}", 'Filters 15.8: a never-split Faculty name has four null parts and keeps its stored name');
+
+// A Student with every part, enrolled in K2 (FA's class): class detail roster, then Faculty retention.
+$scNewStudent = static function (string $label, ?string $middle, string $last, ?string $suffix) use ($pdo, $scTag): array {
+    $number = "SC-{$scTag}-{$label}";
+    $stmt = $pdo->prepare("INSERT INTO students (student_number, first_name, middle_name, last_name, name_suffix, bu_email, status, admission_date) VALUES (?, 'Juan', ?, ?, ?, ?, 'active', CURRENT_DATE) RETURNING student_id");
+    $stmt->execute([$number, $middle, $last, $suffix, 'sc.' . strtolower($label) . ".{$scTag}@bicol-u.edu.ph"]);
+    return ['studentId' => (int) $stmt->fetchColumn(), 'number' => $number];
+};
+$scJr = $scNewStudent('JR', 'Miguel', 'Dela Cruz', 'Jr.');
+$pdo->prepare("INSERT INTO enrollments (student_id, cs_id, status, date_enrolled) VALUES (?, ?, 'Active', CURRENT_DATE)")->execute([$scJr['studentId'], $scK2]);
+$scNameParts = static fn(?array $row): array => array_map(static fn(string $key): mixed => is_array($row) && array_key_exists($key, $row) ? $row[$key] : 'missing', ['firstName', 'middleName', 'lastName', 'suffix']); // a null part stays null; an absent key is 'missing'
+$scRosterRow = static function (array $roster, string $number): ?array {
+    foreach ($roster as $entry) {
+        if (($entry['studentNo'] ?? null) === $number) {
+            return $entry;
+        }
+    }
+    return null;
+};
+$scRosterK2 = $scGet('/api/admin/classes/detail?csId=' . $scK2)[1]['roster'] ?? [];
+$scJrRow = $scRosterRow($scRosterK2, $scJr['number']);
+expect_same(['Juan', 'Miguel', 'Dela Cruz', 'Jr.'], $scNameParts($scJrRow), 'Detail 15.8: a roster entry carries firstName, middleName, lastName and suffix');
+expect_same('Juan Miguel Dela Cruz', $scJrRow['name'] ?? null, 'Detail 15.8: the roster name is unchanged (no suffix)');
+$scPlainRow = $scRosterRow($scRosterK2, $scS3['number']);
+expect_true($scPlainRow !== null && array_key_exists('middleName', $scPlainRow) && $scPlainRow['middleName'] === null && array_key_exists('suffix', $scPlainRow) && $scPlainRow['suffix'] === null && $scPlainRow['firstName'] === 'Sc' && $scPlainRow['lastName'] === 'Three', 'Detail 15.8: a Student without middle name or suffix has null for both');
+
+$scRetention = null;
+foreach (integration_http_get_json('/api/faculty/retention', $scTokenFa)[1]['retention'] ?? [] as $scRetRow) {
+    if (($scRetRow['studentNumber'] ?? null) === $scJr['number']) {
+        $scRetention = $scRetRow;
+    }
+}
+expect_same(['Juan', 'Miguel', 'Dela Cruz', 'Jr.'], $scNameParts($scRetention), 'Retention 15.8: the row carries firstName, middleName, lastName and suffix');
+expect_same('Juan Miguel Dela Cruz', $scRetention['studentName'] ?? null, 'Retention 15.8: studentName is unchanged');
+$scRetentionPlain = null;
+foreach (integration_http_get_json('/api/faculty/retention', $scTokenFa)[1]['retention'] ?? [] as $scRetRow) {
+    if (($scRetRow['studentNumber'] ?? null) === $scS3['number']) {
+        $scRetentionPlain = $scRetRow;
+    }
+}
+expect_true($scRetentionPlain !== null && array_key_exists('suffix', $scRetentionPlain) && $scRetentionPlain['suffix'] === null && array_key_exists('middleName', $scRetentionPlain) && $scRetentionPlain['middleName'] === null, 'Retention 15.8: no suffix or middle name is null');
+
+// Class join requests (FA's K1): two pending requests, one Student with every part.
+$scJoinStudent = $scNewStudent('JOINA', 'Luisa', 'Santos', 'III');
+$scJoinPlain = $scNewStudent('JOINB', null, 'Reyes', null);
+$scJoinInsert = $pdo->prepare("INSERT INTO class_join_requests (cs_id, student_id, requested_by_user_id, status) VALUES (?, ?, ?, 'pending')");
+foreach ([$scJoinStudent, $scJoinPlain] as $scJoiner) {
+    $scJoinInsert->execute([$scK1, $scJoiner['studentId'], $scStudentAccount]);
+}
+[$scJoinStatus, $scJoinBody] = integration_http_get_json('/api/faculty/classes/join/requests?csId=' . $scK1, $scTokenFa);
+expect_same(200, $scJoinStatus, 'Join requests 15.8: Faculty reads the pending requests');
+$scJoinRows = [];
+foreach ($scJoinBody['requests'] ?? [] as $scJoinRow) {
+    $scJoinRows[$scJoinRow['studentNumber'] ?? ''] = $scJoinRow;
+}
+expect_same(['Juan', 'Luisa', 'Santos', 'III'], $scNameParts($scJoinRows[$scJoinStudent['number']] ?? null), 'Join requests 15.8: a request row carries firstName, middleName, lastName and suffix');
+expect_same('Juan Luisa Santos III', $scJoinRows[$scJoinStudent['number']]['name'] ?? null, 'Join requests 15.8: name is unchanged');
+$scJoinB = $scJoinRows[$scJoinPlain['number']] ?? [];
+expect_true(($scJoinB['firstName'] ?? null) === 'Juan' && ($scJoinB['lastName'] ?? null) === 'Reyes' && array_key_exists('middleName', $scJoinB) && $scJoinB['middleName'] === null && array_key_exists('suffix', $scJoinB) && $scJoinB['suffix'] === null, 'Join requests 15.8: a Student without middle name or suffix has null for both');
+// Remove the fixture requests so nothing later sees them.
+$pdo->prepare('DELETE FROM class_join_requests WHERE cs_id = ? AND student_id IN (?, ?)')->execute([$scK1, $scJoinStudent['studentId'], $scJoinPlain['studentId']]);
+
 // ---- 3. Refusals (each leaves the database unchanged) ----
 $scRefused('Missing csId', ['toUserId' => $scFb, 'reason' => $scReason], 422, 'validation', null);
 $scRefused('Missing toUserId', ['csId' => $scK1, 'reason' => $scReason], 422, 'validation', null);

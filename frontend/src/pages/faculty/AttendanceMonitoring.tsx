@@ -54,6 +54,7 @@ import {
 } from '../../services/apiClient';
 
 import { SortableHeader, ariaSort, comparePersonNames, compareValues, type SortState } from '../../components/SortableHeader';
+import { sheetName } from '../../utils/officialGradeSheetExport';
 import { formatShortDate } from '../../utils/sessionDate';
 import { formatSchoolYear } from '../../utils/schoolYear';
 import { isViewOnlyClass, isArchivedCurrentYear, archiveGroup, orderCurrentYearClasses } from '../../utils/classArchiving';
@@ -996,13 +997,14 @@ export const AttendanceMonitoring: React.FC = () => {
   }, [worksheet]);
 
   // Filtered Roster for large classes
-  const [rosterSort, setRosterSort] = useState<SortState<'default' | 'studentName' | 'status'>>({ key: 'default', dir: 'asc' });
+  const [rosterSort, setRosterSort] = useState<SortState<'default' | 'studentName' | 'status'>>({ key: 'studentName', dir: 'asc' });
   const filteredRoster = useMemo(() => {
     if (!worksheet) return [];
     const matching = worksheet.roster.filter(item => {
       const matchesSearch =
         !searchQuery.trim() ||
         item.studentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        sheetName({ ...item, name: item.studentName }).toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.studentNumber.toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchesStatus =
@@ -1789,7 +1791,7 @@ export const AttendanceMonitoring: React.FC = () => {
                         {/* Column 1: STUDENT DETAILS */}
                         <td className="pl-3.5 pr-2 py-3 xl:pl-5 xl:pr-4">
                           <span className="font-bold text-slate-800 dark:text-slate-100 block text-xs sm:text-sm">
-                            {item.studentName}
+                            {sheetName({ ...item, name: item.studentName })}
                           </span>
                           <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                             <span className="whitespace-nowrap font-bold text-clinical-800 dark:text-clinical-300">{item.studentNumber}</span> · Year {item.yearLevel || 1}
@@ -1840,7 +1842,7 @@ export const AttendanceMonitoring: React.FC = () => {
                           {item.studentNumber} · Year {item.yearLevel || 1}
                         </p>
                         <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100 break-words">
-                          {item.studentName}
+                          {sheetName({ ...item, name: item.studentName })}
                         </h3>
                       </div>
                       <div className="shrink-0 flex flex-col items-end gap-1" data-testid="attendance-status">

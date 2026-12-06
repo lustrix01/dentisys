@@ -12,6 +12,7 @@ import {
 } from '../services/apiClient';
 import { formatManilaWhen } from '../services/auditService';
 import { formatShortDate } from '../utils/sessionDate';
+import { sheetName } from '../utils/officialGradeSheetExport';
 import { requestConfirmation, showFeedback } from './FeedbackCenter';
 import { Modal } from './Modal';
 import { IdentityCheckDialog } from './IdentityCheckDialog';
@@ -72,7 +73,7 @@ function formatMidtermConfirmMessage(label: string, midterm: GradeSubmissionMidt
   ];
 
   if (midterm.atRisk.length > 0) {
-    const atRiskLines = midterm.atRisk.slice(0, 8).map(s => `• ${s.name} (${s.studentNumber}) — ${s.grade.toFixed(1)}`);
+    const atRiskLines = midterm.atRisk.slice(0, 8).map(s => `• ${sheetName(s)} (${s.studentNumber}) — ${s.grade.toFixed(1)}`);
     if (midterm.atRisk.length > 8) atRiskLines.push(`• ...and ${midterm.atRisk.length - 8} more`);
     sections.push(`At-Risk students (${midterm.atRisk.length}):\n${atRiskLines.join('\n')}`);
   } else {
@@ -83,19 +84,19 @@ function formatMidtermConfirmMessage(label: string, midterm: GradeSubmissionMidt
     const added = midterm.diff?.added ?? [];
     const removed = midterm.diff?.removed ?? [];
     if (added.length > 0) {
-      const addedLines = added.slice(0, 5).map(s => `• ${s.name} (${s.studentNumber}) — ${s.grade.toFixed(1)}`);
+      const addedLines = added.slice(0, 5).map(s => `• ${sheetName(s)} (${s.studentNumber}) — ${s.grade.toFixed(1)}`);
       if (added.length > 5) addedLines.push(`• ...and ${added.length - 5} more`);
       sections.push(`Newly added to At Risk (${added.length}):\n${addedLines.join('\n')}`);
     }
     if (removed.length > 0) {
-      const removedLines = removed.slice(0, 5).map(s => `• ${s.name} (${s.studentNumber})${s.grade !== null ? ` — ${s.grade.toFixed(1)}` : ''}`);
+      const removedLines = removed.slice(0, 5).map(s => `• ${sheetName(s)} (${s.studentNumber})${s.grade !== null ? ` — ${s.grade.toFixed(1)}` : ''}`);
       if (removed.length > 5) removedLines.push(`• ...and ${removed.length - 5} more`);
       sections.push(`Cleared from At Risk (${removed.length}):\n${removedLines.join('\n')}`);
     }
   }
 
   if (midterm.missing.length > 0) {
-    const missingLines = midterm.missing.slice(0, 5).map(m => `• ${m.name} (${m.studentNumber}) — ${m.missingCount} missing`);
+    const missingLines = midterm.missing.slice(0, 5).map(m => `• ${sheetName(m)} (${m.studentNumber}) — ${m.missingCount} missing`);
     if (midterm.missing.length > 5) missingLines.push(`• ...and ${midterm.missing.length - 5} more`);
     sections.push(`${midterm.missing.length} ${midterm.missing.length === 1 ? 'student has' : 'students have'} missing Midterm scores:\n${missingLines.join('\n')}`);
   }
@@ -274,7 +275,7 @@ export const SubmitGradesButton: React.FC<{ classItem: FacultyClassItem; onChang
       const { missing, retentionImpact = [] } = await getGradeSubmissionApi(csId);
       let message = `Submit the grades for ${courseCode} ${csName}? The class becomes view-only. You can withdraw within 24 hours.`;
       if (missing.length > 0) {
-        const lines = missing.slice(0, 5).map(m => `• ${m.name} (${m.missingCount} missing)`);
+        const lines = missing.slice(0, 5).map(m => `• ${sheetName(m)} (${m.missingCount} missing)`);
         if (missing.length > 5) lines.push(`• ...and ${missing.length - 5} more`);
         message += `\n\n${missing.length} ${missing.length === 1 ? 'student has' : 'students have'} missing scores:\n${lines.join('\n')}\n\nYou can still submit.`;
       }
@@ -282,7 +283,7 @@ export const SubmitGradesButton: React.FC<{ classItem: FacultyClassItem; onChang
         const impactLines = retentionImpact.slice(0, 8).map(item => {
           const outcomeLabel = item.outcome === 'irregular_reenrollment' ? 'Irregular reenrollment' : 'Remedial';
           const gradeText = typeof item.grade === 'number' ? item.grade.toFixed(1) : String(item.grade);
-          return `• ${item.name} (${item.studentNumber}) — ${gradeText} (${outcomeLabel})`;
+          return `• ${sheetName(item)} (${item.studentNumber}) — ${gradeText} (${outcomeLabel})`;
         });
         if (retentionImpact.length > 8) impactLines.push(`• ...and ${retentionImpact.length - 8} more`);
         message += `\n\n${retentionImpact.length} ${retentionImpact.length === 1 ? 'student enters' : 'students enter'} Retention Status:\n${impactLines.join('\n')}`;

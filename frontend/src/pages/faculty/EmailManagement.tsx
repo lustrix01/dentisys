@@ -37,6 +37,7 @@ import {
 import { createStudentInvitation, removeSecretaryAppointmentApi, getFacultyRetentionApi, saveFacultyRemedialApi, sendFacultyEmailApi, type FacultyRetentionRecord } from '../../services/apiClient';
 import { Student } from '../../types';
 import { SortableHeader, ariaSort, comparePersonNames, type PersonNameLike, type SortState } from '../../components/SortableHeader';
+import { sheetName } from '../../utils/officialGradeSheetExport';
 import { formatSchoolYear } from '../../utils/schoolYear';
 import { formatClassFilterOption } from '../../utils/classSectionLabel';
 import { courseOptions, sectionOptions } from '../../utils/emailRecipientFilter';
@@ -51,6 +52,9 @@ type StudentSort = SortState<'default' | 'student'>;
 const sortByStudent = <T,>(rows: T[], sort: StudentSort, person: (row: T) => PersonNameLike): T[] => (
   sort.key === 'default' ? rows : [...rows].sort((a, b) => comparePersonNames(person(a), person(b), sort.dir))
 );
+
+/** A notice row's Student name as listed: `SURNAME, First Middle Suffix` (UI-001); empty when the record has no name. */
+const noticeName = (row: FacultyRetentionRecord): string => (row.studentName ? sheetName({ ...row, name: row.studentName }) : '');
 
 const remedialDateLabel = (value?: string | null): string | undefined => {
   if (!value) return undefined;
@@ -208,6 +212,11 @@ export const EmailManagement: React.FC = () => {
   const [savingRemedialId, setSavingRemedialId] = useState<string | null>(null);
 
   const safeStudents = useMemo(() => dbStudents || [], [dbStudents]);
+  // The invitation list carries one name string only; the Student's name parts come from the roster (shown as stored when not found).
+  const invitationName = (inv: SecretaryInvitation) => {
+    const found = safeStudents.find(candidate => candidate.studentId === inv.studentId);
+    return found ? sheetName(found) : inv.studentName;
+  };
 
   const loadSecretaryInvitations = useCallback(async () => {
     try {
@@ -272,6 +281,7 @@ export const EmailManagement: React.FC = () => {
           || cs.className === selectedClass?.csName
           || cs.className === selectedClass?.block);
       const matchesSearch = (s.name || '').toLowerCase().includes(search.toLowerCase()) ||
+                            sheetName({ ...s, name: s.name || '' }).toLowerCase().includes(search.toLowerCase()) ||
                             (s.studentId || '').toLowerCase().includes(search.toLowerCase()) ||
                             (s.email || '').toLowerCase().includes(search.toLowerCase());
       const matchesCourse = selectedCourse === 'all' || s.classSections?.some(cs => sectionChoices.some(c => String(cs.classId) === classIdOf(c) || cs.className === c.csName || cs.className === c.block));
@@ -299,7 +309,7 @@ export const EmailManagement: React.FC = () => {
     const matchesCourse = selectedCourse === 'all' || sectionChoices.some(c => classIdOf(c) === classId);
     const matchesYear = selectedSchoolYear === 'all' || record.schoolYear === selectedSchoolYear;
     const query = search.trim().toLowerCase();
-    const matchesSearch = !query || `${record.studentName ?? ''} ${record.studentNumber ?? ''} ${student?.email ?? ''} ${record.subjectCode ?? ''} ${record.className ?? ''}`.toLowerCase().includes(query);
+    const matchesSearch = !query || `${record.studentName ?? ''} ${noticeName(record)} ${record.studentNumber ?? ''} ${student?.email ?? ''} ${record.subjectCode ?? ''} ${record.className ?? ''}`.toLowerCase().includes(query);
     const pendingAttempt = tab === 'remedial'
       ? record.remedialProgression?.attempts.find(attempt => attempt.outcome === 'pending')
       : undefined;
@@ -313,6 +323,7 @@ export const EmailManagement: React.FC = () => {
       firstName: hasRecordLastName ? record.firstName : (record.firstName ?? student?.firstName ?? null),
       middleName: hasRecordLastName ? record.middleName : (record.middleName ?? student?.middleName ?? null),
       lastName: hasRecordLastName ? record.lastName : (student?.lastName ?? null),
+      suffix: hasRecordLastName ? record.suffix : (record.suffix ?? student?.suffix ?? null),
       email: record.email || student?.email || '',
       pendingAttempt,
     }];
@@ -361,9 +372,9 @@ export const EmailManagement: React.FC = () => {
     }
   }, [loadingRetention, retentionRecords, selectableNoticeRows, tab]);
 
-  const [secretarySort, setSecretarySort] = useState<StudentSort>({ key: 'default', dir: 'asc' });
-  const [studentSort, setStudentSort] = useState<StudentSort>({ key: 'default', dir: 'asc' });
-  const [noticeSort, setNoticeSort] = useState<StudentSort>({ key: 'default', dir: 'asc' });
+  const [secretarySort, setSecretarySort] = useState<StudentSort>({ key: 'student', dir: 'asc' });
+  const [studentSort, setStudentSort] = useState<StudentSort>({ key: 'student', dir: 'asc' });
+  const [noticeSort, setNoticeSort] = useState<StudentSort>({ key: 'student', dir: 'asc' });
   const sortedSecretaryRows = sortByStudent(secretaryRows, secretarySort, row => row.student);
   const sortedFilteredStudents = sortByStudent(filteredStudents, studentSort, student => student);
   const sortedNoticeRows = sortByStudent(noticeRows, noticeSort, row => row);
@@ -854,7 +865,7 @@ export const EmailManagement: React.FC = () => {
                           </td>
 
                           <td className="px-2 py-3 xl:px-4">
-                            <span className="font-bold text-slate-800 dark:text-slate-100 block">{student.name}</span>
+                            <span className="font-bold text-slate-800 dark:text-slate-100 block">{sheetName(student)}</span>
                             <span className="text-[10px] text-slate-500 dark:text-slate-400">
                               <span className="whitespace-nowrap font-bold text-clinical-800 dark:text-clinical-300">{student.studentId}</span>
                               <span> • </span>
@@ -938,7 +949,7 @@ export const EmailManagement: React.FC = () => {
                           />
                           <div className="min-w-0">
                             <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{student.studentId}</p>
-                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{student.name}</h3>
+                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{sheetName(student)}</h3>
                           </div>
                         </div>
                         <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold min-[480px]:whitespace-nowrap text-right ${statusTone}`}>{statusLabel}</span>
@@ -1033,7 +1044,7 @@ export const EmailManagement: React.FC = () => {
                       </td>
 
                       <td className="px-2 py-3 xl:px-4">
-                        <span className="font-bold text-slate-800 dark:text-slate-100 block">{student.name}</span>
+                        <span className="font-bold text-slate-800 dark:text-slate-100 block">{sheetName(student)}</span>
                         <span className="text-[10px] text-slate-500 dark:text-slate-400">
                           <span className="whitespace-nowrap font-bold text-clinical-800 dark:text-clinical-300">{student.studentId}</span>
                           <span> • </span>
@@ -1092,7 +1103,7 @@ export const EmailManagement: React.FC = () => {
                       />
                       <div className="min-w-0">
                         <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{student.studentId}</p>
-                        <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{student.name}</h3>
+                        <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{sheetName(student)}</h3>
                       </div>
                     </div>
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold min-[480px]:whitespace-nowrap text-right ${roleClass}`}>{roleLabel}</span>
@@ -1135,7 +1146,7 @@ export const EmailManagement: React.FC = () => {
                 {secretaryInvs.map(inv => (
                   <div key={inv.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
                     <div>
-                      <span className="font-bold text-slate-800 dark:text-slate-100 block">{inv.studentName} ({inv.email})</span>
+                      <span className="font-bold text-slate-800 dark:text-slate-100 block">{invitationName(inv)} ({inv.email})</span>
                       <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">Status: {inv.status.toUpperCase()}</span>
                     </div>
 
@@ -1272,7 +1283,7 @@ export const EmailManagement: React.FC = () => {
                             />
                           </td>
                           <td className="px-2 py-3 xl:px-4">
-                            <span className="block font-bold text-slate-800 dark:text-slate-100">{row.studentName || 'Student name unavailable'}</span>
+                            <span className="block font-bold text-slate-800 dark:text-slate-100">{noticeName(row) || 'Student name unavailable'}</span>
                             <span className="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">
                               {row.studentNumber && <><span className="whitespace-nowrap font-bold text-clinical-800 dark:text-clinical-300">{row.studentNumber}</span><span className="px-1.5">•</span></>}
                               <span className="[overflow-wrap:anywhere]">{row.email || 'No valid institutional email on file'}</span>
@@ -1317,7 +1328,7 @@ export const EmailManagement: React.FC = () => {
                           />
                           <div className="min-w-0">
                             {row.studentNumber && <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{row.studentNumber}</p>}
-                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{row.studentName || 'Student name unavailable'}</h3>
+                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{noticeName(row) || 'Student name unavailable'}</h3>
                           </div>
                         </div>
                         <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold ${row.midtermAdvisorySent ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
@@ -1403,7 +1414,7 @@ export const EmailManagement: React.FC = () => {
                             />
                           </td>
                           <td className="px-2 py-3 xl:px-4">
-                            <span className="block font-bold text-slate-800 dark:text-slate-100">{row.studentName || 'Student name unavailable'}</span>
+                            <span className="block font-bold text-slate-800 dark:text-slate-100">{noticeName(row) || 'Student name unavailable'}</span>
                             <span className="mt-0.5 block [overflow-wrap:anywhere] text-[11px] text-slate-500 dark:text-slate-400">{row.email || 'No valid institutional email on file'}</span>
                             {row.email && !isOfficialBicolEmail(row.email) && <span className="mt-1 block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Update to an @bicol-u.edu.ph address before sending.</span>}
                           </td>
@@ -1500,7 +1511,7 @@ export const EmailManagement: React.FC = () => {
                             className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600 disabled:opacity-40"
                           />
                           <div className="min-w-0">
-                            <h3 className="text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{row.studentName || 'Student name unavailable'}</h3>
+                            <h3 className="text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{noticeName(row) || 'Student name unavailable'}</h3>
                           </div>
                         </div>
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold min-[480px]:whitespace-nowrap text-right ${statusClass}`}>{statusLabel}</span>

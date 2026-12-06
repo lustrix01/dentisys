@@ -98,6 +98,7 @@ What DentiSYS does today. Behaviour is defined by [spec.md](../spec.md); open an
 - Student dashboard, classes and retention pages read server data; prototype paths that have no server data yet stay switched off — ACA-001 — implemented, tests passing.
 - Students export their Attendance Logs to Excel and PDF, with the rows shown after search, filters and sort, in that order; the PDF is saved from the print dialog — backlog 14.5.
 - Filters carry across pages: within one sign-in and browser tab, a school year, course or class chosen in one page's filter carries to the user's other pages with that filter, for every role; "All" never replaces a single-class page's class; signing out forgets it — backlog 14.10.
+- Every list, table, picker and card of people shows names as `DELA CRUZ, Juan Miguel Jr.` in surname order, the same as the exports; search finds a name typed in either order — backlog 15.8.
 - Schema changes are ordered, additive migrations — DATA-001 — implemented, tests passing.
 
 ## Superadmin and Dean

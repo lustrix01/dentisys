@@ -86,6 +86,7 @@ export interface ClassListStudent {
   firstName?: string | null;
   middleName?: string | null;
   lastName?: string | null;
+  suffix?: string | null;
   email?: string | null;
   yearLevel?: number | null;
   /** Not in the Faculty roster API yet: left blank when absent. */
@@ -121,7 +122,7 @@ export const termLine = (semester: string, schoolYear: string): string => `${sem
 
 const lastFirst = (s: ClassListStudent): string => {
   if (!s.lastName) return s.name;
-  return `${s.lastName}, ${[s.firstName, s.middleName].filter(Boolean).join(' ')}`.trim();
+  return `${s.lastName}, ${[s.firstName, s.middleName, s.suffix].filter(Boolean).join(' ')}`.trim();
 };
 
 /** The class-list workbook laid out like the official PDF, plus its file name. */

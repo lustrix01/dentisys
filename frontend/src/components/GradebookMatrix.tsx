@@ -21,6 +21,7 @@ interface MatrixStudent {
   firstName?: string | null;
   middleName?: string | null;
   lastName?: string;
+  suffix?: string | null;
 }
 
 interface MatrixAssessment {
@@ -271,6 +272,7 @@ export const GradebookMatrix: React.FC<GradebookMatrixProps> = ({
       firstName: student.firstName ?? undefined,
       middleName: student.middleName ?? undefined,
       lastName: student.lastName,
+      suffix: student.suffix,
     });
 
   const filteredStudents = useMemo(() => {

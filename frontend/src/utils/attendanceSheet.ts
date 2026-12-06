@@ -34,7 +34,7 @@ export function buildAttendanceSheetTable(data: AttendanceSheetData): Attendance
 
   const statusOf = new Map(records.map(r => [`${r.enrollmentId}:${r.sessionId}`, LETTERS[String(r.status).toLowerCase()] ?? '']));
   const named = students
-    .map(s => ({ s, name: sheetName({ name: `${s.firstName} ${s.lastName}`, firstName: s.firstName, middleName: s.middleName, lastName: s.lastName }) }))
+    .map(s => ({ s, name: sheetName({ name: `${s.firstName} ${s.lastName}`, firstName: s.firstName, middleName: s.middleName, lastName: s.lastName, suffix: s.suffix }) }))
     .sort((a, b) => a.name.localeCompare(b.name) || a.s.studentNumber.localeCompare(b.s.studentNumber));
 
   const rows = named.map(({ s, name }, index): ReportValue[] => {

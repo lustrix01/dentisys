@@ -534,8 +534,8 @@ export const Reports: React.FC = () => {
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
-  const [gradeSort, setGradeSort] = useState<SortState<'default' | 'name' | 'grade'>>({ key: 'default', dir: 'asc' });
-  const [retentionSort, setRetentionSort] = useState<SortState<'default' | 'name' | 'grade'>>({ key: 'default', dir: 'asc' });
+  const [gradeSort, setGradeSort] = useState<SortState<'default' | 'name' | 'grade'>>({ key: 'name', dir: 'asc' });
+  const [retentionSort, setRetentionSort] = useState<SortState<'default' | 'name' | 'grade'>>({ key: 'name', dir: 'asc' });
 
   useEffect(() => {
     setCurrentPage(1);
@@ -552,6 +552,7 @@ export const Reports: React.FC = () => {
         || (s.enrolledSubjects || []).some((sub: any) => String(sub.classId) === selectedClassId);
       const matchesSearch = !search
         || s.name.toLowerCase().includes(search.toLowerCase())
+        || sheetName(s).toLowerCase().includes(search.toLowerCase())
         || (s.studentId && s.studentId.toLowerCase().includes(search.toLowerCase()));
       return inSchoolYear && inClass && matchesSearch;
     });
@@ -595,7 +596,7 @@ export const Reports: React.FC = () => {
       const evaluation = courseEvaluation(subj);
       return {
         studentNumber: student.studentId,
-        studentName: student.name,
+        studentName: sheetName(student),
         ...(isLectureLaboratoryMode ? {
           midtermLecture: formatComponentResult(evaluation.midtermComponents?.lecture, evaluation.midtermStatus),
           midtermLaboratory: formatComponentResult(evaluation.midtermComponents?.laboratory, evaluation.midtermStatus),
@@ -843,6 +844,7 @@ export const Reports: React.FC = () => {
           firstName: student.firstName ?? null,
           middleName: student.middleName ?? null,
           lastName: student.lastName ?? null,
+          suffix: student.suffix ?? null,
           studentName: student.name ?? '',
           evaluation: courseEvaluation(subj),
           remedialProgression: subj ? (retentionForStudentSubject(student, subj, selectedClassId)?.remedialProgression ?? null) : null,
@@ -1068,7 +1070,7 @@ export const Reports: React.FC = () => {
                         return (
                           <tr key={student.id}>
                             <td className="pl-3.5 pr-2 py-3 xl:pl-5 xl:pr-4">
-                              <div className="font-bold text-slate-800 dark:text-slate-100">{student.name}</div>
+                              <div className="font-bold text-slate-800 dark:text-slate-100">{sheetName(student)}</div>
                               <span className="whitespace-nowrap text-[11px] font-bold text-clinical-800 dark:text-clinical-300">{student.studentId}</span>
                             </td>
                             {isLectureLaboratoryMode && <td className="whitespace-nowrap border-l border-slate-100 px-2 py-3 text-right tabular-nums text-slate-600 dark:border-slate-800/80 dark:text-slate-300 xl:px-4">{formatComponentResult(evaluation.midtermComponents?.lecture, evaluation.midtermStatus)}</td>}
@@ -1111,7 +1113,7 @@ export const Reports: React.FC = () => {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-700 dark:text-clinical-300">{student.studentId}</p>
-                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{student.name}</h3>
+                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{sheetName(student)}</h3>
                           </div>
                           <span className="shrink-0 text-right">{renderRemark(courseRemark(student, subj))}</span>
                         </div>
@@ -1214,7 +1216,7 @@ export const Reports: React.FC = () => {
                         return (
                           <tr key={student.id}>
                             <td className="pl-3.5 pr-2 py-3 xl:pl-5 xl:pr-4">
-                              <div className="font-bold text-slate-800 dark:text-slate-100">{student.name}</div>
+                              <div className="font-bold text-slate-800 dark:text-slate-100">{sheetName(student)}</div>
                               <span className="whitespace-nowrap text-[11px] font-bold text-clinical-800 dark:text-clinical-300">{student.studentId} · Year {student.yearLevel}</span>
                             </td>
                             <td className="whitespace-nowrap border-l border-slate-100 px-2 py-3 text-right font-bold tabular-nums text-slate-800 dark:border-slate-800/80 dark:text-slate-100 xl:px-4">
@@ -1253,7 +1255,7 @@ export const Reports: React.FC = () => {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-700 dark:text-clinical-300">{student.studentId} · Year {student.yearLevel}</p>
-                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{student.name}</h3>
+                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{sheetName(student)}</h3>
                           </div>
                           {remedialStatus === 'No remedial' || remedialStatus === 'Unavailable' ? (
                             <span className="shrink-0 max-w-[50%] rounded-full bg-slate-100 px-2 py-0.5 text-right text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -1401,11 +1403,11 @@ export const Reports: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {attendanceRecords.map(record => (
+                      {attendanceByName(attendanceRecords).map(record => (
                         <tr key={record.enrollmentId}>
                           <td className="whitespace-nowrap pl-3.5 pr-2 py-3 tabular-nums text-slate-700 dark:text-slate-200 xl:pl-5 xl:pr-4">{formatShortDate(record.date)}</td>
                           <td className="px-2 py-3 xl:px-4">
-                            <div className="font-bold text-slate-800 dark:text-slate-100">{record.studentName || 'Student name unavailable'}</div>
+                            <div className="font-bold text-slate-800 dark:text-slate-100">{nameByNumber(record.studentNumber, record.studentName || 'Student name unavailable')}</div>
                             <span className="whitespace-nowrap text-[11px] font-bold text-clinical-800 dark:text-clinical-300">{record.studentNumber || 'Student number unavailable'}</span>
                           </td>
                           <td className="whitespace-nowrap border-l border-slate-100 px-2 py-3 font-bold text-clinical-800 dark:border-slate-800/80 dark:text-clinical-300 xl:px-4">{selectedClass?.courseCode || 'Course unavailable'}</td>
@@ -1426,12 +1428,12 @@ export const Reports: React.FC = () => {
                 </div>
 
                 <div className="space-y-2.5 sm:hidden">
-                  {attendanceRecords.map(record => (
+                  {attendanceByName(attendanceRecords).map(record => (
                     <article key={record.enrollmentId} className="rounded-2xl border border-slate-200/90 border-l-[3px] border-l-clinical-500/80 bg-white p-3 shadow-2xs dark:border-slate-800 dark:border-l-clinical-400/70 dark:bg-slate-900">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-700 dark:text-clinical-300">{record.studentNumber || 'Student number unavailable'}</p>
-                          <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{record.studentName || 'Student name unavailable'}</h3>
+                          <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{nameByNumber(record.studentNumber, record.studentName || 'Student name unavailable')}</h3>
                         </div>
                         <span className={`shrink-0 whitespace-nowrap px-2 py-0.5 rounded font-extrabold uppercase text-[9px] ${
                           record.status === 'present' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' :

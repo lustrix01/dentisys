@@ -923,6 +923,7 @@ function audit_student_lookup(PDO $pdo, string $q): array
           ORDER BY 6, 4, s.student_id LIMIT 20"
     );
     $stmt->execute([$like, $like, $like]);
-    return array_map(static fn(array $s): array => ['id' => (int) $s['student_id'], 'label' => account_identity_display_name($s) . ' (' . $s['student_number'] . ')'],
+    return array_map(static fn(array $s): array => ['id' => (int) $s['student_id'], 'label' => account_identity_display_name($s) . ' (' . $s['student_number'] . ')',
+        'firstName' => $s['first_name'], 'middleName' => $s['middle_name'], 'lastName' => $s['last_name'], 'suffix' => $s['name_suffix'], 'studentNumber' => $s['student_number']],
         $stmt->fetchAll(PDO::FETCH_ASSOC));
 }

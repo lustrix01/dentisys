@@ -424,7 +424,9 @@ function grade_release_compute_midterm_preview(PDO $pdo, int $csId, array $class
     $enrStmt = $pdo->prepare(
         "SELECT e.enrollment_id, e.student_id, e.cs_id, e.final_gwa, e.remedial_state_json,
                 s.student_number,
-                TRIM(COALESCE(pi.last_name, s.last_name) || ', ' || COALESCE(pi.first_name, s.first_name)) AS name
+                TRIM(COALESCE(pi.last_name, s.last_name) || ', ' || COALESCE(pi.first_name, s.first_name)) AS name,
+                COALESCE(pi.first_name, s.first_name) AS first_name, COALESCE(pi.middle_name, s.middle_name) AS middle_name,
+                COALESCE(pi.last_name, s.last_name) AS last_name, COALESCE(pi.name_suffix, s.name_suffix) AS name_suffix
            FROM enrollments e
            JOIN students s ON s.student_id = e.student_id
            LEFT JOIN person_identities pi ON pi.person_id = s.person_id
@@ -455,6 +457,13 @@ function grade_release_compute_midterm_preview(PDO $pdo, int $csId, array $class
     $incompleteRows = [];
     $studentInfoByKey = [];
     $readyCount = 0;
+    // The separate name parts of a student row (keys of $studentInfoByKey), for the lists below.
+    $nameParts = static fn(array $info): array => [
+        'firstName' => $info['firstName'] ?? null,
+        'middleName' => $info['middleName'] ?? null,
+        'lastName' => $info['lastName'] ?? null,
+        'suffix' => $info['suffix'] ?? null,
+    ];
 
     foreach ($enrollments as $row) {
         $eid = (int) $row['enrollment_id'];
@@ -463,6 +472,10 @@ function grade_release_compute_midterm_preview(PDO $pdo, int $csId, array $class
             'enrollmentId' => $eid,
             'name' => (string) $row['name'],
             'studentNumber' => (string) $row['student_number'],
+            'firstName' => $row['first_name'],
+            'middleName' => $row['middle_name'],
+            'lastName' => $row['last_name'],
+            'suffix' => $row['name_suffix'],
         ];
 
         $midterm = function_exists('faculty_watchlist_midterm')
@@ -493,7 +506,7 @@ function grade_release_compute_midterm_preview(PDO $pdo, int $csId, array $class
                     'studentNumber' => (string) $row['student_number'],
                     'grade' => $gwa,
                     'percentage' => $pct,
-                ];
+                ] + $nameParts($studentInfoByKey[$key]);
             }
         } else {
             $missingAssessments = 0;
@@ -508,7 +521,7 @@ function grade_release_compute_midterm_preview(PDO $pdo, int $csId, array $class
                 'name' => (string) $row['name'],
                 'studentNumber' => (string) $row['student_number'],
                 'missingAssessments' => $missingAssessments,
-            ];
+            ] + $nameParts($studentInfoByKey[$key]);
         }
     }
 
@@ -519,13 +532,13 @@ function grade_release_compute_midterm_preview(PDO $pdo, int $csId, array $class
                 'name' => $inc['name'],
                 'studentNumber' => $inc['studentNumber'],
                 'missingCount' => $inc['missingAssessments'],
-            ];
+            ] + $nameParts($inc);
         } elseif ($readyCount > 0) {
             $missing[] = [
                 'name' => $inc['name'],
                 'studentNumber' => $inc['studentNumber'],
                 'missingCount' => 1,
-            ];
+            ] + $nameParts($inc);
         }
     }
 
@@ -565,7 +578,9 @@ function grade_release_compute_midterm_preview(PDO $pdo, int $csId, array $class
                 $ph = implode(',', array_fill(0, count($missingIds), '?'));
                 $msStmt = $pdo->prepare(
                     "SELECT e.enrollment_id, s.student_number,
-                            TRIM(COALESCE(pi.last_name, s.last_name) || ', ' || COALESCE(pi.first_name, s.first_name)) AS name
+                            TRIM(COALESCE(pi.last_name, s.last_name) || ', ' || COALESCE(pi.first_name, s.first_name)) AS name,
+                            COALESCE(pi.first_name, s.first_name) AS first_name, COALESCE(pi.middle_name, s.middle_name) AS middle_name,
+                            COALESCE(pi.last_name, s.last_name) AS last_name, COALESCE(pi.name_suffix, s.name_suffix) AS name_suffix
                        FROM enrollments e
                        JOIN students s ON s.student_id = e.student_id
                        LEFT JOIN person_identities pi ON pi.person_id = s.person_id
@@ -578,6 +593,10 @@ function grade_release_compute_midterm_preview(PDO $pdo, int $csId, array $class
                         'enrollmentId' => (int) $msRow['enrollment_id'],
                         'name' => (string) $msRow['name'],
                         'studentNumber' => (string) $msRow['student_number'],
+                        'firstName' => $msRow['first_name'],
+                        'middleName' => $msRow['middle_name'],
+                        'lastName' => $msRow['last_name'],
+                        'suffix' => $msRow['name_suffix'],
                     ];
                 }
             }
@@ -614,14 +633,14 @@ function grade_release_compute_midterm_preview(PDO $pdo, int $csId, array $class
                     'name' => $info['name'],
                     'studentNumber' => $info['studentNumber'],
                     'grade' => (float) $live['gwa'],
-                ];
+                ] + $nameParts($info);
             } elseif ($prevAtRisk && !$liveAtRiskFlag) {
                 $diff['removed'][] = [
                     'enrollmentId' => $info['enrollmentId'],
                     'name' => $info['name'],
                     'studentNumber' => $info['studentNumber'],
                     'grade' => isset($live['gwa']) ? (float) $live['gwa'] : null,
-                ];
+                ] + $nameParts($info);
             }
         }
     }

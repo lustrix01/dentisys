@@ -800,7 +800,7 @@ function handle_admin_reports_summary(): void
                 $grouped[$id] = [
                     'id' => $id, 'studentId' => $s['student_number'],
                     'name' => trim($s['first_name'] . ' ' . ($s['middle_name'] ? $s['middle_name'] . ' ' : '') . $s['last_name']),
-                    'firstName' => $s['first_name'], 'middleName' => $s['middle_name'], 'lastName' => $s['last_name'],
+                    'firstName' => $s['first_name'], 'middleName' => $s['middle_name'], 'lastName' => $s['last_name'], 'suffix' => $s['name_suffix'],
                     'email' => $s['bu_email'] ?? '', 'yearLevel' => $s['year_level'] !== null ? (int) $s['year_level'] : null,
                     'status' => $s['retention_state'] ?? strtolower($s['status'] ?? 'active'),
                     'overallGWA' => null, 'faceEnrolled' => (bool) ($s['face_enrolled'] ?? false),

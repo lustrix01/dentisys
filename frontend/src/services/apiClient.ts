@@ -797,7 +797,7 @@ export function getAdminAuditLogsApi(params?: AuditQuery): Promise<AuditListResp
   return request('GET', `/admin/audit-logs${auditQueryString(params)}`);
 }
 
-export function getAdminAuditStudentsApi(q: string): Promise<{ status: string; students: Array<{ id: number; label: string }> }> {
+export function getAdminAuditStudentsApi(q: string): Promise<{ status: string; students: Array<{ id: number; label: string; studentNumber?: string; firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null }> }> {
   return request('GET', `/admin/audit-logs?lookup=students&q=${encodeURIComponent(q)}`);
 }
 
@@ -1003,6 +1003,7 @@ export interface FacultyRetentionRecord {
   firstName?: string | null;
   middleName?: string | null;
   lastName?: string | null;
+  suffix?: string | null;
   email?: string;
   classId: string;
   className: string | null;
@@ -1192,6 +1193,7 @@ export interface FacultyAttendanceWorksheetRosterItem {
   firstName?: string | null;
   middleName?: string | null;
   lastName?: string | null;
+  suffix?: string | null;
   date: string;
   sessionCode: string | null;
   attendanceSessionId: string | null;
@@ -1298,6 +1300,7 @@ export interface AttendanceSheetData {
     lastName: string;
     firstName: string;
     middleName: string | null;
+    suffix?: string | null;
   }[];
   records: { enrollmentId: string; sessionId: string; status: string }[];
 }
@@ -1621,6 +1624,7 @@ export function getSecretaryAttendanceApi(params?: {
     firstName?: string | null;
     middleName?: string | null;
     lastName?: string | null;
+    suffix?: string | null;
     date: string;
     subjectCode: string;
     classId?: string;
@@ -2040,6 +2044,7 @@ export type GradeDeadlineStatus = 'not_submitted' | 'late' | 'submitted' | 'subm
 export interface GradeSubmissionRetentionImpact {
   enrollmentId: number;
   name: string;
+  firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null;
   studentNumber: string;
   grade: number;
   outcome: 'remedial' | 'irregular_reenrollment';
@@ -2051,11 +2056,11 @@ export interface GradeSubmissionMidtermState {
   publishedAt: string | null;
   dirty: boolean;
   readyCount: number;
-  atRisk: Array<{ enrollmentId: number; name: string; studentNumber: string; grade: number; percentage: number }>;
-  missing: Array<{ name: string; studentNumber: string; missingCount: number }>;
+  atRisk: Array<{ enrollmentId: number; name: string; studentNumber: string; grade: number; percentage: number; firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null }>;
+  missing: Array<{ name: string; studentNumber: string; missingCount: number; firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null }>;
   diff: {
-    added: Array<{ enrollmentId: number; name: string; studentNumber: string; grade: number }>;
-    removed: Array<{ enrollmentId: number; name: string; studentNumber: string; grade: number | null }>;
+    added: Array<{ enrollmentId: number; name: string; studentNumber: string; grade: number; firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null }>;
+    removed: Array<{ enrollmentId: number; name: string; studentNumber: string; grade: number | null; firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null }>;
   };
 }
 export interface GradeSubmissionState {
@@ -2064,7 +2069,7 @@ export interface GradeSubmissionState {
   deadline: string | null;
   submittedAt: string | null;
   graceUntil: string | null;
-  missing: { name: string; studentNumber: string; missingCount: number }[];
+  missing: { name: string; studentNumber: string; missingCount: number; firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null }[];
   batch: { batchId: number; status: 'draft' | 'pending' | 'approved' | 'rejected'; reason: string | null; sentAt: string | null; decidedAt: string | null; decisionReason: string | null } | null;
   retentionImpact?: GradeSubmissionRetentionImpact[];
   midterm?: GradeSubmissionMidtermState;
@@ -2105,7 +2110,7 @@ export function getDeanGradeChangeRequestsApi(state: 'pending' | 'decided'): Pro
 }
 export interface DeanGradeChangeDetail {
   request: DeanGradeChangeRequest;
-  students: { studentId: number; name: string; studentNumber: string; oldGrade: number | string | null; newGrade: number | string | null; changes: { kind: 'score' | 'attendance' | 'assessment'; label: string; old: string | null; new: string | null }[] }[];
+  students: { studentId: number; name: string; firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null; studentNumber: string; oldGrade: number | string | null; newGrade: number | string | null; changes: { kind: 'score' | 'attendance' | 'assessment'; label: string; old: string | null; new: string | null }[] }[];
 }
 export function getDeanGradeChangeDetailApi(batchId: number): Promise<DeanGradeChangeDetail> {
   return request('GET', `/admin/grade-change-requests/detail?batchId=${batchId}`);
@@ -2129,7 +2134,7 @@ export function saveAutoSessionsApi(data: { csId: number; enabled?: boolean; bio
 
 // CLS-004 join a class by code.
 export interface ClassJoinSettings { csId: number; code: string | null; link: string | null; enabled: boolean; open: boolean; autoApprove?: boolean }
-export interface ClassJoinRequestItem { requestId: number; studentId: number; studentNumber: string; name: string; email: string | null; requestedAt: string }
+export interface ClassJoinRequestItem { requestId: number; studentId: number; studentNumber: string; name: string; firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null; email: string | null; requestedAt: string }
 export interface StudentJoinRequestItem { requestId: number; classCode: string; title: string; section: string; requestedAt: string }
 
 export function getClassJoinSettingsApi(csId: number): Promise<ClassJoinSettings> {
@@ -2903,10 +2908,10 @@ export type AdminClassRow = {
   studentCount: number; secretary: { name: string } | null; archiveReason: 'finished' | 'cancelled' | 'mistake' | 'completed' | null; archivedAt: string | null;
   current: boolean; canChangeFaculty: boolean;
 };
-export type AdminClassRosterStudent = { studentNo: string; name: string; email: string; yearLevel: number; status: string };
+export type AdminClassRosterStudent = { studentNo: string; name: string; firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null; email: string; yearLevel: number; status: string };
 export type AdminClassFilters = {
   schoolYears: string[]; currentSchoolYear: string; courses: Array<{ courseId: number; courseCode: string; title: string }>;
-  faculty: Array<{ userId: number; name: string; status: string }>;
+  faculty: Array<{ userId: number; name: string; status: string; firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null }>;
 };
 export function getAdminClassesApi(params: { view?: 'active' | 'archived'; schoolYear?: string; semester?: string; courseId?: number; facultyId?: number; q?: string; page?: number }): Promise<{ classes: AdminClassRow[]; total: number; page: number; pageSize: number; counts: { active: number; archived: number } }> {
   const search = new URLSearchParams({ view: params.view ?? 'active', page: String(params.page ?? 1) });

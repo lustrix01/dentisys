@@ -1299,9 +1299,11 @@ function attendance_sheet_data(PDO $pdo, int $csId, bool $published = false): ar
     }
 
     $studentStmt = $pdo->prepare(
-        "SELECT e.enrollment_id, s.student_number, s.last_name, s.first_name, s.middle_name
+        "SELECT e.enrollment_id, s.student_number, s.last_name, s.first_name, s.middle_name,
+                COALESCE(pi.name_suffix, s.name_suffix) AS name_suffix
          FROM enrollments e
          JOIN students s ON s.student_id = e.student_id
+         LEFT JOIN person_identities pi ON pi.person_id = s.person_id
          WHERE e.cs_id = ? AND LOWER(e.status) = 'active'
          ORDER BY s.last_name, s.first_name, e.enrollment_id"
     );
@@ -1312,6 +1314,7 @@ function attendance_sheet_data(PDO $pdo, int $csId, bool $published = false): ar
         'lastName' => $row['last_name'],
         'firstName' => $row['first_name'],
         'middleName' => $row['middle_name'],
+        'suffix' => $row['name_suffix'],
     ], $studentStmt->fetchAll(PDO::FETCH_ASSOC));
 
     $recordStmt = $pdo->prepare(

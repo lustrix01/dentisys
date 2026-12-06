@@ -1,5 +1,6 @@
 import { SortableHeader, ariaSort, comparePersonNames, compareValues, type SortState } from '../../components/SortableHeader';
 import { formatShortDate } from '../../utils/sessionDate';
+import { sheetName } from '../../utils/officialGradeSheetExport';
 import { formatSchoolYear } from '../../utils/schoolYear';
 import { stripCourseCodePrefix } from '../../utils/classSectionLabel';
 import { filterPersonNameInput, personNameFieldError, preventInvalidPersonNameKey, type PersonNamePartKey } from '../../utils/personNameValidation';
@@ -622,12 +623,13 @@ export const ClassesAndRosters: React.FC = () => {
   };
 
   // Filtered student roster by Search, Class Filter, and School Year Filter
-  const [rosterSort, setRosterSort] = useState<SortState<'default' | 'studentId' | 'name'>>({ key: 'default', dir: 'asc' });
+  const [rosterSort, setRosterSort] = useState<SortState<'default' | 'studentId' | 'name'>>({ key: 'name', dir: 'asc' });
   const filteredStudents = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     const matching = studentsList.filter((student) => {
       const matchesSearch = !query || (
         (student.name && student.name.toLowerCase().includes(query)) ||
+        sheetName(student).toLowerCase().includes(query) ||
         (student.studentId && student.studentId.toLowerCase().includes(query)) ||
         (student.email && student.email.toLowerCase().includes(query))
       );
@@ -1723,7 +1725,7 @@ const handleSendAllStudentInvites = async () => {
               {printStudents.map((student, index) => {
                 const studentDetails = student as Student & { gender?: string | null; contact?: string | null };
                 const name = student.lastName
-                  ? `${student.lastName}, ${[student.firstName, student.middleName].filter(Boolean).join(' ')}`.trim()
+                  ? `${student.lastName}, ${[student.firstName, student.middleName, student.suffix].filter(Boolean).join(' ')}`.trim()
                   : student.name;
                 return (
                   <tr key={student.id} className="border-b border-[#F5F5F5] align-top">
@@ -2163,7 +2165,7 @@ const handleSendAllStudentInvites = async () => {
                               {st.studentId}
                             </td>
                             <td className="px-2 py-3 font-medium text-slate-800 dark:text-slate-100 xl:px-4">
-                              {st.name}
+                              {sheetName(st)}
                             </td>
                             <td className="max-w-[140px] break-all px-2 py-3 text-slate-600 dark:text-slate-300 xl:max-w-none xl:break-normal xl:px-4">
                               {st.email}
@@ -2215,7 +2217,7 @@ const handleSendAllStudentInvites = async () => {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{st.studentId}</p>
-                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100 break-words">{st.name}</h3>
+                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100 break-words">{sheetName(st)}</h3>
                           </div>
                           <div className="flex flex-col items-end gap-1 shrink-0">
                             {renderStatusChip(st)}

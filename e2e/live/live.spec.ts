@@ -523,6 +523,8 @@ test('faculty authoritative attendance monitoring workflow on live PostgreSQL st
   const createdData = await jsonResponse(create);
   expect(createdData.status).toBe('ok');
   const studentFullName = `LiveAttendance Student-${nameSafe(suffix)}`;
+  // The roster row reads SURNAME, First (spec UI-001 "Names in lists"); the toast sentences keep the natural order.
+  const studentRowName = `STUDENT-${nameSafe(suffix).toUpperCase()}, LiveAttendance`;
 
   // 4. Navigate directly to /attendance
   await page.goto('/attendance');
@@ -542,7 +544,7 @@ test('faculty authoritative attendance monitoring workflow on live PostgreSQL st
   await openWorksheet();
 
   // Wait for worksheet to load from PostgreSQL
-  const studentRow = page.locator('tbody tr').filter({ hasText: studentFullName });
+  const studentRow = page.locator('tbody tr').filter({ hasText: studentRowName });
   await expect(studentRow).toBeVisible();
 
   // Initial state: student status is 'Not recorded'
@@ -584,7 +586,7 @@ test('faculty authoritative attendance monitoring workflow on live PostgreSQL st
   await openWorksheet();
 
   // Verify row still displays Present from PostgreSQL
-  const studentRowAfterReload = page.locator('tbody tr').filter({ hasText: studentFullName });
+  const studentRowAfterReload = page.locator('tbody tr').filter({ hasText: studentRowName });
   await expect(studentRowAfterReload).toBeVisible();
   await expect(studentRowAfterReload.getByTestId('attendance-status').getByText('Present', { exact: true })).toBeVisible();
 
@@ -627,7 +629,7 @@ test('faculty authoritative attendance monitoring workflow on live PostgreSQL st
   await page.reload();
   await openWorksheet();
 
-  const studentRowAfterCorrectionReload = page.locator('tbody tr').filter({ hasText: studentFullName });
+  const studentRowAfterCorrectionReload = page.locator('tbody tr').filter({ hasText: studentRowName });
   await expect(studentRowAfterCorrectionReload.getByTestId('attendance-status').getByText('Late', { exact: true })).toBeVisible();
 
   // 10. No-op verification: clicking Late again does NOT invoke override endpoint

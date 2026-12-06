@@ -15,6 +15,7 @@ import { buildReportSheet } from '../utils/reportWorkbook';
 import { PrintStyle, PrintHeader, PrintCaption, formatPrintedAt } from './PrintSheet';
 import { useIsPhone } from '../hooks/useIsPhone';
 import { formatSchoolYear } from '../utils/schoolYear';
+import { sheetName } from '../utils/officialGradeSheetExport';
 
 type Role = 'admin' | 'faculty' | 'secretary';
 // superadmin: the Dean in Superadmin mode (ADM-001) gets the Activity / Class work list switch.
@@ -205,7 +206,10 @@ export const AuditTrailPage: React.FC<Props> = ({ role, title, accent, superadmi
 
   useEffect(() => {
     if (!classWork || student || studentText.trim().length < 2) { setStudentHits([]); return undefined; }
-    const t = setTimeout(() => { getAdminAuditStudentsApi(studentText.trim()).then(r => setStudentHits(r.students)).catch(() => setStudentHits([])); }, 300);
+    const t = setTimeout(() => { getAdminAuditStudentsApi(studentText.trim()).then(r => setStudentHits(r.students.map(s => ({
+      id: s.id,
+      label: s.lastName?.trim() && s.firstName?.trim() && s.studentNumber ? `${sheetName({ ...s, name: s.label })} (${s.studentNumber})` : s.label,
+    })))).catch(() => setStudentHits([])); }, 300);
     return () => clearTimeout(t);
   }, [studentText, student, classWork]);
 

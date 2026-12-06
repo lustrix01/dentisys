@@ -69,10 +69,22 @@ function superadmin_classes_filters(PDO $pdo): array
     }
     $courses = $pdo->query('SELECT c.course_id, c.course_code, c.name FROM courses c
         WHERE EXISTS (SELECT 1 FROM class_sections cs WHERE cs.course_id = c.course_id) ORDER BY c.course_code')->fetchAll(PDO::FETCH_ASSOC);
-    $faculty = $pdo->query("SELECT user_id, display_name, status FROM user_accounts WHERE role = 'faculty' AND status IN ('Active', 'Disabled') ORDER BY display_name, user_id")->fetchAll(PDO::FETCH_ASSOC);
+    $faculty = $pdo->query("SELECT ua.user_id, ua.display_name, ua.status,
+            COALESCE(pi.first_name, ua.first_name) AS first_name, COALESCE(pi.middle_name, ua.middle_name) AS middle_name,
+            COALESCE(pi.last_name, ua.last_name) AS last_name, COALESCE(pi.name_suffix, ua.name_suffix) AS name_suffix
+        FROM user_accounts ua LEFT JOIN person_identities pi ON pi.person_id = ua.person_id
+        WHERE ua.role = 'faculty' AND ua.status IN ('Active', 'Disabled')
+        ORDER BY LOWER(COALESCE(NULLIF(BTRIM(COALESCE(pi.last_name, ua.last_name)), ''), ua.display_name)),
+                 LOWER(COALESCE(NULLIF(BTRIM(COALESCE(pi.first_name, ua.first_name)), ''), ua.display_name)),
+                 LOWER(COALESCE(BTRIM(COALESCE(pi.middle_name, ua.middle_name)), '')), ua.user_id")->fetchAll(PDO::FETCH_ASSOC);
     return ['schoolYears' => array_values($years), 'currentSchoolYear' => $current,
         'courses' => array_map(static fn(array $c): array => ['courseId' => (int) $c['course_id'], 'courseCode' => $c['course_code'], 'title' => $c['name']], $courses),
-        'faculty' => array_map(static fn(array $f): array => ['userId' => (int) $f['user_id'], 'name' => $f['display_name'], 'status' => $f['status'] === 'Active' ? 'active' : 'deactivated'], $faculty)];
+        'faculty' => array_map(static function (array $f): array {
+            $split = trim((string) ($f['last_name'] ?? '')) !== ''; // a name never split stays as stored (nulls)
+            return ['userId' => (int) $f['user_id'], 'name' => $f['display_name'], 'status' => $f['status'] === 'Active' ? 'active' : 'deactivated',
+                'firstName' => $split ? $f['first_name'] : null, 'middleName' => $split ? $f['middle_name'] : null,
+                'lastName' => $split ? $f['last_name'] : null, 'suffix' => $split ? $f['name_suffix'] : null];
+        }, $faculty)];
 }
 
 function superadmin_classes_list(PDO $pdo): array
@@ -129,11 +141,15 @@ function superadmin_class_detail(PDO $pdo): array
     $id = (string) ($_GET['csId'] ?? '');
     if (preg_match('/^[1-9]\d{0,9}$/', $id) !== 1) throw new ValidationException(['csId' => 'Choose a class.']);
     $row = superadmin_class_fetch($pdo, (int) $id);
-    $stmt = $pdo->prepare('SELECT s.student_number, s.first_name, s.middle_name, s.last_name, s.bu_email, s.year_level, e.status
-        FROM enrollments e JOIN students s ON s.student_id = e.student_id WHERE e.cs_id = ? ORDER BY s.last_name, s.first_name, s.student_number');
+    $stmt = $pdo->prepare('SELECT s.student_number, s.first_name, s.middle_name, s.last_name, s.bu_email, s.year_level, e.status,
+            COALESCE(pi.first_name, s.first_name) AS pi_first_name, COALESCE(pi.middle_name, s.middle_name) AS pi_middle_name,
+            COALESCE(pi.last_name, s.last_name) AS pi_last_name, COALESCE(pi.name_suffix, s.name_suffix) AS pi_name_suffix
+        FROM enrollments e JOIN students s ON s.student_id = e.student_id LEFT JOIN person_identities pi ON pi.person_id = s.person_id
+        WHERE e.cs_id = ? ORDER BY s.last_name, s.first_name, s.student_number');
     $stmt->execute([(int) $id]);
     $roster = array_map(static fn(array $s): array => ['studentNo' => $s['student_number'],
         'name' => trim($s['first_name'] . ' ' . ($s['middle_name'] ? $s['middle_name'] . ' ' : '') . $s['last_name']),
+        'firstName' => $s['pi_first_name'], 'middleName' => $s['pi_middle_name'], 'lastName' => $s['pi_last_name'], 'suffix' => $s['pi_name_suffix'],
         'email' => $s['bu_email'] ?? '', 'yearLevel' => $s['year_level'] !== null ? (int) $s['year_level'] : null, 'status' => $s['status']], $stmt->fetchAll(PDO::FETCH_ASSOC));
     return ['class' => superadmin_class_json($pdo, $row, academic_current_school_year($pdo)), 'roster' => $roster];
 }

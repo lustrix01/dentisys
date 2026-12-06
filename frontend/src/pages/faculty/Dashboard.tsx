@@ -20,7 +20,9 @@ import {
 } from '../../services/apiClient';
 import type { AuditEntry } from '../../services/auditService';
 import { AuditCompactList } from '../../components/AuditTrailPage';
+import { comparePersonNames } from '../../components/SortableHeader';
 import { formatShortDate } from '../../utils/sessionDate';
+import { sheetName } from '../../utils/officialGradeSheetExport';
 import { isViewOnlyClass } from '../../utils/classArchiving';
 import { pickSharedClass, readSharedFilters, sharedYearForPage, writeSharedSchoolYear } from '../../utils/sharedFilters';
 
@@ -165,7 +167,9 @@ export const Dashboard: React.FC = () => {
   const filteredSearchStudents = useMemo(() => {
     if (!searchQuery.trim()) return [];
     const q = searchQuery.toLowerCase();
-    return facultyStudents.filter(s => s.name.toLowerCase().includes(q) || s.studentId.toLowerCase().includes(q));
+    return facultyStudents
+      .filter(s => s.name.toLowerCase().includes(q) || sheetName(s).toLowerCase().includes(q) || s.studentId.toLowerCase().includes(q))
+      .sort((a, b) => comparePersonNames(a, b, 'asc'));
   }, [facultyStudents, searchQuery]);
 
   // Statistics
@@ -231,6 +235,7 @@ export const Dashboard: React.FC = () => {
       return [{
         id: record.enrollmentId,
         studentName: record.studentName || 'Student name unavailable',
+        listName: record.studentName ? sheetName({ ...record, name: record.studentName }) : 'Student name unavailable',
         subjectCode: record.subjectCode || 'Subject unavailable',
         originalGrade: record.gwa,
         attemptNumber,
@@ -485,7 +490,7 @@ export const Dashboard: React.FC = () => {
                         onClick={() => { navigate('/students'); setSearchQuery(''); }}
                         className="p-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-clinical-50 dark:hover:bg-slate-800 flex justify-between items-center cursor-pointer"
                       >
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">{st.name} ({st.studentId})</span>
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">{sheetName(st)} ({st.studentId})</span>
                         <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-2 py-0.5 rounded-md font-semibold">Student</span>
                       </div>
                     ))}
@@ -534,7 +539,7 @@ export const Dashboard: React.FC = () => {
                     className="w-full text-left p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 hover:border-clinical-400 transition-colors"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="block text-xs font-bold text-slate-800 dark:text-slate-100">{remedial.studentName}</span>
+                      <span className="block text-xs font-bold text-slate-800 dark:text-slate-100">{remedial.listName}</span>
                       <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50">
                         Attempt {remedial.attemptNumber}
                       </span>

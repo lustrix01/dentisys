@@ -27,6 +27,7 @@ import type {
 } from '../../services/apiClient';
 import GradeValue from '../../components/GradeValue';
 import { watchlistStatusText } from '../../utils/reportWorkbook';
+import { sheetName } from '../../utils/officialGradeSheetExport';
 
 type RemedialStage =
   | 'none'
@@ -95,6 +96,11 @@ const hasPersistedIdentifiers = (record: FacultyRetentionRecord): boolean => (
 
 const textOrUnavailable = (value: string | null | undefined, label: string): string => (
   isPersistedText(value) ? value : label
+);
+
+/** The Student name of a list row: `SURNAME, First Middle Suffix` (UI-001), or null when the record has no name. */
+const listName = (record: FacultyRetentionRecord): string | null => (
+  isPersistedText(record.studentName) ? sheetName({ ...record, name: record.studentName }) : null
 );
 
 const isRecordValue = (value: unknown): value is Record<string, unknown> => (
@@ -325,9 +331,9 @@ export const RetentionMonitoring: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'watchlist' | 'midterm' | 'remedials'>('watchlist');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAtRiskOnly, setShowAtRiskOnly] = useState(true);
-  const [midSort, setMidSort] = useState<SortState<'default' | 'student' | 'grade'>>({ key: 'default', dir: 'asc' });
-  const [watchSort, setWatchSort] = useState<SortState<'default' | 'student' | 'grade' | 'state'>>({ key: 'default', dir: 'asc' });
-  const [remSort, setRemSort] = useState<SortState<'default' | 'student' | 'stage'>>({ key: 'default', dir: 'asc' });
+  const [midSort, setMidSort] = useState<SortState<'default' | 'student' | 'grade'>>({ key: 'student', dir: 'asc' });
+  const [watchSort, setWatchSort] = useState<SortState<'default' | 'student' | 'grade' | 'state'>>({ key: 'student', dir: 'asc' });
+  const [remSort, setRemSort] = useState<SortState<'default' | 'student' | 'stage'>>({ key: 'student', dir: 'asc' });
 
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [selectedScheduleEnrollmentId, setSelectedScheduleEnrollmentId] = useState('');
@@ -572,6 +578,7 @@ export const RetentionMonitoring: React.FC = () => {
 
       return [
         record.studentName,
+        listName(record),
         record.studentNumber,
         record.className,
         record.subjectCode,
@@ -1243,7 +1250,7 @@ export const RetentionMonitoring: React.FC = () => {
                       <tr key={record.enrollmentId}>
                         <td className="pl-3.5 pr-2 py-3 xl:pl-5 xl:pr-4">
                           <div className="min-w-0">
-                            <div className="font-bold text-slate-800 dark:text-slate-100">{record.studentName}</div>
+                            <div className="font-bold text-slate-800 dark:text-slate-100">{listName(record)}</div>
                             <span className="mt-0.5 block whitespace-nowrap text-[11px] font-bold text-clinical-800 dark:text-clinical-300">{record.studentNumber}</span>
                           </div>
                         </td>
@@ -1282,7 +1289,7 @@ export const RetentionMonitoring: React.FC = () => {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{record.studentNumber}</p>
-                        <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{record.studentName}</h3>
+                        <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{listName(record)}</h3>
                       </div>
                       <div className="flex flex-wrap items-center justify-end gap-1 min-[480px]:shrink-0">
                         {isMidtermAtRisk(record) && (
@@ -1362,7 +1369,7 @@ export const RetentionMonitoring: React.FC = () => {
                   <tbody>
                     {sortedWatchlist.map(record => (
                       <tr key={record.enrollmentId}>
-                        <td className="pl-2 pr-1 py-3 font-bold text-slate-800 dark:text-slate-100 lg:pl-3.5 lg:pr-2 xl:pl-5 xl:pr-4">{textOrUnavailable(record.studentName, 'Student name unavailable')}</td>
+                        <td className="pl-2 pr-1 py-3 font-bold text-slate-800 dark:text-slate-100 lg:pl-3.5 lg:pr-2 xl:pl-5 xl:pr-4">{textOrUnavailable(listName(record), 'Student name unavailable')}</td>
                         <td className="whitespace-nowrap border-l border-slate-100 px-1 py-3 text-right tabular-nums dark:border-slate-800/80 lg:px-2 xl:px-4">
                           <div className="font-bold text-slate-800 dark:text-slate-100">{isFiniteNumber(record.gwa) ? <GradeValue percentage={record.percentage} grade={record.gwa}>{formatGrade(record.gwa)}</GradeValue> : 'Grade unavailable'}</div>
                           <span className="block text-[10px] font-normal text-slate-500 dark:text-slate-400">{isFiniteNumber(record.percentage) ? `${record.percentage.toFixed(2)}%` : 'Percentage unavailable'}</span>
@@ -1388,7 +1395,7 @@ export const RetentionMonitoring: React.FC = () => {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{textOrUnavailable(record.studentNumber, 'Student number unavailable')}</p>
-                        <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{textOrUnavailable(record.studentName, 'Student name unavailable')}</h3>
+                        <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{textOrUnavailable(listName(record), 'Student name unavailable')}</h3>
                       </div>
                       <button type="button" onClick={() => openPolicyProgression(record)} className="inline-flex items-center gap-1 rounded-full transition-colors hover:ring-2 hover:ring-emerald-300 min-[480px]:shrink-0 min-[480px]:whitespace-nowrap" title="View retention policy progression">
                         <span>{renderStatusBadge(record.state)}</span>
@@ -1471,7 +1478,7 @@ export const RetentionMonitoring: React.FC = () => {
                         <tr key={row.record.enrollmentId}>
                           <td className="pl-2.5 pr-1.5 py-3 lg:pl-3.5 lg:pr-2 xl:pl-5 xl:pr-4">
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-800 dark:text-slate-100">{textOrUnavailable(row.record.studentName, 'Student name unavailable')}</div>
+                              <div className="font-bold text-slate-800 dark:text-slate-100">{textOrUnavailable(listName(row.record), 'Student name unavailable')}</div>
                               <span className="mt-0.5 block whitespace-nowrap text-[11px] font-bold text-clinical-800 dark:text-clinical-300">{textOrUnavailable(row.record.studentNumber, 'Student number unavailable')}</span>
                             </div>
                           </td>
@@ -1508,7 +1515,7 @@ export const RetentionMonitoring: React.FC = () => {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{textOrUnavailable(row.record.studentNumber, 'Student number unavailable')}</p>
-                          <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{textOrUnavailable(row.record.studentName, 'Student name unavailable')}</h3>
+                          <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{textOrUnavailable(listName(row.record), 'Student name unavailable')}</h3>
                         </div>
                         {renderRemedialStageBadge(row.progression.stage, 'min-[480px]:shrink-0 min-[480px]:whitespace-nowrap')}
                       </div>

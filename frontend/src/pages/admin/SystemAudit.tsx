@@ -19,6 +19,7 @@ import { exportCountLine, exportEnrollmentRows } from './exportGrade';
 import { downloadXlsx } from '../../utils/xlsxDownload';
 import { buildReportSheet, dayToDate } from '../../utils/reportWorkbook';
 import { sheetName } from '../../utils/officialGradeSheetExport';
+import { comparePersonNames } from '../../components/SortableHeader';
 
 import { STANDING_LABELS, classStanding, pageStanding } from './deanStanding';
 import { attendanceForClass, buildClassCards, classRowValues, standingInClass, studentInClass } from './deanClasses';
@@ -179,9 +180,10 @@ export const DeanReports: React.FC = () => {
       const matchStatus = statusFilter === 'all' || standingOf(s) === statusFilter;
       const matchSearch = !search
         || s.name.toLowerCase().includes(search.toLowerCase())
+        || sheetName(s).toLowerCase().includes(search.toLowerCase())
         || s.studentId.toLowerCase().includes(search.toLowerCase());
       return matchClass && matchStatus && matchSearch;
-    });
+    }).sort((a, b) => comparePersonNames(a, b, 'asc'));
   }, [students, classTarget, statusFilter, search]);
 
   const paginatedStudents = useMemo(() => {
@@ -240,6 +242,7 @@ export const DeanReports: React.FC = () => {
           r.date.includes(q) ||
           r.subjectCode.toLowerCase().includes(q) ||
           (s?.name && s.name.toLowerCase().includes(q)) ||
+          (s && sheetName(s).toLowerCase().includes(q)) ||
           (s?.studentId && s.studentId.toLowerCase().includes(q))
         );
       });
@@ -714,7 +717,7 @@ export const DeanReports: React.FC = () => {
                       return (
                         <tr key={s.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/20 transition-colors">
                           <td className="py-3 px-3 font-mono text-slate-500">{s.studentId}</td>
-                          <td className="py-3 px-3 font-bold text-slate-800 dark:text-slate-200">{s.name}</td>
+                          <td className="py-3 px-3 font-bold text-slate-800 dark:text-slate-200">{sheetName(s)}</td>
                           <td className="py-3 px-3 text-slate-500">{sub?.className || s.className || '—'}</td>
                           <td className="py-3 px-3 text-slate-500">Year {s.yearLevel}</td>
                           <td className="py-3 px-3 font-extrabold text-slate-700 dark:text-slate-300">
@@ -1039,7 +1042,7 @@ export const DeanReports: React.FC = () => {
                       const { grade: gradeVal, pendingRemedials: pendingRem, flagged } = classRowValues(s, String(selectedClassId), failsRetention);
                       return (
                         <tr key={s.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/20 transition-colors">
-                          <td className="py-3 px-3 font-bold text-slate-800 dark:text-slate-200">{s.name}</td>
+                          <td className="py-3 px-3 font-bold text-slate-800 dark:text-slate-200">{sheetName(s)}</td>
                           <td className="py-3 px-3 text-slate-500">{sub?.className || s.className || '—'}</td>
                           <td className="py-3 px-3 font-extrabold text-slate-700 dark:text-slate-300">
                             {gradeVal !== null && gradeVal !== undefined && Number(gradeVal) > 0 ? (
@@ -1399,7 +1402,7 @@ export const DeanReports: React.FC = () => {
                           <tr key={i} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/20 transition-colors">
                             <td className="py-2.5 px-3 font-mono text-slate-500">{r.date}</td>
                             <td className="py-2.5 px-3 font-mono text-slate-500">{s?.studentId || '—'}</td>
-                            <td className="py-2.5 px-3 font-bold text-slate-800 dark:text-slate-200">{s?.name || '—'}</td>
+                            <td className="py-2.5 px-3 font-bold text-slate-800 dark:text-slate-200">{s ? sheetName(s) : '—'}</td>
                             <td className="py-2.5 px-3 text-slate-500">{r.className || currentSelectedClass?.name || '—'}</td>
                             <td className="py-2.5 px-3 font-mono text-slate-500">{r.subjectCode}</td>
                             <td className="py-2.5 px-3">

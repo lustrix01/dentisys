@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Copy, Eye, EyeOff, KeyRound, Link2, RefreshCw } from 'lucide-react';
 import { Modal } from './Modal';
 import { formatManilaWhen } from '../services/auditService';
+import { comparePersonNames } from './SortableHeader';
+import { sheetName } from '../utils/officialGradeSheetExport';
 import { requestConfirmation, showFeedback } from './FeedbackCenter';
 import {
   decideClassJoinRequestApi,
@@ -156,10 +158,10 @@ export const ClassJoinButton: React.FC<{ csId: number; onApproved?: () => void }
                 <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">No requests waiting.</p>
               ) : (
                 <ul className="mt-2 divide-y divide-slate-100 dark:divide-slate-800/60">
-                  {requests.map((r) => (
+                  {[...requests].sort((a, b) => comparePersonNames(a, b, 'asc')).map((r) => (
                     <li key={r.requestId} className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:gap-4">
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{r.name}</p>
+                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{sheetName(r)}</p>
                         <p className="text-xs text-slate-500 dark:text-slate-400"><span className="font-mono font-bold text-slate-700 dark:text-slate-200">{r.studentNumber}</span>{r.email && <> · <span className="break-all">{r.email}</span></>} · {formatManilaWhen(r.requestedAt)}</p>
                       </div>
                       <div className="flex items-center gap-2">

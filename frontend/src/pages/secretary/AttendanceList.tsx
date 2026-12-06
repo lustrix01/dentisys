@@ -37,6 +37,7 @@ import { formatVisibleTime } from '../../utils/timeDisplay';
 import { apiFieldErrors } from '../../utils/apiFieldErrors';
 import { formatSchoolYear } from '../../utils/schoolYear';
 import { SortableHeader, ariaSort, comparePersonNames, compareValues, type SortState } from '../../components/SortableHeader';
+import { sheetName } from '../../utils/officialGradeSheetExport';
 import {
   REVOKED_SESSION_VIEW_ONLY_NOTE, countRevokedSessions, matchesRollCallFilters, revokedHiddenText, visibleSessions,
   type OverriddenFilter, type RecordedByFilter,
@@ -189,7 +190,7 @@ export const AttendanceList: React.FC = () => {
   const loadRequest = useRef(0);
   const saving = useRef(false);
   const [status, setStatus] = useState('all');
-  const [rosterSort, setRosterSort] = useState<SortState<'none' | 'student' | 'status'>>({ key: 'none', dir: 'asc' });
+  const [rosterSort, setRosterSort] = useState<SortState<'none' | 'student' | 'status'>>({ key: 'student', dir: 'asc' });
   const [overriddenFilter, setOverriddenFilter] = useState<OverriddenFilter>('all');
   const [recordedByFilter, setRecordedByFilter] = useState<RecordedByFilter>('all');
   // Revoked sessions are hidden until asked for; not remembered between visits.
@@ -613,7 +614,7 @@ export const AttendanceList: React.FC = () => {
         }
       }
       if (!needle) return true;
-      return record.studentName.toLocaleLowerCase().includes(needle) || record.studentNumber.toLocaleLowerCase().includes(needle) || record.subjectCode.toLocaleLowerCase().includes(needle);
+      return record.studentName.toLocaleLowerCase().includes(needle) || sheetName({ ...record, name: record.studentName }).toLocaleLowerCase().includes(needle) || record.studentNumber.toLocaleLowerCase().includes(needle) || record.subjectCode.toLocaleLowerCase().includes(needle);
     });
   }, [date, query, sessionRecords, sessionId, status, scopedCard, overriddenFilter, recordedByFilter]);
   const sortedRecords = useMemo(() => rosterSort.key === 'none' ? filtered : [...filtered].sort((a, b) => (
@@ -1296,11 +1297,11 @@ export const AttendanceList: React.FC = () => {
                     )}
                   </div>
                 ) : (
-                  filtered.map((record) => (
+                  sortedRecords.map((record) => (
                     <div key={record.id || `${record.studentId}-${record.attendanceSessionId}`} className="space-y-3 p-4 text-xs">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <span className="block break-words font-bold text-slate-800 dark:text-slate-100 text-sm">{record.studentName}</span>
+                          <span className="block break-words font-bold text-slate-800 dark:text-slate-100 text-sm">{sheetName({ ...record, name: record.studentName })}</span>
                           <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{record.studentNumber} • Year {record.yearLevel || 1}</span>
                         </div>
                         <div className="shrink-0 text-right" data-testid="attendance-status"><span className="sr-only">Attendance Status: </span>{statusChip(record)}</div>
@@ -1357,7 +1358,7 @@ export const AttendanceList: React.FC = () => {
                           {/* Column 1: STUDENT DETAILS */}
                           <td className="py-3 px-4 sm:py-4 sm:px-6">
                             <span className="font-bold text-slate-800 dark:text-slate-100 block text-xs sm:text-sm">
-                              {record.studentName}
+                              {sheetName({ ...record, name: record.studentName })}
                             </span>
                             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                               {record.studentNumber} • Year {record.yearLevel || 1}

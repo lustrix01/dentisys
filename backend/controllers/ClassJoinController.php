@@ -165,6 +165,10 @@ function handle_class_join_faculty_requests(): void
             'studentId' => (int) $r['student_id'],
             'studentNumber' => (string) $r['student_number'],
             'name' => account_identity_display_name($r),
+            'firstName' => $r['first_name'],
+            'middleName' => $r['middle_name'],
+            'lastName' => $r['last_name'],
+            'suffix' => $r['name_suffix'],
             'email' => $r['bu_email'] !== null ? (string) $r['bu_email'] : null,
             'requestedAt' => (string) $r['created_at'],
         ], $stmt->fetchAll(PDO::FETCH_ASSOC));

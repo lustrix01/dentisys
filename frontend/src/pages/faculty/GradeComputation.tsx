@@ -2122,6 +2122,7 @@ export const GradeComputation: React.FC = () => {
   const filteredScoreStudents = useMemo(() => {
     const list = activeStudents.filter(s =>
       s.name.toLowerCase().includes(scoreSearch.toLowerCase()) ||
+      sheetName(s).toLowerCase().includes(scoreSearch.toLowerCase()) ||
       s.studentId.toLowerCase().includes(scoreSearch.toLowerCase())
     );
     return sortStudentsByLastName(list);
@@ -3422,6 +3423,7 @@ export const GradeComputation: React.FC = () => {
   const sortedSummaryStudents = useMemo(() => {
     const filtered = activeStudents.filter(s =>
       s.name.toLowerCase().includes(summarySearch.toLowerCase()) ||
+      sheetName(s).toLowerCase().includes(summarySearch.toLowerCase()) ||
       s.studentId.toLowerCase().includes(summarySearch.toLowerCase())
     );
 
@@ -3873,7 +3875,7 @@ export const GradeComputation: React.FC = () => {
                     classId={selectedClassId}
                     draftUserId={user?.user_id}
                     offering={matrixOffering}
-                    students={filteredScoreStudents.map(student => ({ id: student.id, studentId: String(student.studentId ?? ''), name: student.name, firstName: student.firstName, middleName: student.middleName, lastName: student.lastName }))}
+                    students={filteredScoreStudents.map(student => ({ id: student.id, studentId: String(student.studentId ?? ''), name: student.name, firstName: student.firstName, middleName: student.middleName, lastName: student.lastName, suffix: student.suffix }))}
                     assessments={activeAssessments}
                     scores={matrixScoresState}
                     pendingClearKeys={matrixPendingClears}
@@ -4133,7 +4135,7 @@ export const GradeComputation: React.FC = () => {
                         return (
                           <div key={student.id} className="px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-slate-50/30 dark:hover:bg-slate-900/10">
                             <div className="min-w-0">
-                              <h4 className="font-bold text-xs text-slate-800 dark:text-slate-200">{student.name}</h4>
+                              <h4 className="font-bold text-xs text-slate-800 dark:text-slate-200">{sheetName(student)}</h4>
                               <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">{student.studentId}</span>
                             </div>
 
@@ -5943,7 +5945,7 @@ export const GradeComputation: React.FC = () => {
                         ) : summaryRows.map(({ student, subj, evalResult, remarkLabel, remarkTone, finalGradeNode }) => (
                           <tr key={student.id}>
                             <td className="pl-3.5 pr-2 py-3 xl:pl-5 xl:pr-4">
-                              <div className="font-bold text-slate-800 dark:text-slate-100">{student.name}</div>
+                              <div className="font-bold text-slate-800 dark:text-slate-100">{sheetName(student)}</div>
                               <span className="whitespace-nowrap text-[10px] font-bold text-clinical-800 dark:text-clinical-300">{student.studentId}</span>
                             </td>
                             {isPeriodMode ? (
@@ -6019,7 +6021,7 @@ export const GradeComputation: React.FC = () => {
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-700 dark:text-clinical-300">{student.studentId}</p>
-                              <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{student.name}</h3>
+                              <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{sheetName(student)}</h3>
                             </div>
                             <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${remarkTone}`}>{remarkLabel}</span>
                           </div>

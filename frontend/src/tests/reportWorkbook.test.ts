@@ -66,6 +66,22 @@ test('class list: header block, columns, name cell, total line, program and file
   assert.equal(sheet.orientation, 'landscape');
 });
 
+test('15.8: the class-list name cell keeps the official `Last, First Middle Suffix` (surname not in capitals)', () => {
+  const { sheet } = buildClassList({
+    ...classInput,
+    students: [
+      { studentId: '2023-0101', name: 'Ana Cruz Jr.', firstName: 'Ana', middleName: null, lastName: 'Cruz', suffix: 'Jr.', email: null, yearLevel: 3 },
+      { studentId: '2023-0102', name: 'Ben Zamora', firstName: 'Ben', middleName: 'L.', lastName: 'Zamora', suffix: null, email: null, yearLevel: 3 },
+      { studentId: '2023-0103', name: 'Zed', email: null, yearLevel: 3 },
+    ],
+  });
+  const head = sheet.data.findIndex((r: any[]) => cellValue(r[0]) === '#');
+  const nameCell = (i: number) => String(cellValue(sheet.data[head + i][3])).split('\n')[0];
+  assert.equal(nameCell(1), 'Cruz, Ana Jr.');
+  assert.equal(nameCell(2), 'Zamora, Ben L.');
+  assert.equal(nameCell(3), 'Zed');
+});
+
 test('assessment scores sheet: Show computation columns carry the server values', () => {
   const col = (id: string, title: string, categoryId: number | null, category: string) =>
     ({ id, period: 'Midterm' as const, component: 'Lecture', category, categoryId, weight: categoryId === null ? null : 40, title, maxScore: 20 });

@@ -19,6 +19,7 @@ import { Card, CardHeader, CardTitle } from '../../components/Card';
 import { Modal } from '../../components/Modal';
 import { showFeedback } from '../../components/FeedbackCenter';
 import { formatManilaWhen } from '../../services/auditService';
+import { sheetName } from '../../utils/officialGradeSheetExport';
 import { SortableHeader, ariaSort, comparePersonNames, compareValues } from '../../components/SortableHeader';
 import type { SortState } from '../../components/SortableHeader';
 import { EmailHistoryTable } from '../../components/email/EmailHistoryTable';
@@ -59,7 +60,7 @@ export const FacultyInvitation: React.FC = () => {
   const [emailActions, setEmailActions] = useState<EmailAction[]>([]);
   const [emailSearch, setEmailSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [sort, setSort] = useState<SortState<'name' | 'invited' | 'status'>>({ key: 'invited', dir: 'desc' }); // newest first, as the server lists them
+  const [sort, setSort] = useState<SortState<'name' | 'invited' | 'status'>>({ key: 'name', dir: 'asc' }); // surname order (spec UI-001 "Names in lists")
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -123,6 +124,7 @@ export const FacultyInvitation: React.FC = () => {
   const filteredInvitations = useMemo(() => invitations.filter(invitation =>
     (statusFilter === 'all' || invitation.status === statusFilter)
     && (invitation.name.toLowerCase().includes(searchQuery.toLowerCase())
+      || sheetName(invitation).toLowerCase().includes(searchQuery.toLowerCase())
       || invitation.email.toLowerCase().includes(searchQuery.toLowerCase()))
   ).sort((a, b) => sort.key === 'name'
     ? comparePersonNames(a, b, sort.dir)
@@ -547,7 +549,7 @@ export const FacultyInvitation: React.FC = () => {
             filteredInvitations.map(invitation => (
               <div key={invitation.id} className="space-y-2 py-3.5 text-xs">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-bold text-slate-800 dark:text-slate-100">{invitation.name}</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-100">{sheetName(invitation)}</span>
                   {statusBadge(invitation.status)}
                 </div>
                 <div className="break-all font-mono text-slate-600 dark:text-slate-300">{invitation.email}</div>
@@ -576,7 +578,7 @@ export const FacultyInvitation: React.FC = () => {
               ) : (
                 filteredInvitations.map(invitation => (
                   <tr key={invitation.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="px-4 py-3.5 font-bold text-slate-800 dark:text-slate-100">{invitation.name}</td>
+                    <td className="px-4 py-3.5 font-bold text-slate-800 dark:text-slate-100">{sheetName(invitation)}</td>
                     <td className="px-4 py-3.5 font-mono text-slate-600 dark:text-slate-300">{invitation.email}</td>
                     <td className="px-4 py-3.5 text-slate-500 whitespace-nowrap">{invitation.invitedAt ? formatManilaWhen(invitation.invitedAt) : '—'}</td>
                     <td className="px-4 py-3.5">{statusBadge(invitation.status)}</td>

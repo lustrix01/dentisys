@@ -117,8 +117,8 @@ test('Faculty submit a class, see it view-only, and withdraw it', async ({ page 
   await main.getByRole('button', { name: 'Submit grades' }).click();
   await expect(dialog.getByRole('heading', { name: 'Submit Grades' })).toBeVisible();
   await expect(dialog).toContainText('1 student has missing scores');
-  await expect(dialog).toContainText('Unscored');
-  await expect(dialog).not.toContainText('Scored, Live (');
+  await expect(dialog).toContainText('UNSCORED, Live');
+  await expect(dialog).not.toContainText(/(?<!UN)SCORED, Live \(/);
   await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
   // GRD-004 identity check (12.17): the password dialog follows the confirmation.
   await expect(dialog.getByRole('heading', { name: 'Confirm It Is You' })).toBeVisible();
@@ -270,7 +270,7 @@ test('Faculty publish Midterm advisory, update after score edits, and submit wit
   await expect(menu).toContainText(/Not published · 1\sAt.Risk ready/);
   await menu.getByRole('menuitem', { name: 'Publish Midterm advisory' }).click();
   await expect(dialog.getByRole('heading', { name: 'Publish Midterm Advisory' })).toBeVisible();
-  await expect(dialog).toContainText('Atrisk, Live');
+  await expect(dialog).toContainText('ATRISK, Live');
   await expect(dialog).toContainText('2.6');
   await dialog.getByRole('button', { name: 'Publish Midterm advisory', exact: true }).click();
   await expect(advisory.getByLabel('1 At-Risk, not published')).toHaveCount(0);
@@ -303,9 +303,9 @@ test('Faculty publish Midterm advisory, update after score edits, and submit wit
   await menu.getByRole('menuitem', { name: 'Update advisory' }).click();
   await expect(dialog.getByRole('heading', { name: 'Update Midterm Advisory' })).toBeVisible();
   await expect(dialog).toContainText('Newly added to At Risk (1)');
-  await expect(dialog).toContainText('Clear, Live');
+  await expect(dialog).toContainText('CLEAR, Live');
   await expect(dialog).toContainText('Cleared from At Risk (1)');
-  await expect(dialog).toContainText('Atrisk, Live');
+  await expect(dialog).toContainText('ATRISK, Live');
   await dialog.getByRole('button', { name: 'Update advisory', exact: true }).click();
   await expect(advisory.getByLabel('Scores changed since published')).toHaveCount(0);
   await advisory.click();
@@ -316,7 +316,7 @@ test('Faculty publish Midterm advisory, update after score edits, and submit wit
   await main.getByRole('button', { name: 'Submit grades' }).click();
   await expect(dialog.getByRole('heading', { name: 'Submit Grades' })).toBeVisible();
   await expect(dialog).toContainText('Retention Status');
-  await expect(dialog).toContainText('Clear, Live');
+  await expect(dialog).toContainText('CLEAR, Live');
   await expect(dialog).toContainText('Remedial');
   await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
   // GRD-004 identity check (12.17): the password dialog follows the confirmation.

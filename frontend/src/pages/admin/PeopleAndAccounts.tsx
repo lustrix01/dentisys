@@ -16,7 +16,7 @@ import type { AdminPerson, PeopleFilterOptions, PersonClass } from '../../servic
 import { formatManilaWhen } from '../../services/auditService';
 import { downloadXlsx } from '../../utils/xlsxDownload';
 import { buildReportSheet } from '../../utils/reportWorkbook';
-import { ATTENTION_OPTIONS, DEFAULT_PEOPLE_SORT, PEOPLE_EXPORT_HEADERS, REVOKE_FACE_BULLETS, attentionFromUrl, attentionParams, classesOf, emailParts, lastActivityText, peopleExportRow, personActions, statusLabel, yearLevelLabel } from './peopleHelpers';
+import { ATTENTION_OPTIONS, DEFAULT_PEOPLE_SORT, PEOPLE_EXPORT_HEADERS, REVOKE_FACE_BULLETS, attentionFromUrl, attentionParams, classesOf, emailParts, lastActivityText, peopleExportRow, personActions, personListName, statusLabel, yearLevelLabel } from './peopleHelpers';
 import type { Attention, PeopleSortKey, PersonAction } from './peopleHelpers';
 import { PersonNameFields, composePersonName, emptyNameParts } from '../../components/PersonNameFields';
 import type { PersonNameParts } from '../../components/PersonNameFields';
@@ -383,7 +383,7 @@ export const PeopleAndAccounts: React.FC = () => {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {people.map(person => (
                     <tr key={person.userId} className="align-middle hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
-                      <td className="px-5 py-4"><div className="font-bold text-slate-800 dark:text-slate-100">{person.name}</div>{person.isDean && <div className="mt-1"><DeanPill /></div>}</td>
+                      <td className="px-5 py-4"><div className="font-bold text-slate-800 dark:text-slate-100">{personListName(person)}</div>{person.isDean && <div className="mt-1"><DeanPill /></div>}</td>
                       <td className="px-4 py-4 text-slate-600 dark:text-slate-300">{person.email}</td>
                       {kind === 'student' && <td className="px-4 py-4 text-slate-500 dark:text-slate-400">{person.studentNo}</td>}
                       <td className="px-4 py-4 text-slate-500 dark:text-slate-400">{classSummary(person)}</td>
@@ -400,7 +400,7 @@ export const PeopleAndAccounts: React.FC = () => {
               {people.map(person => (
                 <article key={person.userId} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-50 text-accent-700 dark:bg-accent-950/50 dark:text-accent-300"><UserRound className="h-5 w-5" /></span><div className="min-w-0"><h3 className="break-words text-sm font-bold text-slate-800 dark:text-slate-100">{person.name}</h3>{person.isDean && <div className="my-1"><DeanPill /></div>}<p className="break-words text-xs text-slate-500 dark:text-slate-400"><Email value={person.email} /></p></div></div>
+                    <div className="flex min-w-0 items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-50 text-accent-700 dark:bg-accent-950/50 dark:text-accent-300"><UserRound className="h-5 w-5" /></span><div className="min-w-0"><h3 className="break-words text-sm font-bold text-slate-800 dark:text-slate-100">{personListName(person)}</h3>{person.isDean && <div className="my-1"><DeanPill /></div>}<p className="break-words text-xs text-slate-500 dark:text-slate-400"><Email value={person.email} /></p></div></div>
                     <RowMenu person={person} selfUserId={user?.user_id} onSelect={next => openAction(person, next)} />
                   </div>
                   <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-slate-100 pt-3 dark:border-slate-800">
@@ -463,7 +463,7 @@ export const PeopleAndAccounts: React.FC = () => {
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">New Dean
                       <select id="handover-to" value={newDeanId} onChange={event => { setNewDeanId(event.target.value); setFieldErrors(e => ({ ...e, toUserId: '' })); }} className={inputClass}>
                         <option value="">Choose an active Faculty member</option>
-                        {people.filter(p => p.kind === 'faculty' && p.status === 'active' && !p.isDean).map(p => <option key={p.userId} value={p.userId}>{p.name}</option>)}
+                        {people.filter(p => p.kind === 'faculty' && p.status === 'active' && !p.isDean).map(p => <option key={p.userId} value={p.userId}>{personListName(p)}</option>)}
                       </select>
                       {fieldErrors.toUserId && <span role="alert" className="mt-1 block text-xs font-semibold text-rose-600 dark:text-rose-400">{fieldErrors.toUserId}</span>}
                     </label>

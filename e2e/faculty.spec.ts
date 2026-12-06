@@ -604,6 +604,36 @@ test.describe('Faculty Module E2E Tests', () => {
     await expect(page.getByText('An unexpected error occurred. Try again.')).toHaveCount(0);
   });
 
+  test('15.8: the Faculty roster reads SURNAME, First Middle Suffix in surname order', async ({ page }) => {
+    await page.route('**/api/faculty/classes', async route => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        status: 'ok',
+        classes: [{ id: '77', csId: 77, csName: 'CLIN401-SecA', courseId: 1, courseCode: 'CLIN401', courseName: 'Clinical Dentistry I', units: 3, schoolYear: '2025-2026', semester: '1st Semester', yearLevel: 4, block: 'Section 4-A', schedule: 'Mon/Wed', lecRoom: 'Hall A', labRoom: 'Lab A', enrolledCount: 3, instructorName: 'Prof. Jane Doe', status: 'Active' }],
+      }) });
+    });
+    await page.route('**/api/faculty/courses', async route => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', courses: [] }) });
+    });
+    const student = (id: string, name: string, firstName: string, middleName: string | null, lastName: string, suffix: string | null) => ({
+      id, studentId: `P15-${id}`, name, firstName, middleName, lastName, suffix, email: `s${id}@bicol-u.edu.ph`, yearLevel: 4, status: 'active',
+      classSections: [{ classId: '77', className: 'Section 4-A', enrollmentId: `9${id}` }],
+    });
+    await page.route('**/api/faculty/students', async route => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+        student('1', 'Zoe Villanueva', 'Zoe', null, 'Villanueva', null),
+        student('2', 'Juan Miguel Dela Cruz', 'Juan', 'Miguel', 'Dela Cruz', 'Jr.'),
+        student('3', 'Ana Abad', 'Ana', null, 'Abad', null),
+      ]) });
+    });
+
+    await page.click('a[href="/classes"]');
+    await page.getByRole('button', { name: 'View roster' }).click();
+    const rows = page.locator('tbody tr');
+    await expect(rows).toHaveCount(3);
+    const names = async () => rows.locator('td:nth-child(2)').allInnerTexts();
+    expect((await names()).map(text => text.trim())).toEqual(['ABAD, Ana', 'DELA CRUZ, Juan Miguel Jr.', 'VILLANUEVA, Zoe']);
+  });
+
   test('Classes and Rosters roster header stays inside its card at 320 and 390 px', async ({ page }) => {
     await page.route('**/api/faculty/classes', async route => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
@@ -5430,7 +5460,7 @@ test.describe('Authoritative Faculty Attendance Monitoring Workflow', () => {
 
       await page.goto('/reports');
       await expect(page.getByRole('heading', { name: 'Grades & Assessment Summary' })).toBeVisible();
-      await expect(page.locator('.no-print tbody tr').filter({ hasText: 'Ana Maria Alvarez' })).toBeVisible();
+      await expect(page.locator('.no-print tbody tr').filter({ hasText: 'ALVAREZ, Ana Maria' })).toBeVisible();
 
       const downloadPromise = page.waitForEvent('download');
       await page.getByRole('button', { name: 'Export CSV' }).click();
@@ -5590,12 +5620,12 @@ test.describe('Authoritative Faculty Attendance Monitoring Workflow', () => {
       await page.getByRole('tab', { name: 'Retention & Remedials' }).click();
 
       const screenRows = page.locator('.no-print tbody tr');
-      await expect(screenRows.filter({ hasText: 'Alice Reyes' })).toContainText('Remedial exam scheduled');
+      await expect(screenRows.filter({ hasText: 'REYES, Alice' })).toContainText('Remedial exam scheduled');
       await expect(screenRows).toHaveCount(2);
-      await expect(screenRows.filter({ hasText: 'Alice Reyes' })).toContainText('DENT-007');
-      await expect(screenRows.filter({ hasText: 'Bea Santos' })).toContainText('DENT-008');
-      await expect(screenRows.filter({ hasText: 'Bea Santos' })).toContainText('Cleared');
-      await expect(screenRows.filter({ hasText: 'Cara Lim' })).toHaveCount(0);
+      await expect(screenRows.filter({ hasText: 'REYES, Alice' })).toContainText('DENT-007');
+      await expect(screenRows.filter({ hasText: 'SANTOS, Bea' })).toContainText('DENT-008');
+      await expect(screenRows.filter({ hasText: 'SANTOS, Bea' })).toContainText('Cleared');
+      await expect(screenRows.filter({ hasText: 'LIM, Cara' })).toHaveCount(0);
       await expect(page.locator('.no-print table')).not.toContainText('DENT-009');
 
       const printSheet = page.locator('.print-only').first();
