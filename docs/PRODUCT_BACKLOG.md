@@ -96,16 +96,17 @@ System suggestions from the final defense panel, with the Owner's first rulings 
 
 # On the demo, awaiting promotion
 
-Built and running on the demo, not yet on production. Each moves to [Done](#done) after the Owner promotes it. Full text: [15.2 built on 2026-12-06](archive/backlog-built-2026-12-06-15.2.md).
+Built and running on the demo, not yet on production. Each moves to [Done](#done) after the Owner promotes it.
 
-- **15.2** Student name privacy (frosted bars on staff grade, roster and report screens until Show names; spec UI-001 "Student name privacy"; `c4c4fb7d`).
+Nothing at the moment.
 
 ---
 
 # Done
 
-Full text and Owner decisions of these items: [backlog items closed before 2026-11-14](archive/backlog-done-2026-11.md). Promoted to production on 2026-11-21 (sha c17ad942): [items built on 2026-11-20](archive/backlog-built-2026-11-20.md) [items from the Owhie merge](archive/backlog-built-2026-11-20-owhie.md) and [13.8](archive/backlog-built-2026-11-21.md). Promoted to production on 2026-11-23 (sha 37cf7379): [items from the emergency branch](archive/backlog-built-2026-11-23.md). Promoted to production on 2026-11-24 (sha 1bb190c1): [items from the polish branch](archive/backlog-built-2026-11-24.md), [changelog](archive/changelog-2026-11-24.md). Promoted to production on 2026-11-24 (sha 87d4e08c): [items from the Gemini swarm](archive/backlog-built-2026-11-24-swarm1124.md), [changelog](archive/changelog-2026-11-24-swarm1124.md). Promoted to production on 2026-11-29 (sha 2156313a): [combined changelog (includes ee1db3b5)](archive/changelog-2026-11-29.md). Promoted to production on 2026-12-02 (sha cbd061b2): [items built on 2026-12-02](archive/backlog-built-2026-12-02.md). Promoted to production on 2026-12-05 (sha 58fd3d7c): [item built on 2026-12-05](archive/backlog-built-2026-12-05.md). Promoted to production on 2026-12-06 (sha be95128c): [item built on 2026-12-06](archive/backlog-built-2026-12-06.md).
+Full text and Owner decisions of these items: [backlog items closed before 2026-11-14](archive/backlog-done-2026-11.md). Promoted to production on 2026-11-21 (sha c17ad942): [items built on 2026-11-20](archive/backlog-built-2026-11-20.md) [items from the Owhie merge](archive/backlog-built-2026-11-20-owhie.md) and [13.8](archive/backlog-built-2026-11-21.md). Promoted to production on 2026-11-23 (sha 37cf7379): [items from the emergency branch](archive/backlog-built-2026-11-23.md). Promoted to production on 2026-11-24 (sha 1bb190c1): [items from the polish branch](archive/backlog-built-2026-11-24.md), [changelog](archive/changelog-2026-11-24.md). Promoted to production on 2026-11-24 (sha 87d4e08c): [items from the Gemini swarm](archive/backlog-built-2026-11-24-swarm1124.md), [changelog](archive/changelog-2026-11-24-swarm1124.md). Promoted to production on 2026-11-29 (sha 2156313a): [combined changelog (includes ee1db3b5)](archive/changelog-2026-11-29.md). Promoted to production on 2026-12-02 (sha cbd061b2): [items built on 2026-12-02](archive/backlog-built-2026-12-02.md). Promoted to production on 2026-12-05 (sha 58fd3d7c): [item built on 2026-12-05](archive/backlog-built-2026-12-05.md). Promoted to production on 2026-12-06 (sha be95128c): [item built on 2026-12-06](archive/backlog-built-2026-12-06.md). Promoted to production on 2026-12-06 (sha c876b580): [15.2 built on 2026-12-06](archive/backlog-built-2026-12-06-15.2.md).
 
+- **15.2** Student name privacy (frosted bars on staff grade, roster and report screens until Show names; spec UI-001 "Student name privacy"; `c4c4fb7d`).
 - **15.8** Names surname-first in people lists (`DELA CRUZ, Juan Miguel Jr.`, spec UI-001 "Names in lists"; `12fc6586`).
 - **12.17** Identity check before Faculty Submit grades and Dean Approve grade change (`GRD-004`; `ef6d2aec`).
 - **12.16** Personal Faculty assessment presets (`GRD-005`, migration 074; `ee9dc903`).
