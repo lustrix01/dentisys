@@ -61,6 +61,8 @@ $tdHasCookie = static function (array $resp, string $name): bool {
     }
     return false;
 };
+// When one account needs two codes, the second uses offset +1, never the first -1: the server accepts one step either
+// side of its clock and only a later step than the last one, so a -1 code crossing a 30-second boundary was refused.
 $tdCode = static fn(string $secret, int $offset = 0): string => mfa_compute_totp($secret, intdiv(time(), 30) + $offset)['code'];
 $tdCookieHeader = static fn(?string $value): string => $value === null ? '' : 'trusted_device=' . $value;
 
@@ -196,12 +198,12 @@ $tdPlainTick = $tdUser('notick');
 $tdLoginA = $tdLogin($tdPlainTick['email']);
 expect_true($tdAsksCode($tdLoginA), 'Password step of an account with 2FA asks for the code when no cookie is sent');
 expect_same([], array_values(array_filter($tdLoginA['cookies'], static fn($c) => str_starts_with($c, 'trusted_device='))), 'No trusted_device cookie is set or cleared when none was sent');
-$tdVerifyA = $tdVerify($tdLoginA, $tdCode($tdPlainTick['secret'], -1));
+$tdVerifyA = $tdVerify($tdLoginA, $tdCode($tdPlainTick['secret'], 0));
 expect_same(200, $tdVerifyA['status'], 'Verify without remember_device signs in');
 expect_same(null, $tdTrustedValue($tdVerifyA), 'remember_device omitted: no trusted_device cookie (default false)');
 expect_same(0, count($tdRows($tdPlainTick['user_id'])), 'remember_device omitted: no row is stored');
 $tdLoginB = $tdLogin($tdPlainTick['email']);
-$tdVerifyB = $tdVerify($tdLoginB, $tdCode($tdPlainTick['secret'], 0), false);
+$tdVerifyB = $tdVerify($tdLoginB, $tdCode($tdPlainTick['secret'], 1), false);
 expect_same(200, $tdVerifyB['status'], 'Verify with remember_device false signs in');
 expect_same([null, 0], [$tdTrustedValue($tdVerifyB), count($tdRows($tdPlainTick['user_id']))], 'remember_device false: no cookie and no row');
 expect_true($tdAsksCode($tdLogin($tdPlainTick['email'])), 'Unticked: the next sign-in still asks for the code');
@@ -290,8 +292,8 @@ expect_same(0, trusted_device_active_count($pdo, $tdOwner['user_id']), "The owne
 
 // One browser remembers one account: a later tick replaces the earlier row (the old cookie still held by the browser at the tick).
 $tdRepl = $tdUser('replace');
-$tdReplFirst = $tdRemember($tdRepl, -1);
-$tdReplSecond = $tdRemember($tdRepl, 0, $tdReplFirst['cookie']);
+$tdReplFirst = $tdRemember($tdRepl, 0);
+$tdReplSecond = $tdRemember($tdRepl, 1, $tdReplFirst['cookie']);
 expect_true($tdReplSecond['cookie'] !== null && $tdReplSecond['cookie'] !== $tdReplFirst['cookie'], 'A second tick in the same browser issues a new cookie');
 $tdReplOld = $tdRowByCookie((string) $tdReplFirst['cookie']);
 expect_true($tdReplOld !== null && $tdReplOld['revoked_at'] !== null, 'The earlier row is revoked when the same browser ticks again');
@@ -361,9 +363,9 @@ $tdAssertStopped($tdOff, $tdOffSession, 'Deactivation');
 
 // 2FA turned off, then on again
 $tdTwo = $tdUser('twofactor');
-$tdTwoSession = $tdRemember($tdTwo, -1);
+$tdTwoSession = $tdRemember($tdTwo, 0);
 expect_same(1, $tdSettingsCount($tdTwoSession['access']), 'Before turning 2FA off the profile counts 1 remembered device');
-$tdOffResult = $tdHttp('POST', '/api/auth/mfa/settings/revoke', $tdTwoSession['access'], ['code' => $tdCode($tdTwo['secret'], 0)]);
+$tdOffResult = $tdHttp('POST', '/api/auth/mfa/settings/revoke', $tdTwoSession['access'], ['code' => $tdCode($tdTwo['secret'], 1)]);
 expect_same(200, $tdOffResult['status'], 'The account turns 2FA off');
 $tdTwoRow = $tdRowByCookie((string) $tdTwoSession['cookie']);
 expect_true($tdTwoRow['revoked_at'] !== null, 'Turning 2FA off revokes the remembered devices');
@@ -393,8 +395,8 @@ expect_true($tdAsksCode($tdLogin($tdEnrol['email'], $tdStale)), 'After 2FA is tu
 
 // recovery-code regeneration
 $tdRegen = $tdUser('regen');
-$tdRegenSession = $tdRemember($tdRegen, -1);
-$tdRegenResult = $tdHttp('POST', '/api/auth/mfa/settings/recovery-codes', $tdRegenSession['access'], ['code' => $tdCode($tdRegen['secret'], 0)]);
+$tdRegenSession = $tdRemember($tdRegen, 0);
+$tdRegenResult = $tdHttp('POST', '/api/auth/mfa/settings/recovery-codes', $tdRegenSession['access'], ['code' => $tdCode($tdRegen['secret'], 1)]);
 expect_same(200, $tdRegenResult['status'], 'The account regenerates its recovery codes');
 $tdRegenRow = $tdRowByCookie((string) $tdRegenSession['cookie']);
 expect_same('recovery_regenerated', $tdRegenRow['revoked_reason'] ?? null, 'Regenerating recovery codes revokes the remembered devices');
@@ -402,8 +404,8 @@ $tdAssertStopped($tdRegen, $tdRegenSession, 'Recovery-code regeneration');
 
 // Forget my trusted devices
 $tdForgetUser = $tdUser('forget');
-$tdForgetFirst = $tdRemember($tdForgetUser, -1);
-$tdForgetSecond = $tdRemember($tdForgetUser, 0); // another browser: no cookie sent
+$tdForgetFirst = $tdRemember($tdForgetUser, 0);
+$tdForgetSecond = $tdRemember($tdForgetUser, 1); // another browser: no cookie sent
 expect_same(2, $tdSettingsCount($tdForgetFirst['access']), 'Two browsers remembered: the profile counts 2');
 expect_same(401, $tdHttp('POST', '/api/auth/mfa/trusted-devices/forget')['status'], 'Forget without a session is 401');
 expect_same(401, $tdHttp('POST', '/api/auth/mfa/trusted-devices/forget', 'not-a-token')['status'], 'Forget with a bad token is 401');
