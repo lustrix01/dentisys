@@ -92,15 +92,14 @@ System suggestions from the final defense panel, with the Owner's first rulings 
 - **15.5** Rooms with a preset geofence radius. Rooms already store an optional location and radius that fill the session form (ROOM-001); geofence still starts off. Open: whether geofence turns on by default when the chosen room has a saved location.
 - **15.6** Privacy statement on face data. The consent text already says the protected reference is deleted at the end of each semester (BIO-002, BIO-005). Open: stronger wording in the consent, or a separate Privacy Statement page stating complete deletion of facial data every semester.
 - **15.7** Reports for administrative decisions. The panel asked for more reports that help the Dean decide. Open: Claude proposes 2 to 4 reports for the Owner to choose from.
-- **15.8** Names surname-first in people lists (Owner request 2026-12-06, contract agreed by `/grill-me`): `DELA CRUZ, Juan Miguel Jr.` in surname order on every table, list, picker and card of people, matching the exports; spec UI-001 "Names in lists". In progress.
 
 ---
 
 # On the demo, awaiting promotion
 
-Built and running on the demo, not yet on production. Each moves to [Done](#done) after the Owner promotes it.
+Built and running on the demo, not yet on production. Each moves to [Done](#done) after the Owner promotes it. Full text: [items built on 2026-12-06](archive/backlog-built-2026-12-06.md).
 
-Nothing at the moment.
+- **15.8** Names surname-first in people lists (`DELA CRUZ, Juan Miguel Jr.`, spec UI-001 "Names in lists"; `12fc6586`).
 
 ---
 
