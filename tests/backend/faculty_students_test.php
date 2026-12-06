@@ -40,7 +40,6 @@ $rows = [
         'enrollment_id' => 101,
         'final_gwa' => 2.0,
         'retention_state' => 'active',
-        'clinic_hours_completed' => 12,
         'course_code' => 'CLIN401',
         'course_name' => 'Clinical Dentistry I',
     ]),
@@ -50,7 +49,6 @@ $rows = [
         'enrollment_id' => 102,
         'final_gwa' => 3.0,
         'retention_state' => 'remedial',
-        'clinic_hours_completed' => 18,
         'course_code' => 'CLIN402',
         'course_name' => 'Clinical Dentistry II',
     ]),
@@ -64,7 +62,6 @@ $rows = [
         'enrollment_id' => 103,
         'final_gwa' => null,
         'retention_state' => 'active',
-        'clinic_hours_completed' => 4,
         'course_code' => 'CLIN401',
         'course_name' => 'Clinical Dentistry I',
     ]),
@@ -80,16 +77,16 @@ assert_faculty_students($ana['classSections'][1]['enrollmentId'] === '102', 'Cla
 assert_faculty_students($ana['enrolledSubjects'][1]['classId'] === '12', 'Subject association carries class ID');
 assert_faculty_students($ana['enrolledSubjects'][1]['enrollmentId'] === '102', 'Subject association carries enrollment ID');
 assert_faculty_students(abs($ana['overallGWA'] - 2.5) < 0.00001, 'Only non-null enrollment grades are averaged');
-assert_faculty_students($ana['clinicHoursCompleted'] === 30, 'Clinic hours are summed across enrollments');
+assert_faculty_students(!array_key_exists('clinicHoursCompleted', $ana), 'Clinic hours are no longer part of the student payload');
 assert_faculty_students($ana['status'] === 'remedial', 'Aggregate status uses remedial-first priority');
 assert_faculty_students($students[1]['overallGWA'] === null, 'All-null enrollment grades remain null');
 $thresholdStudents = faculty_map_student_rows($rows, 2.75);
 assert_faculty_students($thresholdStudents[0]['retentionThreshold'] === 2.75, 'Faculty student payload carries the canonical configured retention threshold');
 $activationRows = [
-    array_merge($base, ['student_id' => 31, 'student_account_user_id' => 201, 'account_status' => 'Active', 'linked_secretary_user_id' => null, 'cs_id' => 11, 'cs_name' => 'CLINIC-4A', 'enrollment_id' => 301, 'final_gwa' => null, 'retention_state' => 'active', 'clinic_hours_completed' => 0, 'course_code' => 'CLIN401', 'course_name' => 'Clinical Dentistry I']),
-    array_merge($base, ['student_id' => 32, 'student_account_user_id' => 202, 'account_status' => 'Pending Activation', 'linked_secretary_user_id' => null, 'cs_id' => 11, 'cs_name' => 'CLINIC-4A', 'enrollment_id' => 302, 'final_gwa' => null, 'retention_state' => 'active', 'clinic_hours_completed' => 0, 'course_code' => 'CLIN401', 'course_name' => 'Clinical Dentistry I']),
-    array_merge($base, ['student_id' => 33, 'student_account_user_id' => 203, 'account_status' => 'Disabled', 'linked_secretary_user_id' => null, 'cs_id' => 11, 'cs_name' => 'CLINIC-4A', 'enrollment_id' => 303, 'final_gwa' => null, 'retention_state' => 'active', 'clinic_hours_completed' => 0, 'course_code' => 'CLIN401', 'course_name' => 'Clinical Dentistry I']),
-    array_merge($base, ['student_id' => 34, 'student_account_user_id' => null, 'account_status' => null, 'linked_secretary_user_id' => 204, 'cs_id' => 11, 'cs_name' => 'CLINIC-4A', 'enrollment_id' => 304, 'final_gwa' => null, 'retention_state' => 'active', 'clinic_hours_completed' => 0, 'course_code' => 'CLIN401', 'course_name' => 'Clinical Dentistry I']),
+    array_merge($base, ['student_id' => 31, 'student_account_user_id' => 201, 'account_status' => 'Active', 'linked_secretary_user_id' => null, 'cs_id' => 11, 'cs_name' => 'CLINIC-4A', 'enrollment_id' => 301, 'final_gwa' => null, 'retention_state' => 'active', 'course_code' => 'CLIN401', 'course_name' => 'Clinical Dentistry I']),
+    array_merge($base, ['student_id' => 32, 'student_account_user_id' => 202, 'account_status' => 'Pending Activation', 'linked_secretary_user_id' => null, 'cs_id' => 11, 'cs_name' => 'CLINIC-4A', 'enrollment_id' => 302, 'final_gwa' => null, 'retention_state' => 'active', 'course_code' => 'CLIN401', 'course_name' => 'Clinical Dentistry I']),
+    array_merge($base, ['student_id' => 33, 'student_account_user_id' => 203, 'account_status' => 'Disabled', 'linked_secretary_user_id' => null, 'cs_id' => 11, 'cs_name' => 'CLINIC-4A', 'enrollment_id' => 303, 'final_gwa' => null, 'retention_state' => 'active', 'course_code' => 'CLIN401', 'course_name' => 'Clinical Dentistry I']),
+    array_merge($base, ['student_id' => 34, 'student_account_user_id' => null, 'account_status' => null, 'linked_secretary_user_id' => 204, 'cs_id' => 11, 'cs_name' => 'CLINIC-4A', 'enrollment_id' => 304, 'final_gwa' => null, 'retention_state' => 'active', 'course_code' => 'CLIN401', 'course_name' => 'Clinical Dentistry I']),
 ];
 $activationStatuses = faculty_map_student_rows($activationRows);
 assert_faculty_students($activationStatuses[0]['accountActivated'] === true, 'An active linked Student account is locked from Faculty name edits');

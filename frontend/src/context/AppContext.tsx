@@ -118,7 +118,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ...(typeof s.retentionThreshold === 'number' ? { retentionThreshold: s.retentionThreshold } : {}),
             classSections: s.classSections,
             overallGWA: s.overallGWA ?? 0,
-            clinicHoursCompleted: s.clinicHoursCompleted ?? 0,
             faceEnrolled: s.faceEnrolled,
             consentStatus: (s.consentStatus || 'pending') as Student['consentStatus'],
             remedialExams: [],

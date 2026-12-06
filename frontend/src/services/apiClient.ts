@@ -1050,7 +1050,6 @@ export function getFacultyStudentsApi(): Promise<Array<{
   classSections: Array<{ classId: string; className: string; enrollmentId: string; isSecretary?: boolean }>;
   overallGWA?: number;
   retentionThreshold?: number;
-  clinicHoursCompleted?: number;
   enrolledSubjects?: Array<{
     code: string;
     name: string;

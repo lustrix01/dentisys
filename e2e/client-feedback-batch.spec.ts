@@ -143,7 +143,6 @@ test('Item 2: Student Retention Monitoring shows Midterm % on submitted periods 
             retentionState: 'remedial',
             gradeComponents: null,
             remedial: null,
-            clinicHoursCompleted: 0,
             dateEnrolled: null,
             midtermEvaluation: {
               published: false,
@@ -180,7 +179,6 @@ test('Item 2: Student Retention Monitoring shows Midterm % on submitted periods 
             retentionState: 'cleared',
             gradeComponents: null,
             remedial: null,
-            clinicHoursCompleted: 0,
             dateEnrolled: null,
             midtermEvaluation: {
               published: false,

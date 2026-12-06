@@ -94,7 +94,6 @@ export interface Student {
   status: 'active' | 'remedial';
   enrolledSubjects: EnrolledSubject[];
   overallGWA: number;
-  clinicHoursCompleted: number; // For clinicians (3rd & 4th years)
   remedialExams: RemedialExam[];
   faceEnrolled?: boolean; // For facial recognition attendance tracking
   consentStatus?: 'pending' | 'approved' | 'declined';
@@ -412,7 +411,6 @@ export interface StudentAcademicClass {
   retentionState: string;
   remedial: Record<string, unknown> | null;
   remedialProgression?: RemedialProgression;
-  clinicHoursCompleted: number;
 }
 
 export interface MidtermEvaluation {
@@ -458,7 +456,6 @@ export interface StudentAcademicDashboardSummary {
   classCount: number;
   gwa: number | null;
   attendanceRate: number | null;
-  clinicalHoursCompleted: number;
   retentionAlerts: number;
 }
 

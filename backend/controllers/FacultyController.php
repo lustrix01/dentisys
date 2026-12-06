@@ -405,7 +405,6 @@ function faculty_map_student_rows(array $rows, ?float $retentionThreshold = null
                 'accountStatus' => faculty_student_account_status($row),
                 'accountActivated' => faculty_student_name_edit_locked($row),
                 'overallGWA' => null,
-                'clinicHoursCompleted' => 0,
                 'classSections' => [],
                 'enrolledSubjects' => [],
                 '_grades' => [],
@@ -422,7 +421,6 @@ function faculty_map_student_rows(array $rows, ?float $retentionThreshold = null
         if ($row['final_gwa'] !== null) {
             $entry['_grades'][] = (float) $row['final_gwa'];
         }
-        $entry['clinicHoursCompleted'] += (int) ($row['clinic_hours_completed'] ?? 0);
         $entry['classSections'][] = [
             'classId' => (string) $row['cs_id'],
             'className' => $row['cs_name'],
@@ -480,7 +478,7 @@ function handle_faculty_students(): void
                 " . grade_change_draft_sql($pdo, 'e', 'gwa', 'COALESCE(egb.final_gwa, e.final_gwa)') . " AS final_gwa,
                 " . grade_change_draft_sql($pdo, 'e', 'components', 'e.grade_components_json') . " AS grade_components_json,
                 " . retention_effective_state_sql('e', grade_change_draft_sql($pdo, 'e', 'retention', 'COALESCE(egb.retention_state, e.retention_state)'), grade_change_draft_sql($pdo, 'e', 'gwa', 'COALESCE(egb.final_gwa, e.final_gwa)')) . " AS retention_state,
-                e.clinic_hours_completed, c.course_code,
+                c.course_code,
                 c.name AS course_name, c.units, c.is_clinical
             FROM students s
             JOIN enrollments e ON s.student_id = e.student_id
@@ -8251,7 +8249,7 @@ function handle_faculty_reports_summary(): void
                     CASE WHEN cs.grades_submitted_at IS NOT NULL THEN COALESCE(egb.final_percentage, e.final_percentage) ELSE NULL END AS final_percentage,
                     CASE WHEN cs.grades_submitted_at IS NOT NULL THEN " . retention_effective_state_sql('e', 'COALESCE(egb.retention_state, e.retention_state)', 'COALESCE(egb.final_gwa, e.final_gwa)') . " ELSE 'active' END AS retention_state,
                     e.remedial_state_json,
-                    CASE WHEN cs.grades_submitted_at IS NOT NULL THEN e.grade_components_json ELSE NULL END AS grade_components_json, e.clinic_hours_completed, cs.cs_id, cs.cs_name,
+                    CASE WHEN cs.grades_submitted_at IS NOT NULL THEN e.grade_components_json ELSE NULL END AS grade_components_json, cs.cs_id, cs.cs_name,
                     cs.school_year, cs.grades_submitted_at,
                     c.course_code, c.name AS course_name, c.units, c.is_clinical
              FROM students s
@@ -8296,7 +8294,6 @@ function handle_faculty_reports_summary(): void
                     'classId' => (string) $s['cs_id'],
                     'className' => $s['cs_name'],
                     'schoolYear' => $s['school_year'],
-                    'clinicHoursCompleted' => (int) $s['clinic_hours_completed'],
                     'enrolledSubjects' => [],
                     'remedialExams' => [],
                 ];

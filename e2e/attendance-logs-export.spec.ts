@@ -40,7 +40,7 @@ async function openLogs(page: Page): Promise<void> {
   await page.route('**/api/student/dashboard**', route => route.fulfill(json({
     status: 'ok',
     student: { studentId: 26, studentNumber: 'P03-EXPORT', name: 'Export Student', firstName: 'Export', lastName: 'Student', status: 'active', yearLevel: 4, account: { id: 26, email: STUDENT.login_email, role: 'student', status: 'Active' } },
-    summary: { classCount: 0, gwa: null, attendanceRate: null, clinicalHoursCompleted: 0, retentionAlerts: 0 },
+    summary: { classCount: 0, gwa: null, attendanceRate: null, retentionAlerts: 0 },
     classes: [],
   })));
   await page.route('**/api/student/attendance/logs**', route => route.fulfill(json({ status: 'ok', records: RECORDS, total: RECORDS.length })));

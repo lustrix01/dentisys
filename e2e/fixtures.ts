@@ -251,7 +251,6 @@ function responseFor(pathname: string, method: string): unknown {
         classCount: 0,
         gwa: null,
         attendanceRate: null,
-        clinicalHoursCompleted: 0,
         retentionAlerts: 0,
       },
       classes: [],

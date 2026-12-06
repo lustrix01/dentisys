@@ -736,7 +736,7 @@ function handle_admin_reports_summary(): void
                     ers.remedial_grade AS normalized_remedial_grade,
                     ers.exam_date AS normalized_exam_date,
                     ers.notes AS normalized_remedial_notes,
-                    CASE WHEN cs.grades_submitted_at IS NOT NULL THEN e.grade_components_json ELSE NULL END AS grade_components_json, e.clinic_hours_completed,
+                    CASE WHEN cs.grades_submitted_at IS NOT NULL THEN e.grade_components_json ELSE NULL END AS grade_components_json,
                     cs.cs_id, cs.cs_name, cs.archive_reason, cs.grades_submitted_at, c.course_code, c.name AS course_name, c.units, c.is_clinical,
                     ipi.name_prefix AS instructor_prefix, ipi.first_name AS instructor_first_name,
                     ipi.middle_name AS instructor_middle_name, ipi.last_name AS instructor_last_name,
@@ -806,7 +806,6 @@ function handle_admin_reports_summary(): void
                     'overallGWA' => null, 'faceEnrolled' => (bool) ($s['face_enrolled'] ?? false),
                     'consentStatus' => $s['consent_status'] ?? 'pending', 'classId' => null,
                     'className' => null, 'enrolledSubjects' => [], 'remedialExams' => [],
-                    'clinicHoursCompleted' => 0,
                 ];
                 $gwaTotals[$id] = ['weighted' => 0.0, 'units' => 0.0];
             }
@@ -832,7 +831,6 @@ function handle_admin_reports_summary(): void
                 if (($stateRank[$state] ?? 0) > ($stateRank[strtolower((string) $grouped[$id]['status'])] ?? 0)) {
                     $grouped[$id]['status'] = $state;
                 }
-                $grouped[$id]['clinicHoursCompleted'] += (int) ($s['clinic_hours_completed'] ?? 0);
                 // Overall GWA is the unit-weighted average of recorded course grades.
                 if ($s['final_gwa'] !== null) {
                     $units = (float) ($s['units'] ?? 0) > 0 ? (float) $s['units'] : 1.0;

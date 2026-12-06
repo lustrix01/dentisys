@@ -62,7 +62,6 @@ const groupedClass = (overrides: Record<string, unknown> = {}) => ({
   gradingComponentMode: 'lecture_laboratory',
   retentionState: 'active',
   remedial: null,
-  clinicHoursCompleted: 0,
   isCurrent: true,
   isPast: false,
   ...overrides,

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildAssessmentScoresSheet, clinicHoursText, watchlistStatusText, buildClassList, buildReportSheet, dayToDate, exportedLine, HEADER_ROW_INDEX } from '../utils/reportWorkbook.ts';
+import { buildAssessmentScoresSheet, watchlistStatusText, buildClassList, buildReportSheet, dayToDate, exportedLine, HEADER_ROW_INDEX } from '../utils/reportWorkbook.ts';
 
 const cellValue = (c: unknown) => (c && typeof c === 'object' ? (c as { value?: unknown }).value : c);
 const rowValues = (row: unknown[]) => row.map(cellValue);
@@ -127,11 +127,7 @@ test('iBU look: only the report-name row is navy with white text, other title li
   assert.equal(style(list.data.find((r: any[]) => cellValue(r[0]) === '#')![0]).backgroundColor, '#E1F0FD');
 });
 
-test('9.13: clinic hours show a dash when none, the watchlist status uses plain words', () => {
-  assert.equal(clinicHoursText(12), '12h');
-  assert.equal(clinicHoursText(0), '0h');
-  assert.equal(clinicHoursText(undefined), '—');
-  assert.equal(clinicHoursText(null), '—');
+test('9.13: the watchlist status uses plain words', () => {
   assert.equal(watchlistStatusText({ midtermComplete: true, midtermPercentage: 72 }), 'Graded');
   assert.equal(watchlistStatusText({ midtermComplete: false, midtermPercentage: null }), 'Missing scores');
   assert.equal(watchlistStatusText({}), 'Pending');

@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 const course = {
   enrollmentId: '41', classId: '7', className: 'DENT-4', courseId: '2', courseCode: 'DENT401', courseName: 'Clinical Dentistry', units: 3,
   isClinical: true, semester: 'First', schoolYear: '2026-2027', yearLevel: 4, grade: null, percentage: null, retentionState: 'active',
-  gradeComponents: null, remedial: null, clinicHoursCompleted: 0, dateEnrolled: null, isCurrent: true, isPast: false,
+  gradeComponents: null, remedial: null, dateEnrolled: null, isCurrent: true, isPast: false,
 };
 
 async function studentIdentity(page: Page) {
@@ -101,7 +101,7 @@ for (const viewport of [{ name: 'desktop', width: 1440, height: 1000 }, { name: 
     });
     await page.route('**/api/student/dashboard**', route => route.fulfill({ json: {
       status: 'ok', student: { studentId: 26, studentNumber: 'REAL-26', name: 'Real Student', status: 'active', yearLevel: 4 },
-      summary: { classCount: 0, gwa: null, attendanceRate: null, clinicalHoursCompleted: 0, retentionAlerts: 0 }, classes: [],
+      summary: { classCount: 0, gwa: null, attendanceRate: null, retentionAlerts: 0 }, classes: [],
     } }));
     await page.route('**/api/secretary/profile', route => route.fulfill({ json: { status: 'ok', profile: {
       id: '26', name: 'Real Student', firstName: 'Real', lastName: 'Student', email: 'student@bicol-u.edu.ph', title: 'Class Secretary', assignedClassName: 'DENT-4', classroomName: 'Clinic',
@@ -417,9 +417,9 @@ for (const boundary of [
 
 test('Student academic details remain available in Classes and Dashboard', async ({ page }) => {
   await studentIdentity(page);
-  const gradedCourse = { ...course, grade: 2.8, percentage: 80.5, clinicHoursCompleted: 14, retentionState: 'remedial' };
+  const gradedCourse = { ...course, grade: 2.8, percentage: 80.5, retentionState: 'remedial' };
   await page.route('**/api/student/classes', route => route.fulfill({ json: { status: 'ok', currentSchoolYear: '2026-2027', classes: [gradedCourse] } }));
-  await page.route('**/api/student/dashboard**', route => route.fulfill({ json: { status: 'ok', currentSchoolYear: '2026-2027', student: { name: 'Real Student', studentNumber: 'REAL-26' }, summary: { classCount: 1, gwa: 2.8, attendanceRate: null, clinicalHoursCompleted: 14, retentionAlerts: 1 }, classes: [gradedCourse] } }));
+  await page.route('**/api/student/dashboard**', route => route.fulfill({ json: { status: 'ok', currentSchoolYear: '2026-2027', student: { name: 'Real Student', studentNumber: 'REAL-26' }, summary: { classCount: 1, gwa: 2.8, attendanceRate: null, retentionAlerts: 1 }, classes: [gradedCourse] } }));
   await page.goto('/student/classes');
   await expect(page.getByText('Grade:', { exact: true }).locator('..')).toContainText('2.8');
   await expect(page.getByText('14 hrs', { exact: true })).toHaveCount(0);

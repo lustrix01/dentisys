@@ -103,7 +103,7 @@ function student_academic_class_rows(PDO $pdo, int $studentId): array
                 COALESCE(egb.final_gwa, e.final_gwa) AS final_gwa,
                 e.grade_components_json,
                 COALESCE(egb.retention_state, e.retention_state) AS retention_state,
-                e.remedial_state_json, e.clinic_hours_completed,
+                e.remedial_state_json,
                 cs.cs_name, cs.semester, cs.school_year, cs.year_level AS class_year_level,
                 cs.lec_room, cs.lab_room, cs.block, cs.meetings_recorded, cs.archive_reason, cs.grades_submitted_at,
                 cs.midterm_published_at, cs.midterm_published_snapshot,
@@ -209,7 +209,6 @@ function student_academic_class_rows(PDO $pdo, int $studentId): array
             'remedialProgression' => $gradesSubmitted
                 ? ($progressions[$enrollmentId] ?? remedial_attempts_empty_progression())
                 : remedial_attempts_empty_progression(),
-            'clinicHoursCompleted' => (int) $row['clinic_hours_completed'],
             'isCurrent' => academic_school_year_is_current($pdo, (string) $row['school_year']),
             'isPast' => $gradesSubmitted && academic_school_year_is_past($pdo, (string) $row['school_year']),
             'archiveReason' => $row['archive_reason'] === 'finished' ? 'finished' : null,
@@ -369,7 +368,6 @@ function handle_student_dashboard_get(): void
         $attendanceRate = $totalAttendance > 0
             ? round(((int) $attendanceRow['attended'] / $totalAttendance) * 100, 2)
             : null;
-        $clinicalHours = array_sum(array_map(static fn(array $row): int => $row['clinicHoursCompleted'], $classes));
         json_response([
             'status' => 'ok',
             'currentSchoolYear' => $currentSchoolYear,
@@ -380,7 +378,6 @@ function handle_student_dashboard_get(): void
                 'classCount' => count($classes),
                 'gwa' => $gwa !== null ? round($gwa, 2) : null,
                 'attendanceRate' => $attendanceRate,
-                'clinicalHoursCompleted' => $clinicalHours,
                 'retentionAlerts' => count(array_filter(
                     $classes,
                     static fn(array $row): bool => $row['retentionState'] === 'remedial'

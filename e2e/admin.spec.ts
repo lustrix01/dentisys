@@ -7,13 +7,12 @@ const deanReportStudents = [
   {
     id: '101', studentId: '2023-0101', name: 'Alex Example', yearLevel: 4, status: 'remedial',
     overallGWA: 2.3, faceEnrolled: false, classId: '21', className: 'CLINIC, "4A"\nSpecial',
-    clinicHoursCompleted: 18, enrolledSubjects: [{ classId: '21', className: 'CLINIC, "4A"\nSpecial', code: 'CLIN401', name: 'Oral Surgery', grade: 2.3, isClinical: true, retentionState: 'remedial' }],
+    enrolledSubjects: [{ classId: '21', className: 'CLINIC, "4A"\nSpecial', code: 'CLIN401', name: 'Oral Surgery', grade: 2.3, isClinical: true, retentionState: 'remedial' }],
     remedialExams: [{ subjectCode: 'CLIN401', status: 'pending' }],
   },
   {
     id: '102', studentId: '2023-0102', name: 'Missing Class Name', yearLevel: 3, status: 'active',
     overallGWA: null, faceEnrolled: false, classId: '22', className: null,
-    clinicHoursCompleted: 5,
     enrolledSubjects: [{ classId: '22', className: null, code: 'CLIN402', name: 'Oral Surgery II', grade: null, isClinical: true, retentionState: 'active' }],
     remedialExams: [],
   },
@@ -37,7 +36,6 @@ const deanReportFormulaStudents = [
   status: 'active',
   overallGWA: 2.8,
   faceEnrolled: false,
-  clinicHoursCompleted: 0,
   enrolledSubjects: [{ classId: student.classId, className: student.className, code: 'CLIN401', name: 'Oral Surgery', grade: 2.8, retentionState: 'active' }],
   remedialExams: [],
 }));
@@ -312,7 +310,7 @@ test.describe('Admin (Dean) Module E2E Tests', () => {
   test('Dean report print sheet lists every filtered row and uses student numbers and class names', async ({ page }) => {
     const many = Array.from({ length: 14 }, (_, i) => ({
       id: String(300 + i), studentId: `2023-03${String(i).padStart(2, '0')}`, name: `Bulk Student ${i}`, yearLevel: 2, status: 'active',
-      overallGWA: 1.8, faceEnrolled: true, classId: '21', className: 'CLINIC-4A', clinicHoursCompleted: 2,
+      overallGWA: 1.8, faceEnrolled: true, classId: '21', className: 'CLINIC-4A',
       enrolledSubjects: [{ classId: '21', className: 'CLINIC-4A', code: 'CLIN401', name: 'Oral Surgery', grade: 1.8, isClinical: false, retentionState: 'active', components: { quizzes: 90 } }], remedialExams: [],
     }));
     await mockDeanReportSummary(page, [...many, ...deanReportStudents]);

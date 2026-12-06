@@ -182,7 +182,7 @@ test.describe('P03 Student identity and authentication', () => {
             yearLevel: 4,
             account: { id: 26, email: 'real.student@bicol-u.edu.ph', role: 'student', status: 'Active' },
           },
-          summary: { classCount: 0, gwa: null, attendanceRate: null, clinicalHoursCompleted: 0, retentionAlerts: 0 },
+          summary: { classCount: 0, gwa: null, attendanceRate: null, retentionAlerts: 0 },
           classes: [],
         }),
       });

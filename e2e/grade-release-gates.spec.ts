@@ -593,7 +593,7 @@ test.describe('Grade release gates (Backlog 12.12 + 12.13)', () => {
           currentSchoolYear: '2026-2027',
           availableSchoolYears: ['2026-2027'],
           student: { studentId: 301, studentNumber: '2024-0011', name: 'Juan Dela Cruz', status: 'active', yearLevel: 4 },
-          summary: { classCount: 2, gwa: null, attendanceRate: 95, clinicalHoursCompleted: 10, retentionAlerts: 0 },
+          summary: { classCount: 2, gwa: null, attendanceRate: 95, retentionAlerts: 0 },
           classes: [
             {
               enrollmentId: '501',
@@ -639,7 +639,6 @@ test.describe('Grade release gates (Backlog 12.12 + 12.13)', () => {
                 retentionState: 'active',
                 gradeComponents: null,
                 remedial: null,
-                clinicHoursCompleted: 0,
                 dateEnrolled: null,
                 isCurrent: true,
                 isPast: false,
@@ -670,7 +669,6 @@ test.describe('Grade release gates (Backlog 12.12 + 12.13)', () => {
                 retentionState: 'active',
                 gradeComponents: null,
                 remedial: null,
-                clinicHoursCompleted: 0,
                 dateEnrolled: null,
                 isCurrent: true,
                 isPast: false,
