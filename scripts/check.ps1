@@ -50,8 +50,10 @@ if ($compose -match 'DB_HOST_PORT|xampp|XAMPP') { throw 'Docker Compose still co
 if ($compose -notmatch 'postgres:18') { throw 'Docker Compose must use PostgreSQL 18.' }
 if ($compose -match 'phpmyadmin|mariadb:') { throw 'Docker Compose contains a removed MariaDB/phpMyAdmin runtime reference.' }
 
+# ratelimit, maintenance-backups and email_outbox.log are gitignored runtime data of the dev stack (backend/storage);
+# a counter's Unix timestamp once held '3306' and failed the scan below.
 $skipDirs = [System.Collections.Generic.HashSet[string]]::new(
-    [string[]]@('vendor', 'node_modules', 'archive', 'test-results', 'dist', '.git'),
+    [string[]]@('vendor', 'node_modules', 'archive', 'test-results', 'dist', '.git', 'ratelimit', 'maintenance-backups'),
     [System.StringComparer]::OrdinalIgnoreCase
 )
 $obsoleteRegex = [regex]::new(
@@ -88,6 +90,7 @@ foreach ($scanRoot in @('backend', 'tests', 'e2e', 'frontend')) {
             }
         }
         foreach ($filePath in [System.IO.Directory]::EnumerateFiles($currentDir)) {
+            if ([System.IO.Path]::GetFileName($filePath) -eq 'email_outbox.log') { continue }
             $raw = [System.IO.File]::ReadAllText($filePath)
             if ($isRuntimeRoot) {
                 $ext = [System.IO.Path]::GetExtension($filePath)
