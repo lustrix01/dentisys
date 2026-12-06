@@ -6,7 +6,7 @@ Severity follows `.claude/agents/ui-review.md`: High = cut-off or split text, a 
 
 ## Faculty Reports (`frontend/src/pages/faculty/Reports.tsx`), reviewed 2026-11-25
 
-Already in the backlog: 9.28 (capitals), 9.33, 9.34, 9.35, 12.6 (page wrapper).
+Already in the backlog: 9.28 (capitals), 9.34. Fixed: 9.33, 9.35. The page-wrapper finding went to 12.6, which was removed on 2026-12-06 ([cleanup record](archive/backlog-cleanup-2026-12-06.md)).
 
 | id | sev | defect | where | seen |
 |---|---|---|---|---|

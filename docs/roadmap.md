@@ -11,7 +11,7 @@ Two people work at once, in two lanes that never edit the same screen or backend
 3. Remember me (9.26): on production (2026-11-21).
 4. Superadmin sign-in page (12.8): on production (2026-11-21).
 5. Grade submission and Dean approval (13.8): on production (2026-11-21).
-6. Attendance review (13.6, review part, Past Sessions tab): on production (2026-11-21). Moving past sessions to their own page is 13.11, not yet scheduled.
+6. Attendance review (13.6, review part, Past Sessions tab): on production (2026-11-21). Moving past sessions to their own page (13.11) was dropped on 2026-12-06: the tab is enough.
 7. Emergency branch (9.29, 9.30, 12.9, 12.10, 12.12, 12.13): on production (2026-11-23).
 8. User reports 14.1 to 14.10 (polish branch): on production (2026-11-24).
 9. Gemini swarm fixes (9.27, 9.31, 9.21 part): on production (2026-11-24).
@@ -19,8 +19,7 @@ Two people work at once, in two lanes that never edit the same screen or backend
 11. Identity check for grade decisions (12.17): on production (2026-12-05).
 12. Names surname-first in people lists (15.8): on production (2026-12-06).
 13. Student name privacy (15.2): on production (2026-12-06).
-14. Face enrolment and check-in speed (13.4): optional (Owner, 2026-11-25); only if the Owner reopens it, starting with the real-phone timing session.
-15. UI formality pass (12.6), after both lanes are done.
+14. Face enrolment and check-in speed (13.4) and the UI formality pass (12.6): removed from the backlog (Owner, 2026-12-06; [cleanup record](archive/backlog-cleanup-2026-12-06.md)).
 
 ## Colleague lane (screens only, no new system rules)
 
@@ -31,7 +30,7 @@ How to work, files, tests and "done when" per item: [colleague plan](archive/col
 3. Start session hint (13.6, hint part only): on production (2026-11-21).
 4. Layout batch (9.22 with 13.3's 320 px column), after 13.5 because both touch Retention Monitoring: on production (2026-11-21).
 5. Confirmation pop-ups (13.7): on production (2026-11-21).
-6. Flaky Email Management test (9.21).
+6. Flaky Email Management test (9.21): closed (2026-12-06).
 
 ## Rules between the lanes
 
@@ -41,4 +40,4 @@ How to work, files, tests and "done when" per item: [colleague plan](archive/col
 - Only the Owner edits `docs/PRODUCT_BACKLOG.md` and this file, except the status updates Claude makes at each push and promote ([release guide](release-guide.md) step 2); the colleague reports progress.
 - Every visible change is approved by the Owner (a demo in the Owner's lane, screenshots at merge for the colleague's), and every spec change needs the Owner's OK.
 
-Owner actions, any time: production `devops` password (9.19), real-phone check on production (9.20), paper wording (13.10).
+Owner actions, any time: none open (9.19 and 9.20 handled, 13.10 removed, 2026-12-06).
