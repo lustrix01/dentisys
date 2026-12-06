@@ -342,9 +342,10 @@ function useMidtermAdvisory(classItem: ClassRef, onChanged: () => void, refreshT
   const [midterm, setMidterm] = useState<GradeSubmissionMidtermState | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // A refresh keeps the current state on screen: clearing it would hide the button and close an open menu.
+  // A different class needs no reset here, because the caller keys this component by csId.
   useEffect(() => {
     let cancelled = false;
-    setMidterm(null);
     getGradeSubmissionApi(csId)
       .then(next => { if (!cancelled) setMidterm(next.status !== 'submitted' && next.midterm?.schemaMode === 'periods' ? next.midterm : null); })
       .catch(() => { if (!cancelled) setMidterm(null); });

@@ -212,7 +212,14 @@ test.describe('Grade release gates (Backlog 12.12 + 12.13)', () => {
       ),
     );
     await page.route('**/api/faculty/grading-config**', route => route.fulfill(json({ status: 'ok', configuration: periodConfig })));
-    await page.route('**/api/faculty/classes/grade-submission**', route => route.fulfill(json(submissionPayload())));
+    // While true, grade-submission refetches wait until releaseRefetches() runs (the menu must survive a slow refresh).
+    let holdRefetches = false;
+    let heldRefetches: Array<() => void> = [];
+    const releaseRefetches = () => { holdRefetches = false; heldRefetches.forEach(release => release()); heldRefetches = []; };
+    await page.route('**/api/faculty/classes/grade-submission**', async route => {
+      if (holdRefetches) await new Promise<void>(release => heldRefetches.push(release));
+      return route.fulfill(json(submissionPayload()));
+    });
     await page.route('**/api/faculty/classes/midterm-advisory/publish', route => {
       publishCalls.push(route.request().postDataJSON());
       phase = 'published_clean';
@@ -256,14 +263,24 @@ test.describe('Grade release gates (Backlog 12.12 + 12.13)', () => {
     await expect(publishDialog).toContainText('1 student has missing Midterm scores:');
     await expect(publishDialog).toContainText('Santos, Maria (2024-0012) — 1 missing');
 
+    holdRefetches = true;
     await publishDialog.getByRole('button', { name: 'Publish Midterm advisory' }).click();
     await expect.poll(() => publishCalls.length).toBe(1);
     expect(publishCalls[0]).toEqual({ csId: 41 });
     await expect(publishDialog).toBeHidden();
     await expect(advisoryTrigger.getByLabel('1 At-Risk, not published')).toBeHidden();
 
-    // 2. Clean published: status says published; Update advisory is disabled with its reason
+    // 2. Clean published: status says published; Update advisory is disabled with its reason.
+    // The refresh after Publish is still pending: the button stays and the menu opened during it stays open.
+    await expect.poll(() => heldRefetches.length).toBeGreaterThan(0);
+    await expect(advisoryTrigger).toBeVisible();
     menu = await openAdvisory();
+    await expect(menu).toContainText('Published');
+    const refetched = page.waitForResponse(response => response.url().includes('/api/faculty/classes/grade-submission'));
+    releaseRefetches();
+    await refetched;
+    await page.waitForTimeout(300);
+    await expect(menu).toBeVisible();
     await expect(menu).toContainText('1 At‑Risk');
     await expect(menu).toContainText('Published');
     await expect(menu.getByRole('menuitem', { name: /Update advisory/ })).toHaveAttribute('aria-disabled', 'true');
