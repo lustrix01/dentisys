@@ -157,7 +157,15 @@ for (const [k, list] of groups) {
       if (t.print) await page.emulateMedia({ media: 'screen' });
       writeFileSync(join(dirs.meta, name + '.json'), JSON.stringify(meta, null, 1));
       console.log('ok  ', name, meta.matchCount > 1 ? `(${meta.matchCount} matches: check framing)` : '');
-    } catch (e) { failed++; console.log('FAIL', name, String(e.message).split('\n')[0]); }
+    } catch (e) {
+      failed++; console.log('FAIL', name, String(e.message).split('\n')[0]);
+      // Name what the page does show, so a wrong tab name or anchor is fixed without a recon script (15.2).
+      const seen = await page.evaluate(() => ({
+        tabs: [...document.querySelectorAll('[role=tab]')].map(t => t.getAttribute('aria-label') || t.textContent.trim()),
+        heads: [...document.querySelectorAll('h1, h2, h3')].filter(h => h.offsetParent).map(h => h.textContent.trim()).slice(0, 8),
+      })).catch(() => null);
+      if (seen) console.log('     tabs (accessible names):', seen.tabs.join(' | ') || '-', '· headings:', seen.heads.join(' | ') || '-');
+    }
   }
   await ctx.close();
 }
