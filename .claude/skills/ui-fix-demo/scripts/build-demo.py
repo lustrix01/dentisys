@@ -68,7 +68,8 @@ metas = {f[:-5]: json.load(open(os.path.join(meta_dir, f), encoding='utf-8')) fo
 for fx in demo['fixes']:
     shots = []
     for key in fx['keys']:
-        for name in sorted((n for n in metas if n.rsplit('-', 2)[0] == key), key=lambda n: (metas[n]['viewport']['width'], metas[n]['theme'] == ('light' if 'versions' in demo else 'dark')), reverse='versions' in demo):  # options page opens on the Owner's 1920 screen
+        # options page opens on the Owner's 1920 screen, unless that shot is marked "expect": "same" (a phone-only fix): then on the first device that changes
+        for name in sorted((n for n in metas if n.rsplit('-', 2)[0] == key), key=lambda n: ('versions' in demo and metas[n].get('expect') != 'same', metas[n]['viewport']['width'], metas[n]['theme'] == ('light' if 'versions' in demo else 'dark')), reverse='versions' in demo):
             m = metas[name]
             dpr = m.get('dpr', 1)
             down = 1.5 / dpr if dpr > 1.5 else 1.0
