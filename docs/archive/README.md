@@ -90,6 +90,7 @@ These documents are kept for history. They describe past plans, handoffs, and ev
 - [Backlog item built on 2026-11-21 (13.8)](backlog-built-2026-11-21.md)
 - [Backlog item built on 2026-12-05 (12.17)](backlog-built-2026-12-05.md)
 - [Backlog item built on 2026-12-06 (15.8)](backlog-built-2026-12-06.md)
+- [Backlog item built on 2026-12-06 (15.2)](backlog-built-2026-12-06-15.2.md)
 - [Owner decisions, 2026-11-14 (docs sync grill)](owner-decisions-2026-11-14.md)
 - [UI items, 2026-11-14 (docs-sync step 8)](ui-step8-2026-11-14.md)
 - [Owner decisions, 2026-11-14 (second session)](owner-decisions-2026-11-14-second.md)

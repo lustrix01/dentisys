@@ -18,8 +18,9 @@ Two people work at once, in two lanes that never edit the same screen or backend
 10. Personal Faculty assessment presets and manual-testing fixes (12.16, 9.37–9.42): on production (2026-12-02).
 11. Identity check for grade decisions (12.17): on production (2026-12-05).
 12. Names surname-first in people lists (15.8): on production (2026-12-06).
-13. Face enrolment and check-in speed (13.4): optional (Owner, 2026-11-25); only if the Owner reopens it, starting with the real-phone timing session.
-14. UI formality pass (12.6), after both lanes are done.
+13. Student name privacy (15.2): on the demo, awaiting promotion.
+14. Face enrolment and check-in speed (13.4): optional (Owner, 2026-11-25); only if the Owner reopens it, starting with the real-phone timing session.
+15. UI formality pass (12.6), after both lanes are done.
 
 ## Colleague lane (screens only, no new system rules)
 

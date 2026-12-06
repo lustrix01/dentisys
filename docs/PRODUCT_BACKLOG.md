@@ -86,7 +86,6 @@ Nothing open: every item is on production (see Done).
 System suggestions from the final defense panel, with the Owner's first rulings (2026-12-06). Each starts with the contract and the Owner's `/grill-me`; every spec change needs the Owner's approval first. Manuscript and client-agreement notes from the same panel are outside this repository.
 
 - **15.1** Associate Dean role. Waiting for the client: the Owner agrees the roles with colleagues and the client first. Owner rulings so far: the Superadmin keeps only system maintenance and loses access to grades and attendance (minimum data access); the Dean oversees (dashboard, reports); one new Associate Dean account does the academic work and is handed over by the Superadmin like the Dean role (ADM-001). The Associate Dean takes class creation (Faculty no longer create classes), the Classes screen with Change Faculty, Academic Terms with the grade submission dates (15.3), the class-work audit and the Grade Submissions view. Undecided until the client meeting: Course Catalog, Rooms and Face Enrolments (leaning Associate Dean) and Faculty Invitations (now Dean). Changes SYS-001, ADM-001, CLS-002, SEC-005 and GRD-004; would replace 12.7.
-- **15.2** Student name privacy toggle. Owner rulings: staff grade, roster and report screens open with student names masked (for example "J*** D***"); student numbers and grades stay visible. Show asks for the account password, or the authenticator code when 2FA is on, then names stay shown for 15 minutes of activity or until Hide. Purpose: a Student near a Faculty screen cannot read other Students' names with their grades. Open for the contract: the exact screens and roles, exports and prints, and audit.
 - **15.3** Grade submission opening date. Owner ruling: each term (ACA-002) gets a "Grade submission opens" date next to the existing deadline; before it, Submit is refused and shows the opening date, as iBU does. Changes GRD-004's "at any time". Open for the contract: who sets it until 15.1 exists, and whether withdraw and grade changes are affected.
 - **15.4** Geofence presence. The panel asked how DentiSys makes sure Students are inside the classroom during attendance, since GPS is coarse indoors and can be spoofed (ATT-002, BIO-009 accepted limits). Owner ruling: find related literature first; no design before it. First findings (2026-12-06, no design chosen): [literature notes](archive/geofence-presence-literature-2026-12-06.md).
 - **15.5** Rooms with a preset geofence radius. Rooms already store an optional location and radius that fill the session form (ROOM-001); geofence still starts off. Open: whether geofence turns on by default when the chosen room has a saved location.
@@ -97,9 +96,9 @@ System suggestions from the final defense panel, with the Owner's first rulings 
 
 # On the demo, awaiting promotion
 
-Built and running on the demo, not yet on production. Each moves to [Done](#done) after the Owner promotes it.
+Built and running on the demo, not yet on production. Each moves to [Done](#done) after the Owner promotes it. Full text: [15.2 built on 2026-12-06](archive/backlog-built-2026-12-06-15.2.md).
 
-Nothing at the moment.
+- **15.2** Student name privacy (frosted bars on staff grade, roster and report screens until Show names; spec UI-001 "Student name privacy"; `c4c4fb7d`).
 
 ---
 

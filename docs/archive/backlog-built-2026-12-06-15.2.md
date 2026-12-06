@@ -1,0 +1,5 @@
+# Backlog item built on 2026-12-06 (15.2)
+
+Full text of **15.2** (`c4c4fb7d`) as it stood in the [product backlog](../PRODUCT_BACKLOG.md) when built on `lighthal9-responsive` and published to the demo (`demo.bu-dentisys.com`), awaiting promotion to production. Implemented behaviour: [features.md](../features.md), [spec.md](../../spec.md) UI-001 "Student name privacy" and [name-privacy.md](../contracts/name-privacy.md). The Owner's contract (after `/grill-me`) replaced the masked `J*** D***` form below with a frosted bar and put Show names on the names.
+
+- **15.2** Student name privacy toggle. Owner rulings: staff grade, roster and report screens open with student names masked (for example "J*** D***"); student numbers and grades stay visible. Show asks for the account password, or the authenticator code when 2FA is on, then names stay shown for 15 minutes of activity or until Hide. Purpose: a Student near a Faculty screen cannot read other Students' names with their grades. Open for the contract: the exact screens and roles, exports and prints, and audit.
