@@ -27,6 +27,13 @@ html {
   textarea {
     max-width: 100%;
   }
+
+  /* 9.34: a closed select whose text does not fit ends with an ellipsis instead of cutting mid-word; the open list keeps full text. */
+  select {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 /* Glassmorphism design system classes */

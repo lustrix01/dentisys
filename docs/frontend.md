@@ -51,6 +51,8 @@ The standard look for each part of a signed-in page ([AGENTS.md](../AGENTS.md) "
 
 Today's pages are the reference: a page's filter row stays where it is, and changes happen inside it. A new page copies the filter row of the nearest existing page that does the same job.
 
+A closed dropdown (`<select>`) whose text does not fit ends with an ellipsis instead of a cut word; one base rule in `src/index.css` does this for every select, so no page adds `truncate` itself (backlog 9.34).
+
 1. **Improve inside the current layout.** Never add a separate bar or card for one or two controls.
 2. **School Year sits inside the page's existing filter row** (or at the right of a dashboard header), never in a bar of its own.
 3. **Do not split a compact row.** A title with its filters or actions on one line stays one line.
