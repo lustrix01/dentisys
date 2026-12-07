@@ -49,6 +49,10 @@ Find the row for the task and follow its routine. When several rows match, follo
 each; the heavier routine wins (a bug fix that changes the screen also follows the UI
 row). The checks are defined in `AGENTS.md` "Validation".
 
+Until the Owner says the capstone paper is updated, every `feat`, `fix`, `refactor`,
+`perf` or migration commit adds its row to `docs/paper-updates.md` in the same commit
+(Owner ruling 2026-12-07).
+
 | Work | Routine | Checks before commit |
 |---|---|---|
 | Trivial edit: typo, one file, ≲20 lines, no new logic | Edit and commit. | `npx tsc -b` in `frontend/`, or `git diff --check` for text |

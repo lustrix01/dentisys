@@ -10,6 +10,7 @@ Every file in this folder describes the system as it is now. Dated records (hand
 - [Product backlog](PRODUCT_BACKLOG.md): open work, standing rules and finished items.
 - [Review findings](review-findings.md): defects the review agents found and a judge verified, waiting for the Owner to clarify them into backlog items.
 - [Roadmap](roadmap.md): what's next, in order.
+- [Paper updates after the defense](paper-updates.md): every change since the 2026-12-03 defense and the capstone paper parts it affects.
 - [Lecture/Laboratory grading](lecture-laboratory-grading.md): how the grading editor and course grade work.
 
 ## Setup and operation

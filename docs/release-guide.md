@@ -109,7 +109,7 @@ New servers create the Superadmin during setup (`provision-vps.ps1`), so this ma
 
 ### After a promote
 
-The Done move records what production runs, so it is written on the base branch, never only on the working branch. When the Owner reports "promoted" (with the step 10 check passed), Claude checks out `lighthal9-responsive` and says so, commits the Done move there as `docs(backlog)` (backlog, roadmap, archive record) and pushes it: the Owner's "promoted" is the OK for this one docs-only push. Then Claude checks out the working branch again, says so, and brings it up to the base: a fast-forward when it has no commits of its own, otherwise it asks first. A docs-only commit on the base needs no demo images and changes nothing on production; the next promote still uses a sha that is on the base and running on the demo.
+The Done move records what production runs, so it is written on the base branch, never only on the working branch. When the Owner reports "promoted" (with the step 10 check passed), Claude checks out `lighthal9-responsive` and says so, commits the Done move there as `docs(backlog)` (backlog, roadmap, archive record, and the Status of each promoted row in [paper updates](paper-updates.md)) and pushes it: the Owner's "promoted" is the OK for this one docs-only push. Then Claude checks out the working branch again, says so, and brings it up to the base: a fast-forward when it has no commits of its own, otherwise it asks first. A docs-only commit on the base needs no demo images and changes nothing on production; the next promote still uses a sha that is on the base and running on the demo.
 
 ### Rolling back
 
