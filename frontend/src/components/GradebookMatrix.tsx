@@ -782,7 +782,7 @@ export const GradebookMatrix: React.FC<GradebookMatrixProps> = ({
                   className="matrix-selectable-row cursor-pointer hover:bg-slate-50/40 dark:hover:bg-slate-900/20"
                 >
                   <td className={`px-3 py-2 font-mono text-[11px] text-slate-500 whitespace-nowrap ${pinId} ${pinBoth ? pinBody : ''}`}>{student.studentId}</td>
-                  <td className={`px-3 py-2 font-bold text-slate-800 dark:text-slate-200 ${pinName} ${pinBody}`}><StudentName name={formatStudentName(student)} /></td>
+                  <td className={`px-3 py-2 font-bold text-slate-800 dark:text-slate-200 ${pinName} ${pinBody}`}><StudentName name={formatStudentName(student)} studentKey={String(student.id)} /></td>
                   {periodMode && visiblePeriods.map(period => (
                     <React.Fragment key={period.key}>
                       {getVisibleComponents(period.key).map(comp => (
@@ -830,7 +830,7 @@ export const GradebookMatrix: React.FC<GradebookMatrixProps> = ({
                             <td className={`${totalCell} ${cellBg} font-extrabold`} title={`${period.totalLabel}: ${format(pct)}%`}>
                               {format(pct)}
                             </td>
-                            <td className={`${totalCell} ${cellBg} font-extrabold`} title={`${isMidterm ? 'Final Midterm grade' : 'Final grade'} (1.0–5.0): ${periodEquivalentGrade(pct, isMidterm ? 'Midterm' : 'Final')}`}>
+                            <td className={`${totalCell} ${cellBg} font-extrabold`}>
                               <GradeValue percentage={pct} raw={periodBreakdown(student.id, period.key)?.rawPercentage} period={isMidterm ? 'Midterm' : 'Final'}>{periodEquivalentGrade(pct, isMidterm ? 'Midterm' : 'Final')}</GradeValue>
                             </td>
                           </>
@@ -841,10 +841,10 @@ export const GradebookMatrix: React.FC<GradebookMatrixProps> = ({
                   {showFinalGrade && (
                     <>
                       <td className={`${totalCell} bg-emerald-50 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100 font-extrabold`}>
-                        {computed ? format(result?.percentage) : '—'}
+                        {computed ? format(result?.percentage) : '\u2014'}
                       </td>
                       <td className={`${totalCell} bg-emerald-50 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100 font-extrabold`}>
-                        {computed ? <GradeValue percentage={result?.percentage} lecture={lectureHover(student.id)}>{format(result?.gwa)}</GradeValue> : '—'}
+                        {computed ? <GradeValue percentage={result?.percentage} grade={result?.gwa} lecture={lectureHover(student.id)}>{format(result?.gwa)}</GradeValue> : '\u2014'}
                       </td>
                     </>
                   )}

@@ -291,7 +291,7 @@ export const SubmitGradesButton: React.FC<{ classItem: FacultyClassItem; onChang
             <>
               {'\n\n'}
               {studentLines(`${retentionImpact.length} ${retentionImpact.length === 1 ? 'student enters' : 'students enter'} Retention Status:`, retentionImpact, 8, item => {
-                const outcomeLabel = item.outcome === 'irregular_reenrollment' ? 'Irregular reenrollment' : 'Remedial';
+                const outcomeLabel = item.outcome === 'irregular_reenrollment' ? 'Failed' : 'Remedial';
                 const gradeText = typeof item.grade === 'number' ? item.grade.toFixed(1) : String(item.grade);
                 return ` (${item.studentNumber}) — ${gradeText} (${outcomeLabel})`;
               })}

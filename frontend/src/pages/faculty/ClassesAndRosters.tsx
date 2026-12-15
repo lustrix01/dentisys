@@ -2171,10 +2171,10 @@ const handleSendAllStudentInvites = async () => {
                               {st.studentId}
                             </td>
                             <td className="px-2 py-3 font-medium text-slate-800 dark:text-slate-100 xl:px-4">
-                              <StudentName name={sheetName(st)} />
+                              <StudentName name={sheetName(st)} studentKey={String(st.id)} />
                             </td>
                             <td className="max-w-[140px] break-all px-2 py-3 text-slate-600 dark:text-slate-300 xl:max-w-none xl:break-normal xl:px-4">
-                              <StudentEmail email={st.email} />
+                              <StudentEmail email={st.email} studentKey={String(st.id)} />
                               {!isOfficialBicolEmail(st.email) && <span className="mt-1 block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Only @bicol-u.edu.ph addresses can receive invitations.</span>}
                             </td>
                             <td className="whitespace-nowrap px-2 py-3 font-bold text-clinical-800 dark:text-clinical-300 xl:px-4">
@@ -2223,7 +2223,7 @@ const handleSendAllStudentInvites = async () => {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{st.studentId}</p>
-                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100 break-words"><StudentName name={sheetName(st)} /></h3>
+                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100 break-words"><StudentName name={sheetName(st)} studentKey={String(st.id)} /></h3>
                           </div>
                           <div className="flex flex-col items-end gap-1 shrink-0">
                             {renderStatusChip(st)}
@@ -2236,7 +2236,7 @@ const handleSendAllStudentInvites = async () => {
                           <div className="col-span-2 min-w-0">
                             <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">BU Email Address</dt>
                             <dd className="mt-0.5 break-all text-xs font-medium text-slate-700 dark:text-slate-200">
-                              <StudentEmail email={st.email} />
+                              <StudentEmail email={st.email} studentKey={String(st.id)} />
                               {!isOfficialBicolEmail(st.email) && <span className="mt-1 block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Only @bicol-u.edu.ph addresses can receive invitations.</span>}
                             </dd>
                           </div>

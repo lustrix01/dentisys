@@ -74,7 +74,7 @@ test('12.12 + 12.13: Midterm advisory is a menu in the class-picker bar (no sepa
   // Submit grades confirmation lists missing scores AND retentionImpact (Remedial / Irregular reenrollment).
   const submitFn = banner.slice(banner.indexOf('export const SubmitGradesButton'));
   assert.match(submitFn, /const \{ missing, retentionImpact = \[\] \} = await getGradeSubmissionApi\(csId\);/);
-  assert.match(submitFn, /outcome === 'irregular_reenrollment' \? 'Irregular reenrollment' : 'Remedial'/);
+  assert.match(submitFn, /outcome === 'irregular_reenrollment' \? 'Failed' : 'Remedial'/);
   assert.match(submitFn, /Submitted grades activate Retention Status and notify Remedial students in-app\./);
 });
 

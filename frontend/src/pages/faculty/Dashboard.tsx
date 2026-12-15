@@ -9,6 +9,8 @@ import { Modal } from '../../components/Modal';
 import { PendingRequestsBadge } from '../../components/FacultyExcusedRequestsPanel';
 import { requestConfirmation, showFeedback } from '../../components/FeedbackCenter';
 import { NamesToggle, StudentName } from '../../components/NamePrivacyToggle';
+import GradeValue from '../../components/GradeValue';
+import { formatGrade } from '../../utils/gradeHelper';
 import {
   getFacultyActivityApi,
   getFacultyExcusedRequestsApi,
@@ -543,7 +545,7 @@ export const Dashboard: React.FC = () => {
                     className="w-full text-left p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 hover:border-clinical-400 transition-colors"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="block text-xs font-bold text-slate-800 dark:text-slate-100"><StudentName name={remedial.listName} nested /></span>
+                      <span className="block text-xs font-bold text-slate-800 dark:text-slate-100"><StudentName name={remedial.listName} nested studentKey={String(remedial.record.studentId)} /></span>
                       <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50">
                         Attempt {remedial.attemptNumber}
                       </span>
@@ -629,9 +631,9 @@ export const Dashboard: React.FC = () => {
         {activeRemedialToRecord && (
           <form onSubmit={handleResolveRemedial} className="space-y-4">
             <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800 text-xs space-y-1">
-              <div><span className="text-slate-500 dark:text-slate-400 font-semibold">Student:</span> <strong className="text-slate-800 dark:text-slate-200"><StudentName name={activeRemedialToRecord.studentName} /></strong></div>
+              <div><span className="text-slate-500 dark:text-slate-400 font-semibold">Student:</span> <strong className="text-slate-800 dark:text-slate-200"><StudentName name={activeRemedialToRecord.studentName} studentKey={String(activeRemedialToRecord.record.studentId)} /></strong></div>
               <div><span className="text-slate-500 dark:text-slate-400 font-semibold">Subject:</span> <strong className="text-clinical-600 dark:text-clinical-400">{activeRemedialToRecord.subjectCode}</strong></div>
-              <div><span className="text-slate-500 dark:text-slate-400 font-semibold">Original Grade:</span> <strong className="text-rose-500">{activeRemedialToRecord.originalGrade ?? 'N/A'}</strong></div>
+              <div><span className="text-slate-500 dark:text-slate-400 font-semibold">Original Grade:</span> <strong className="text-rose-500">{typeof activeRemedialToRecord.originalGrade === 'number' ? <GradeValue percentage={activeRemedialToRecord.record.percentage} grade={activeRemedialToRecord.originalGrade}>{formatGrade(activeRemedialToRecord.originalGrade)}</GradeValue> : 'N/A'}</strong></div>
               <div><span className="text-slate-500 dark:text-slate-400 font-semibold">Current Attempt:</span> <span className="font-bold text-amber-600">Attempt {activeRemedialToRecord.attemptNumber}</span></div>
             </div>
 

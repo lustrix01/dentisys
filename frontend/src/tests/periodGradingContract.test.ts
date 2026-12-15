@@ -106,12 +106,12 @@ test('Matrix renders exactly one identity header and matching ID and name body c
     const headers = render(`<thead><tr>${line('>Student No.</th>')}${line('>Full Name</th>')}</tr></thead>`, periodMode);
     assert.equal((headers.match(/<th /g) ?? []).length, 2);
     assert.match(headers, new RegExp(`rowSpan="${periodMode ? 3 : 1}"`, 'i'));
-    const body = render(`<tbody><tr>${line('{student.studentId}</td>')}${line('<StudentName name={formatStudentName(student)} /></td>')}</tr></tbody>`, periodMode);
+    const body = render(`<tbody><tr>${line('{student.studentId}</td>')}${line('<StudentName name={formatStudentName(student)}')}</tr></tbody>`, periodMode);
     assert.equal((body.match(/<td /g) ?? []).length, 2);
     assert.equal((body.match(/DENT-001/g) ?? []).length, 1);
     assert.equal((body.match(/Alice Reyes/g) ?? []).length, 1);
     const structured = render(
-      `<tbody><tr>${line('{student.studentId}</td>')}${line('<StudentName name={formatStudentName(student)} /></td>')}</tr></tbody>`,
+      `<tbody><tr>${line('{student.studentId}</td>')}${line('<StudentName name={formatStudentName(student)}')}</tr></tbody>`,
       periodMode,
       { name: 'Dana Lim Cruz', firstName: 'Dana', middleName: 'Lim', lastName: 'Cruz', studentId: 'DENT-002' },
     );

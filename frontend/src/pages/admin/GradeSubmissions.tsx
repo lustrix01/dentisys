@@ -7,6 +7,8 @@ import { IdentityCheckDialog } from '../../components/IdentityCheckDialog';
 import Tabs from '../../components/Tabs';
 import { requestConfirmation } from '../../components/FeedbackCenter';
 import { NamesToggle, StudentName } from '../../components/NamePrivacyToggle';
+import GradeValue from '../../components/GradeValue';
+import { formatGrade } from '../../utils/gradeHelper';
 import { useAuth } from '../../context/AuthContext';
 import { formatManilaWhen } from '../../services/auditService';
 import { formatShortDate } from '../../utils/sessionDate';
@@ -371,9 +373,11 @@ export const GradeSubmissions: React.FC = () => {
                   {open && detail && (
                     <ul className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
                       {detail.students.map(student => (
-                        <li key={student.studentId} className="grid gap-1 px-3 py-2 text-xs sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,2fr)]">
-                          <span className="min-w-0"><strong><StudentName name={sheetName(student)} /></strong><span className="block text-[11px] text-slate-500 dark:text-slate-400">{student.studentNumber}</span></span>
-                          <span className="font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">Grade {shown(student.oldGrade)} → {shown(student.newGrade)}</span>
+                        <li key={student.studentId} className="grid gap-1 px-3 py-2 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(10rem,auto)_minmax(0,2fr)]">
+                          <span className="min-w-0"><strong><StudentName name={sheetName(student)} studentKey={String(student.studentId)} /></strong><span className="block text-[11px] text-slate-500 dark:text-slate-400">{student.studentNumber}</span></span>
+                          <span className="font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
+                            Grade {typeof student.oldGrade === 'number' ? <GradeValue percentage={null} grade={student.oldGrade}>{formatGrade(student.oldGrade)}</GradeValue> : shown(student.oldGrade)} {'\u2192'} {typeof student.newGrade === 'number' ? <GradeValue percentage={null} grade={student.newGrade}>{formatGrade(student.newGrade)}</GradeValue> : shown(student.newGrade)}
+                          </span>
                           <ul className="space-y-0.5 text-slate-700 dark:text-slate-200">
                             {student.changes.map((change, index) => (
                               <li key={index}>{change.label}: {shown(change.old)} → {shown(change.new)}</li>

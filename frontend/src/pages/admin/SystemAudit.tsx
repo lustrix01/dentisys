@@ -678,7 +678,7 @@ export const DeanReports: React.FC = () => {
                     <option value="active">Good standing</option>
                     <option value="noGrade">No grade yet</option>
                     <option value="remedial">Remedial</option>
-                    <option value="irregular_reenrollment">Irregular reenrollment</option>
+                    <option value="irregular_reenrollment">Failed</option>
                     <option value="cleared">Cleared</option>
                   </select>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold whitespace-nowrap">{filtered.length} record{filtered.length !== 1 ? 's' : ''}</span>
@@ -993,7 +993,7 @@ export const DeanReports: React.FC = () => {
                     <option value="active">Good standing</option>
                     <option value="noGrade">No grade yet</option>
                     <option value="remedial">Remedial</option>
-                    <option value="irregular_reenrollment">Irregular reenrollment</option>
+                    <option value="irregular_reenrollment">Failed</option>
                     <option value="cleared">Cleared</option>
                   </select>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold whitespace-nowrap">{filtered.length} record{filtered.length !== 1 ? 's' : ''}</span>

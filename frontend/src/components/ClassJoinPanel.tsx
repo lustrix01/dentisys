@@ -163,8 +163,8 @@ export const ClassJoinButton: React.FC<{ csId: number; onApproved?: () => void }
                   {[...requests].sort((a, b) => comparePersonNames(a, b, 'asc')).map((r) => (
                     <li key={r.requestId} className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:gap-4">
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100"><StudentName name={sheetName(r)} /></p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400"><span className="font-mono font-bold text-slate-700 dark:text-slate-200">{r.studentNumber}</span>{r.email && <> · <span className="break-all"><StudentEmail email={r.email} /></span></>} · {formatManilaWhen(r.requestedAt)}</p>
+                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100"><StudentName name={sheetName(r)} studentKey={String(r.studentId || r.studentNumber || r.requestId)} /></p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400"><span className="font-mono font-bold text-slate-700 dark:text-slate-200">{r.studentNumber}</span>{r.email && <> {'\u00b7'} <span className="break-all"><StudentEmail email={r.email} studentKey={String(r.studentId || r.studentNumber || r.requestId)} /></span></>} {'\u00b7'} {formatManilaWhen(r.requestedAt)}</p>
                       </div>
                       <div className="flex items-center gap-2">
                         <button type="button" disabled={busy} onClick={() => void decide('approve', r)} className={primaryButton}>Approve</button>

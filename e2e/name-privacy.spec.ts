@@ -61,9 +61,9 @@ async function signInFaculty(page: Page) {
   await expect(page).toHaveURL('/');
 }
 
-const hiddenBars = (page: Page) => page.getByRole('button', { name: 'Name hidden. Select to show names' });
-const showToggle = (page: Page) => page.getByRole('button', { name: 'Show names', exact: true });
-const hideToggle = (page: Page) => page.getByRole('button', { name: 'Hide names', exact: true });
+const hiddenBars = (page: Page) => page.getByRole('button', { name: 'Name hidden. Select to show name' });
+const showToggle = (page: Page) => page.getByRole('button', { name: 'Show all names', exact: true });
+const hideToggle = (page: Page) => page.getByRole('button', { name: 'Hide all names', exact: true });
 const storedFlag = (page: Page) => page.evaluate(key => localStorage.getItem(key), NAMES_KEY);
 
 // Opens the dialog from the page's toggle and confirms with the password.
@@ -123,17 +123,41 @@ test.describe('Student name privacy', () => {
     expect(identityCalls).toHaveLength(2);
   });
 
-  test('selecting a name bar opens the same dialog and shows names', async ({ page }) => {
-    await mockFaculty(page);
+  test('selecting one name bar verifies once, reveals only that student with per-student Hide, and reveals a second student without re-prompting', async ({ page }) => {
+    const identityCalls = await mockFaculty(page);
     await signInFaculty(page);
     await page.goto('/grades?tab=summaries');
+    const main = page.getByRole('main');
+    await expect(hiddenBars(page)).toHaveCount(2);
+
     await hiddenBars(page).first().click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Confirm It Is You' })).toBeVisible();
     await expect(dialog).toContainText('Enter your password to show student names.');
     await dialog.getByLabel('Password', { exact: true }).fill('Password123!');
     await dialog.getByRole('button', { name: 'Show names', exact: true }).click();
-    await expect(page.getByRole('main')).toContainText(/lumbang/i, VISIBLE);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await expect(main).toContainText(/lumbang/i, VISIBLE);
+    await expect(main).not.toContainText(/villanueva/i, VISIBLE);
+    await expect(hiddenBars(page)).toHaveCount(1);
+    expect(await storedFlag(page)).toBeNull();
+    expect(identityCalls).toHaveLength(1);
+
+    await main.getByRole('button', { name: 'Hide name', exact: true }).click();
+    await expect(main).not.toContainText(/lumbang/i, VISIBLE);
+    await expect(hiddenBars(page)).toHaveCount(2);
+
+    await hiddenBars(page).nth(1).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(main).toContainText(/villanueva/i, VISIBLE);
+    await expect(main).not.toContainText(/lumbang/i, VISIBLE);
+    await expect(hiddenBars(page)).toHaveCount(1);
+    expect(identityCalls).toHaveLength(1);
+
+    await page.getByRole('button', { name: 'Hide all', exact: true }).click();
+    await expect(main).not.toContainText(REAL_NAMES, VISIBLE);
+    await expect(hiddenBars(page)).toHaveCount(2);
   });
 
   test('shown names stay shown on Reports and after a reload, and Reports hides again with the same toggle', async ({ page }) => {

@@ -46,6 +46,8 @@ export default function GradeValue({ percentage, children, className, period = '
   const id = useId();
   const triggerRef = useRef<HTMLSpanElement>(null);
   const bubbleRef = useRef<HTMLSpanElement>(null);
+  const pinnedRef = useRef(false);
+  const openedByPointerRef = useRef(false);
   const [shown, setShown] = useState(false);
 
   useLayoutEffect(() => {
@@ -54,27 +56,68 @@ export default function GradeValue({ percentage, children, className, period = '
     const t = trigger.getBoundingClientRect(), b = bubble.getBoundingClientRect();
     const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
     const below = t.bottom + 4;
-    const top = below + b.height > vh ? Math.max(0, t.top - 4 - b.height) : below; // flip above near the viewport bottom
+    const top = below + b.height > vh ? Math.max(0, t.top - 4 - b.height) : below;
     const left = Math.min(Math.max(4, t.left + t.width / 2 - b.width / 2), Math.max(4, vw - b.width - 4));
     bubble.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   }, [shown]);
 
   useEffect(() => {
     if (!shown) return;
-    const hide = () => setShown(false); // never leave a detached bubble after scroll/resize
+    const hide = () => {
+      pinnedRef.current = false;
+      setShown(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') hide();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (triggerRef.current && !triggerRef.current.contains(event.target as Node)) hide();
+    };
     window.addEventListener('scroll', hide, true);
     window.addEventListener('resize', hide);
-    return () => { window.removeEventListener('scroll', hide, true); window.removeEventListener('resize', hide); };
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('resize', hide);
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
   }, [shown]);
 
-  if (typeof percentage !== 'number' || !Number.isFinite(percentage)) return React.createElement(React.Fragment, null, children);
-  const whole = roundPercent(percentage);
-  const grade2 = typeof grade === 'number' && Number.isFinite(grade) ? grade : percentageToGWAExact(whole, period);
-  const first = typeof raw === 'number' && Number.isFinite(raw) ? raw : percentage;
-  // e.g. "83.77% → 84% → 2.5"; the first step is dropped when nothing was rounded.
-  const lectureRaw = lecture ? (lecture.midterm * lecture.midtermShare + lecture.final * lecture.finalShare) / 100 : null;
-  const lectureFirst = lectureRaw === null ? '' : `${lecture!.midterm}% × ${lecture!.midtermShare}% + ${lecture!.final}% × ${lecture!.finalShare}% = ${lectureRaw === whole ? whole : Number(lectureRaw.toFixed(2))}% → `;
-  const tip = lecture ? `${lectureFirst}${lectureRaw === whole ? '' : `${whole}% → `}${formatGrade(grade2)}` : `${first === whole ? '' : `${first.toFixed(2)}% → `}${whole}% → ${formatGrade(grade2)}`;
+  const hasPct = typeof percentage === 'number' && Number.isFinite(percentage);
+  const parsedChild =
+    typeof children === 'number'
+      ? children
+      : typeof children === 'string' && children.trim() !== ''
+        ? Number(children.trim())
+        : NaN;
+  const resolvedGrade =
+    typeof grade === 'number' && Number.isFinite(grade)
+      ? grade
+      : hasPct
+        ? percentageToGWAExact(roundPercent(percentage as number), period)
+        : Number.isFinite(parsedChild)
+          ? parsedChild
+          : null;
+  if (resolvedGrade === null) return React.createElement(React.Fragment, null, children);
+  let tip = formatGrade(resolvedGrade);
+  if (hasPct) {
+    const pct = percentage as number;
+    const whole = roundPercent(pct);
+    const first = typeof raw === 'number' && Number.isFinite(raw) ? raw : pct;
+    const lectureRaw = lecture ? (lecture.midterm * lecture.midtermShare + lecture.final * lecture.finalShare) / 100 : null;
+    const lectureFirst = lectureRaw === null ? '' : `${lecture!.midterm} \u00d7 ${lecture!.midtermShare}% + ${lecture!.final} \u00d7 ${lecture!.finalShare}% = ${lectureRaw === whole ? whole : Number(lectureRaw.toFixed(2))} \u2192 `;
+    tip = lecture
+      ? `${lectureFirst}${lectureRaw === whole ? '' : `${whole} \u2192 `}${formatGrade(resolvedGrade)}`
+      : `${first === whole ? '' : `${first.toFixed(2)} \u2192 `}${whole} \u2192 ${formatGrade(resolvedGrade)}`;
+  }
+  const label =
+    resolvedGrade > 3.0
+      ? 'Failed'
+      : children !== undefined && children !== null && children !== ''
+        ? children
+        : formatGrade(resolvedGrade);
   return React.createElement(
     'span',
     {
@@ -82,12 +125,32 @@ export default function GradeValue({ percentage, children, className, period = '
       tabIndex: 0,
       'aria-describedby': id,
       className: `cursor-help outline-none ${className ?? ''}`,
+      onPointerDown: () => {
+        if (!shown) openedByPointerRef.current = true;
+      },
+      onClick: (event: React.MouseEvent) => {
+        event.stopPropagation();
+        if (openedByPointerRef.current) {
+          openedByPointerRef.current = false;
+          pinnedRef.current = true;
+          setShown(true);
+        } else {
+          const next = !pinnedRef.current;
+          pinnedRef.current = next;
+          setShown(next);
+        }
+      },
       onMouseEnter: () => setShown(true),
-      onMouseLeave: () => setShown(false),
+      onMouseLeave: () => {
+        if (!pinnedRef.current) setShown(false);
+      },
       onFocus: () => setShown(true),
-      onBlur: () => setShown(false),
+      onBlur: () => {
+        pinnedRef.current = false;
+        setShown(false);
+      },
     },
-    children,
+    label,
     React.createElement('span', { id, role: 'tooltip', hidden: true }, tip),
     shown && typeof document !== 'undefined'
       ? createPortal(React.createElement('span', { ref: bubbleRef, 'aria-hidden': true, 'data-grade-tip': '', className: BUBBLE }, tip), document.body)

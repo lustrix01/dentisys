@@ -381,7 +381,7 @@ test.describe('Grade release gates (Backlog 12.12 + 12.13)', () => {
     await expect(dialog).toContainText('Santos, Maria (2 missing)');
     await expect(dialog).toContainText('2 students enter Retention Status:');
     await expect(dialog).toContainText('Dela Cruz, Juan (2024-0011) — 2.8 (Remedial)');
-    await expect(dialog).toContainText('Lopez, Pedro (2024-0014) — 5.0 (Irregular reenrollment)');
+    await expect(dialog).toContainText('Lopez, Pedro (2024-0014) \u2014 5.0 (Failed)');
     await expect(dialog).toContainText('Submitted grades activate Retention Status and notify Remedial students in-app.');
 
     await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
@@ -724,5 +724,114 @@ test.describe('Grade release gates (Backlog 12.12 + 12.13)', () => {
     await page.getByRole('tab', { name: /Midterm Advisory/ }).click();
     await expect(page.getByText(/Waiting for all midterm scores in CLIN401/)).toHaveCount(0);
     await expect(page.getByText('Waiting for all midterm scores in CLIN402 (1 of 3 graded).', { exact: true })).toBeVisible();
+  });
+
+  test('15.9 Faculty and Student Retention Monitoring display adjectival grades, Failed standing, Re-enroll action, and plain rating-number tooltip', async ({ page }) => {
+    const classes = [
+      { ...baseClass41, id: '41', csId: 41, csName: 'CLIN401-A', gradesSubmitted: true, midtermPublished: false, gradeChangeStatus: null },
+    ];
+    const retentionRecords = [
+      {
+        enrollmentId: '910',
+        studentId: '10',
+        studentNumber: '2024-0010',
+        studentName: 'Lopez, Pedro',
+        email: 'pedro@bicol-u.edu.ph',
+        classId: '41',
+        className: 'CLIN401-A',
+        subjectCode: 'CLIN401',
+        percentage: 68,
+        gwa: 5.0,
+        state: 'irregular_reenrollment',
+        remedial: null,
+        schoolYear: '2026-2027',
+        remedialEligible: false,
+        gradesSubmitted: true,
+        hasOpenGradeChange: false,
+        remedialProgression: { stage: 'none', attempts: [], passedAttempt: null, legacyUnclassified: false },
+      },
+    ];
+    await page.route('**/api/faculty/classes', route => route.fulfill(json({ status: 'ok', currentSchoolYear: '2026-2027', classes })));
+    await page.route('**/api/faculty/retention', route => route.fulfill(json({
+      status: 'ok',
+      currentSchoolYear: '2026-2027',
+      retentionThreshold: 2.5,
+      unpublishedMidtermClassCount: 0,
+      unsubmittedFinalClassCount: 0,
+      retention: retentionRecords,
+    })));
+    await page.route('**/api/faculty/students', route => route.fulfill(json([])));
+
+    await signInFaculty(page);
+    await page.goto('/retention');
+
+    const facultyRow = page.getByRole('row').filter({ hasText: '2024-0010' });
+    await expect(facultyRow).toContainText('Failed');
+    await expect(facultyRow).not.toContainText('Irregular reenrollment');
+    await expect(facultyRow).not.toContainText('68.00%');
+    const gradeTrigger = facultyRow.locator('[aria-describedby]').first();
+    await expect(gradeTrigger).toHaveText('Failed', { useInnerText: true });
+    await gradeTrigger.hover();
+    await expect(page.locator('[data-grade-tip]')).toHaveText('68 \u2192 5.0');
+
+    const reenrollBtn = facultyRow.getByRole('button', { name: 'Re-enroll', exact: true });
+    await expect(reenrollBtn).toBeVisible();
+    await reenrollBtn.click();
+    const modal = page.getByRole('dialog');
+    await expect(modal).toContainText('Re-enrollment required outside DentiSYS');
+    await modal.getByRole('button', { name: /Close/i }).click();
+
+    await page.route('**/api/student/dashboard**', route => route.fulfill(json({
+      status: 'ok',
+      currentSchoolYear: '2026-2027',
+      availableSchoolYears: ['2026-2027'],
+      student: { studentId: 301, studentNumber: '2024-0011', name: 'Juan Dela Cruz', status: 'active', yearLevel: 4 },
+      summary: { classCount: 1, gwa: 5.0, attendanceRate: 95, retentionAlerts: 1 },
+      classes: [],
+    })));
+    await page.route('**/api/student/retention', route => route.fulfill(json({
+      status: 'ok',
+      retention: {
+        currentSchoolYear: '2026-2027',
+        atRiskCount: 1,
+        midtermAtRiskCount: 0,
+        hasPendingGrades: false,
+        records: [
+          {
+            enrollmentId: '509',
+            classId: '41',
+            className: 'CLIN401-A',
+            courseId: '101',
+            courseCode: 'CLIN401',
+            courseName: 'Clinical Dentistry I',
+            units: 3,
+            isClinical: true,
+            semester: '1st Semester',
+            schoolYear: '2026-2027',
+            yearLevel: 4,
+            grade: 5.0,
+            percentage: 68,
+            retentionState: 'irregular_reenrollment',
+            gradeComponents: null,
+            remedial: null,
+            dateEnrolled: null,
+            isCurrent: true,
+            isPast: false,
+            midtermEvaluation: null,
+          },
+        ],
+      },
+    })));
+
+    await signInStudent(page);
+    await page.goto('/student/retention');
+    const studentRow = page.getByRole('row').filter({ hasText: 'CLIN401' });
+    await expect(studentRow).toContainText('Failed');
+    await expect(studentRow).not.toContainText('Cleared');
+    await expect(studentRow).not.toContainText('Irregular reenrollment');
+    const studentReenroll = studentRow.getByRole('button', { name: 'Re-enroll', exact: true });
+    await expect(studentReenroll).toBeVisible();
+    await studentReenroll.click();
+    await expect(page.getByRole('dialog')).toContainText('In-person re-enrollment required outside DentiSYS');
   });
 });

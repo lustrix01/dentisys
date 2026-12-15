@@ -298,7 +298,7 @@ export const FacultyExcusedRequestsPanel: React.FC<{
                                       />
                                     )}
                                     <div className="min-w-0">
-                                      <strong className="block font-bold text-slate-800 dark:text-slate-100"><StudentName name={request.studentName} /></strong>
+                                      <strong className="block font-bold text-slate-800 dark:text-slate-100"><StudentName name={request.studentName} studentKey={String(request.studentNumber || request.studentName)} /></strong>
                                       {request.studentNumber && (
                                         <span className="block whitespace-nowrap text-[11px] font-semibold text-clinical-800 dark:text-clinical-300">{request.studentNumber}</span>
                                       )}
@@ -370,7 +370,7 @@ export const FacultyExcusedRequestsPanel: React.FC<{
                                   {request.studentNumber && (
                                     <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{request.studentNumber}</p>
                                   )}
-                                  <h3 className="mt-0.5 break-words text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={request.studentName} /></h3>
+                                  <h3 className="mt-0.5 break-words text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={request.studentName} studentKey={String(request.studentNumber || request.studentName)} /></h3>
                                 </div>
                               </div>
                               <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold ${statusChipTone(request.status)}`}>

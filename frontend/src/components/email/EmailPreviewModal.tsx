@@ -138,7 +138,8 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
 
   const meta = getSubjectAndMeta();
   // 15.2: the recipient's name in the preview is the inline hidden-name bar until Show names.
-  const recipient = <StudentName name={recipientName} inline />;
+  const recipientKey = String(recipientEmail || recipientName);
+  const recipient = <StudentName name={recipientName} inline studentKey={recipientKey} />;
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Email Message Preview" size="lg">
@@ -161,7 +162,7 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-slate-500 dark:text-slate-400 w-14 font-mono uppercase text-[10px]">To:</span>
               <span className="font-semibold text-slate-800 dark:text-slate-100">{recipientCount > 1 ? <>{recipientCount} selected students · preview for {recipient}</> : recipient}</span>
-              {recipientEmail && <span className="text-slate-500 dark:text-slate-400 font-mono text-[10px]">&lt;<StudentEmail email={recipientEmail} />&gt;</span>}
+              {recipientEmail && <span className="text-slate-500 dark:text-slate-400 font-mono text-[10px]">&lt;<StudentEmail email={recipientEmail} studentKey={recipientKey} />&gt;</span>}
             </div>
             {recipientList.length > 0 && (
               <div className="flex min-w-0 items-start gap-2">

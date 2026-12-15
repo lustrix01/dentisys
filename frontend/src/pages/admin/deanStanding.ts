@@ -4,7 +4,7 @@ export const STANDING_LABELS: Record<string, string> = {
   active: 'Good Standing',
   noGrade: 'No grade yet',
   remedial: 'Remedial',
-  irregular_reenrollment: 'Irregular reenrollment',
+  irregular_reenrollment: 'Failed',
   cleared: 'Cleared',
 };
 

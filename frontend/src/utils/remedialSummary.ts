@@ -62,7 +62,7 @@ export function filterRetentionListStudents<T extends { id: string | number }>(
 
 /** Same wording as the Faculty Remedial Record. */
 export function remedialStatusText(row: RemedialSummaryRow): string {
-  if (row.state === 'irregular_reenrollment') return 'Irregular reenrollment';
+  if (row.state === 'irregular_reenrollment') return 'Failed';
   switch (row.progression?.stage) {
     case 'attempt_1_pending': return 'Attempt 1 pending';
     case 'attempt_2_pending': return 'Attempt 2 pending';

@@ -54,7 +54,7 @@ export const gwaToDescription = (gwa: number): string => {
   if (gwa <= 2.5) return 'Satisfactory';
   if (gwa <= 2.75) return 'Fair';
   if (gwa <= 3.0) return 'Passing';
-  return 'Failure';
+  return 'Failed';
 };
 
 /**

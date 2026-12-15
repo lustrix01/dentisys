@@ -114,5 +114,5 @@ test('a lecture-only course is graded as Lecture only, end to end', async ({ pag
   const finalGrade = table.locator('tbody tr').first().locator('td').last().locator('span').first();
   await finalGrade.scrollIntoViewIfNeeded();
   await finalGrade.hover();
-  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('span')].some(s => s.textContent?.trim() === '84% × 30% + 92% × 70% = 89.6% → 90% → 1.9'))).toBe(true);
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('span')].some(s => s.textContent?.trim() === '84 \u00d7 30% + 92 \u00d7 70% = 89.6 \u2192 90 \u2192 1.9'))).toBe(true);
 });

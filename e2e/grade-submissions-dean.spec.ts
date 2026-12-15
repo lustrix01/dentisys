@@ -71,8 +71,10 @@ test('Dean sees the pending badge, expands a request, rejects with a reason of 8
   // Expanding the row shows each changed student and the changed score.
   await page.getByRole('button', { name: 'Show changes for DENT 101 A' }).click();
   await expect(page.getByText('Alex Example')).toBeVisible();
-  await expect(page.getByText('Grade 2.5 → 2')).toBeVisible();
-  await expect(page.getByText('Lab Practical 1: 60 → 85')).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('Grade 2.5 \u2192 2', { useInnerText: true });
+  await page.locator('[aria-describedby]').filter({ hasText: '2.5' }).first().hover();
+  await expect(page.locator('[data-grade-tip]')).toHaveText('2.5');
+  await expect(page.getByText('Lab Practical 1: 60 \u2192 85')).toBeVisible();
   await expect(page.getByText('Attendance 2026-11-03: Absent → Present')).toBeVisible();
 
   // Reject labels the 8-character minimum, keeps the button clickable, validates inline, and clears on edit.

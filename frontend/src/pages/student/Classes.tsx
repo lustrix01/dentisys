@@ -85,7 +85,7 @@ const retentionChip = (cls: StudentAcademicClass): { label: string; className: s
   const state = (cls.retentionState ?? '').trim();
   const key = state.toLowerCase();
   if (key === 'remedial') return { label: 'Remedial', className: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' };
-  if (key === 'irregular_reenrollment') return { label: 'Irregular reenrollment', className: 'bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300' };
+  if (key === 'irregular_reenrollment') return { label: 'Failed', className: 'bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300' };
   if (typeof cls.grade !== 'number') return { label: 'No grade yet', className: grey };
   if (key === 'active') return { label: 'Good Standing', className: green };
   if (key === 'cleared') return { label: 'Cleared', className: green };

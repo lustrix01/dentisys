@@ -36,7 +36,7 @@ test('Status wording follows the Remedial Record', () => {
   assert.equal(status('cleared', { stage: 'cost_recovery_passed' }), 'Passed');
   assert.equal(status('remedial', { stage: 'cost_recovery_required' }), 'Cost recovery required');
   assert.equal(status('remedial', { stage: 'cost_recovery_failed' }), 'Failed cost recovery');
-  assert.equal(status('irregular_reenrollment', { stage: 'cost_recovery_failed' }), 'Irregular reenrollment');
+  assert.equal(status('irregular_reenrollment', { stage: 'cost_recovery_failed' }), 'Failed');
 });
 
 test('columns, values, blanks and last-name order', () => {
@@ -64,7 +64,7 @@ test('columns, values, blanks and last-name order', () => {
   const second = table.rows[1];
   assert.deepEqual(second.slice(0, 5), ['2023-0002', 'REYES, Ana', 'DM 116', 'DMD-3A', 5]);
   assert.ok(second[5] instanceof Date);
-  assert.deepEqual([second[6], second[7], second[9], second[10], second[11], second[12], second[13]], [60, 'Failed', 65.5, 'Failed', 5, 'Failed', 'Irregular reenrollment']);
+  assert.deepEqual([second[6], second[7], second[9], second[10], second[11], second[12], second[13]], [60, 'Failed', 65.5, 'Failed', 5, 'Failed', 'Failed']);
 });
 
 const retentionRecord = (over: Partial<FacultyRetentionRecord>): FacultyRetentionRecord => ({

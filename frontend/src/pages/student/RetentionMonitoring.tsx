@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { AlertCircle, AlertTriangle, Calendar, Clock, CheckCircle2, ChevronDown, ChevronUp, BookOpen, History } from 'lucide-react';
 import { Card } from '../../components/Card';
+import { Modal } from '../../components/Modal';
 import Tabs from '../../components/Tabs';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
@@ -28,7 +29,7 @@ const retentionStateLabel = (state: string | null | undefined): string => {
   switch (state?.toLowerCase()) {
     case 'active': return 'Active';
     case 'remedial': return 'Remedial';
-    case 'irregular_reenrollment': return 'Irregular reenrollment';
+    case 'irregular_reenrollment': return 'Failed';
     case 'cleared': return 'Cleared';
     case 'archived': return 'Archived';
     default: return state || 'State unavailable';
@@ -153,22 +154,11 @@ const GradePill: React.FC<{ grade: number | null; percentage?: number | null }> 
   const isLimit = grade === 2.5;
 
   return (
-    <div className="inline-flex items-center gap-1.5">
-      <span className={`font-mono font-bold text-sm ${
-        isSafe ? 'text-emerald-600 dark:text-emerald-400' : isLimit ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'
-      }`}>
-        <GradeValue percentage={percentage} grade={grade}>{formatGrade(grade)}</GradeValue>
-      </span>
-      <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-        isSafe
-          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-          : isLimit
-            ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-            : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
-      }`}>
-        {isSafe ? 'Passing' : isLimit ? 'Cutoff' : 'Deficient'}
-      </span>
-    </div>
+    <span className={`font-bold text-sm ${
+      isSafe ? 'text-emerald-600 dark:text-emerald-400' : isLimit ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'
+    }`}>
+      <GradeValue percentage={percentage} grade={grade}>{formatGrade(grade)}</GradeValue>
+    </span>
   );
 };
 
@@ -186,6 +176,7 @@ export const RetentionMonitoring: React.FC = () => {
   const [hasPendingGrades, setHasPendingGrades] = useState(true);
   const [courseSort, setCourseSort] = useState<SortState<'none' | 'course'>>({ key: 'none', dir: 'asc' });
   const [activeTab, setActiveTab] = useState<'current' | 'remedials' | 'midterm' | 'past'>('current');
+  const [reenrollCourse, setReenrollCourse] = useState<StudentAcademicClass | null>(null);
   const [loading, setLoading] = useState<boolean>(isAuthoritative);
   const [error, setError] = useState<string | null>(null);
 
@@ -422,27 +413,39 @@ export const RetentionMonitoring: React.FC = () => {
               </div>
             ) : byCourse(currentRecords).map(cls => {
               const isPending = cls.grade === null;
-              const isAtRisk = (cls.retentionState || '').toLowerCase() === 'remedial';
+              const retentionState = (cls.retentionState || '').toLowerCase();
+              const isAtRisk = retentionState === 'remedial';
+              const isFailed = retentionState === 'irregular_reenrollment';
               const hasRemedial = readRemedialProgression(cls).stage !== 'none';
               return (
                 <article key={cls.enrollmentId} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/40">
-                  <h3 className="font-bold text-slate-800 dark:text-slate-100"><span className="font-mono text-blue-600 dark:text-blue-400">{cls.courseCode}</span> · {cls.courseName}</h3>
-                  <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">{[courseKind(cls), `${cls.units} Units`, cls.instructorName || 'Faculty'].filter(Boolean).join(' · ')}</p>
+                  <h3 className="font-bold text-slate-800 dark:text-slate-100"><span className="font-mono text-blue-600 dark:text-blue-400">{cls.courseCode}</span> {'\u00b7'} {cls.courseName}</h3>
+                  <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">{[courseKind(cls), `${cls.units} Units`, cls.instructorName || 'Faculty'].filter(Boolean).join(' \u00b7 ')}</p>
                   <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2">
-                    <div><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Midterm</dt><dd className="mt-0.5 font-semibold">{cls.midtermEvaluation?.complete ? <>{cls.midtermEvaluation.percentage !== null ? `${cls.midtermEvaluation.percentage.toFixed(1)}%` : '—'}{cls.midtermEvaluation.isAtRisk && <span className="ml-1 text-[10px] text-amber-700 dark:text-amber-300">At risk</span>}</> : cls.grade !== null ? <span className="text-slate-400 dark:text-slate-500">—</span> : <span className="italic text-slate-500">Pending</span>}</dd></div>
+                    <div><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Midterm</dt><dd className="mt-0.5 font-semibold">{cls.midtermEvaluation?.complete ? <>{cls.midtermEvaluation.percentage !== null ? `${cls.midtermEvaluation.percentage.toFixed(1)}%` : '\u2014'}{cls.midtermEvaluation.isAtRisk && <span className="ml-1 text-[10px] text-amber-700 dark:text-amber-300">At risk</span>}</> : cls.grade !== null ? <span className="text-slate-400 dark:text-slate-500">{'\u2014'}</span> : <span className="italic text-slate-500">Pending</span>}</dd></div>
                     <div><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Final Grade</dt><dd className="mt-0.5"><GradePill grade={cls.grade} percentage={cls.percentage} /></dd></div>
-                    <div className="col-span-2"><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Standing</dt><dd className="mt-0.5 flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${!isPending && isAtRisk ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : !isPending ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}`}>{isPending ? 'In progress' : isAtRisk ? 'Deficient' : 'Cleared'}</span></dd></div>
+                    <div className="col-span-2"><dt className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Standing</dt><dd className="mt-0.5 flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${!isPending && (isAtRisk || isFailed) ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : !isPending ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}`}>{isPending ? 'In progress' : isFailed ? 'Failed' : isAtRisk ? 'Deficient' : 'Cleared'}</span></dd></div>
                   </dl>
-                  {hasRemedial && (
+                  {(isFailed || hasRemedial) && (
                     <div className="mt-2.5 flex justify-end border-t border-slate-200/70 pt-2 dark:border-slate-800/80">
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('remedials')}
-                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-200/80 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-700 transition-colors hover:border-rose-300 hover:bg-rose-100 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:border-rose-700 dark:hover:bg-rose-950/70 cursor-pointer"
-                      >
-                        <Calendar className="h-3.5 w-3.5 shrink-0" />
-                        <span>View exam</span>
-                      </button>
+                      {isFailed ? (
+                        <button
+                          type="button"
+                          onClick={() => setReenrollCourse(cls)}
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-200/80 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-700 transition-colors hover:border-rose-300 hover:bg-rose-100 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:border-rose-700 dark:hover:bg-rose-950/70 cursor-pointer"
+                        >
+                          <span>Re-enroll</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('remedials')}
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-200/80 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-700 transition-colors hover:border-rose-300 hover:bg-rose-100 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:border-rose-700 dark:hover:bg-rose-950/70 cursor-pointer"
+                        >
+                          <Calendar className="h-3.5 w-3.5 shrink-0" />
+                          <span>View exam</span>
+                        </button>
+                      )}
                     </div>
                   )}
                 </article>
@@ -475,6 +478,7 @@ export const RetentionMonitoring: React.FC = () => {
                     const isPending = cls.grade === null;
                     const retentionState = (cls.retentionState || '').toLowerCase();
                     const isAtRisk = retentionState === 'remedial';
+                    const isFailed = retentionState === 'irregular_reenrollment';
                     const prog = readRemedialProgression(cls);
                     const hasRemedial = prog.stage !== 'none';
 
@@ -520,19 +524,27 @@ export const RetentionMonitoring: React.FC = () => {
                         <td className="py-3.5 px-4 text-center">
                           <div className="flex items-center justify-center gap-2">
                             <span className={`shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                              !isPending && isAtRisk
+                              !isPending && (isAtRisk || isFailed)
                                 ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
                                 : !isPending
                                   ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
                                   : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                             }`}>
-                              {(isPending ? 'In progress' : isAtRisk ? 'Deficient' : 'Cleared')}
+                              {isPending ? 'In progress' : isFailed ? 'Failed' : isAtRisk ? 'Deficient' : 'Cleared'}
                             </span>
                           </div>
                         </td>
 
                         <td className="py-3 px-4 text-right">
-                          {hasRemedial ? (
+                          {isFailed ? (
+                            <button
+                              type="button"
+                              onClick={() => setReenrollCourse(cls)}
+                              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-200/80 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 transition-colors hover:border-rose-300 hover:bg-rose-100 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:border-rose-700 dark:hover:bg-rose-950/70 cursor-pointer"
+                            >
+                              <span>Re-enroll</span>
+                            </button>
+                          ) : hasRemedial ? (
                             <button
                               type="button"
                               onClick={() => setActiveTab('remedials')}
@@ -542,7 +554,7 @@ export const RetentionMonitoring: React.FC = () => {
                               <span>View exam</span>
                             </button>
                           ) : (
-                            <span className="text-slate-400 dark:text-slate-500">—</span>
+                            <span className="text-slate-400 dark:text-slate-500">{'\u2014'}</span>
                           )}
                         </td>
                       </tr>
@@ -831,6 +843,49 @@ export const RetentionMonitoring: React.FC = () => {
             })}
           </div>
         )
+      )}
+
+      {reenrollCourse && (
+        <Modal
+          isOpen={Boolean(reenrollCourse)}
+          onClose={() => setReenrollCourse(null)}
+          title="Course Re-enrollment"
+        >
+          <div className="space-y-4 text-xs">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/60">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-bold text-slate-800 dark:text-slate-100">
+                    <span className="font-mono text-blue-600 dark:text-blue-400 mr-1.5">{reenrollCourse.courseCode}</span>
+                    {reenrollCourse.courseName}
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    {reenrollCourse.className} {'\u00b7'} {reenrollCourse.instructorName || 'Faculty'}
+                  </p>
+                </div>
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-200/60 dark:bg-rose-950/40 dark:text-rose-300">
+                  Failed
+                </span>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+                <div className="rounded-xl bg-white px-3 py-2 dark:bg-slate-950">
+                  <span className="block text-slate-500 dark:text-slate-400">Final Grade</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-100">
+                    {reenrollCourse.grade !== null ? <GradeValue percentage={reenrollCourse.percentage} grade={reenrollCourse.grade}>{formatGrade(reenrollCourse.grade)}</GradeValue> : 'Pending'}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-white px-3 py-2 dark:bg-slate-950">
+                  <span className="block text-slate-500 dark:text-slate-400">Standing</span>
+                  <span className="font-bold text-rose-700 dark:text-rose-300">Failed</span>
+                </div>
+              </div>
+            </div>
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200 space-y-1.5">
+              <p className="font-bold">In-person re-enrollment required outside DentiSYS</p>
+              <p>A Failed (5.0) final course grade is not eligible for remedial exams in DentiSYS. Coordinate with the College of Dental Medicine office to re-enroll in this course in person.</p>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

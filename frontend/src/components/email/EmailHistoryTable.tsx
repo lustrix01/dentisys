@@ -46,8 +46,8 @@ export const EmailHistoryTable: React.FC<EmailHistoryTableProps> = ({
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const isPhone = useIsPhone();
   const visible = filterEmailActions(actions, search, filter ?? 'all');
-  const nameOf = (r: EmailRecipient) => (hideStudentNames ? <StudentName name={r.name} /> : r.name);
-  const emailOf = (r: EmailRecipient) => (hideStudentNames ? <StudentEmail email={r.email} /> : r.email);
+  const nameOf = (r: EmailRecipient) => (hideStudentNames ? <StudentName name={r.name} studentKey={String(r.email || r.name)} /> : r.name);
+  const emailOf = (r: EmailRecipient) => (hideStudentNames ? <StudentEmail email={r.email} studentKey={String(r.email || r.name)} /> : r.email);
   const recipientsOf = (rs: EmailRecipient[]) => (rs.length === 1 ? nameOf(rs[0]) : recipientsLabel(rs));
 
   const tableModifier = color === 'clinical' ? 'data-table-ruled-clinical' : '';

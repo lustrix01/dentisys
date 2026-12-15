@@ -89,10 +89,8 @@ test('Item 2: Student RetentionMonitoring Active Courses has 5 columns, Actions 
   assert.match(src, /<td\s+colSpan=\{5\}>/);
   // Neutral dash when cls.grade !== null and midtermEvaluation is not complete
   assert.match(src, /cls\.grade\s*!==\s*null\s*\?\s*\(\s*<span[^>]*>—<\/span>/);
-  // Desktop Actions cell renders View exam or neutral dash
-  assert.match(src, /<td[^>]*text-right[^>]*>\s*\{hasRemedial\s*\?\s*\([\s\S]*?View exam[\s\S]*?\)\s*:\s*\(\s*<span[^>]*>—<\/span>/);
-  // Mobile card bottom-right actions row
-  assert.match(src, /\{hasRemedial\s*&&\s*\(\s*<div\s+className="[^"]*\bflex justify-end\b[^"]*">[\s\S]*?View exam/);
+  assert.match(src, /<td[^>]*text-right[^>]*>\s*\{isFailed\s*\?\s*\([\s\S]*?Re-enroll[\s\S]*?\)\s*:\s*hasRemedial\s*\?\s*\([\s\S]*?View exam[\s\S]*?\)\s*:\s*\(\s*<span[^>]*>\{'\\u2014'\}<\/span>/);
+  assert.match(src, /\{\(isFailed \|\| hasRemedial\)\s*&&\s*\(\s*<div\s+className="[^"]*\bflex justify-end\b[^"]*">[\s\S]*?Re-enroll[\s\S]*?View exam/);
 });
 
 test('Item 3: AttendanceMonitoring gates Current Session Edit button to scheduled status and locks Edit Session Modal when non-scheduled or 409', () => {

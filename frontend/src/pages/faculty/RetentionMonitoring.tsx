@@ -105,10 +105,10 @@ const listName = (record: FacultyRetentionRecord): string | null => (
 );
 
 /** A Student name drawn through StudentName (hidden until Show names), or the fallback text when there is no name. */
-const nameNode = (name: string | null | undefined, fallback: string | null = null, inline = false): React.ReactNode => (
-  isPersistedText(name) ? <StudentName name={name} inline={inline} /> : fallback
+const nameNode = (name: string | null | undefined, fallback: string | null = null, inline = false, studentKey?: string): React.ReactNode => (
+  isPersistedText(name) ? <StudentName name={name} inline={inline} studentKey={studentKey} /> : fallback
 );
-const listNameNode = (record: FacultyRetentionRecord, fallback: string | null = null): React.ReactNode => nameNode(listName(record), fallback);
+const listNameNode = (record: FacultyRetentionRecord, fallback: string | null = null): React.ReactNode => nameNode(listName(record), fallback, false, String(record.studentId));
 
 const isRecordValue = (value: unknown): value is Record<string, unknown> => (
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -293,7 +293,7 @@ const retentionStateLabel = (state: FacultyRetentionState): string => {
   switch (state) {
     case 'active': return 'Active';
     case 'remedial': return 'Remedial';
-    case 'irregular_reenrollment': return 'Irregular reenrollment';
+    case 'irregular_reenrollment': return 'Failed';
     case 'cleared': return 'Cleared';
     case 'archived': return 'Archived';
     default: return 'Unavailable';
@@ -955,12 +955,24 @@ export const RetentionMonitoring: React.FC = () => {
   };
 
   const renderWatchlistRemedialAction = (record: FacultyRetentionRecord) => {
+    if (record.state === 'irregular_reenrollment') {
+      return (
+        <button
+          type="button"
+          onClick={() => openPolicyProgression(record)}
+          title="View re-enrollment details"
+          className="inline-flex min-w-[92px] items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200/80 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70 text-[11px] font-bold transition-colors cursor-pointer"
+        >
+          <span>Re-enroll</span>
+        </button>
+      );
+    }
     const blocked = remedialWriteBlockedReason(record);
     const disabled = !canScheduleRecord(record) || Boolean(blocked);
     const titleText = blocked
       ?? (!canScheduleRecord(record) ? (record.state === 'archived' ? 'Scheduling unavailable for archived enrollments.' : 'Scheduling unavailable: persisted subject data is missing.') : 'Schedule remedial exam');
     return (
-      <button type="button" onClick={() => openSchedule(record)} disabled={disabled} title={titleText} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-400 disabled:cursor-not-allowed text-white text-[11px] font-bold transition-all shadow-xs"><Plus className="w-3 h-3" /><span>Remedial</span></button>
+      <button type="button" onClick={() => openSchedule(record)} disabled={disabled} title={titleText} className="inline-flex min-w-[92px] items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border border-transparent bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-400 disabled:cursor-not-allowed text-white text-[11px] font-bold transition-all shadow-xs"><Plus className="w-3 h-3" /><span>Remedial</span></button>
     );
   };
 
@@ -1382,7 +1394,6 @@ export const RetentionMonitoring: React.FC = () => {
                         <td className="pl-2 pr-1 py-3 font-bold text-slate-800 dark:text-slate-100 lg:pl-3.5 lg:pr-2 xl:pl-5 xl:pr-4">{listNameNode(record, 'Student name unavailable')}</td>
                         <td className="whitespace-nowrap border-l border-slate-100 px-1 py-3 text-right tabular-nums dark:border-slate-800/80 lg:px-2 xl:px-4">
                           <div className="font-bold text-slate-800 dark:text-slate-100">{isFiniteNumber(record.gwa) ? <GradeValue percentage={record.percentage} grade={record.gwa}>{formatGrade(record.gwa)}</GradeValue> : 'Grade unavailable'}</div>
-                          <span className="block text-[10px] font-normal text-slate-500 dark:text-slate-400">{isFiniteNumber(record.percentage) ? `${record.percentage.toFixed(2)}%` : 'Percentage unavailable'}</span>
                         </td>
                         <td className="whitespace-nowrap border-l border-slate-100 px-1 py-3 font-bold text-clinical-800 dark:border-slate-800/80 dark:text-clinical-300 lg:px-2 xl:px-4">{textOrUnavailable(record.studentNumber, 'Student number unavailable')}</td>
                         <td className="whitespace-nowrap px-1 py-3 font-bold text-clinical-800 dark:text-clinical-300 lg:px-2 xl:px-4">{textOrUnavailable(record.subjectCode, 'Subject code unavailable')}</td>
@@ -1417,7 +1428,6 @@ export const RetentionMonitoring: React.FC = () => {
                         <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Course grade</dt>
                         <dd className="mt-0.5 text-xs font-bold tabular-nums text-slate-800 dark:text-slate-100">
                           {isFiniteNumber(record.gwa) ? <GradeValue percentage={record.percentage} grade={record.gwa}>{formatGrade(record.gwa)}</GradeValue> : 'Grade unavailable'}
-                          <span className="ml-1 text-[11px] font-normal text-slate-500 dark:text-slate-400">{isFiniteNumber(record.percentage) ? `${record.percentage.toFixed(2)}%` : 'Percentage unavailable'}</span>
                         </dd>
                       </div>
                       <div className="min-w-0">
@@ -1784,8 +1794,8 @@ export const RetentionMonitoring: React.FC = () => {
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/60">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="font-bold text-slate-800 dark:text-slate-100">{nameNode(selectedPolicyRecord.studentName, 'Student name unavailable')}</p>
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{textOrUnavailable(selectedPolicyRecord.studentNumber, 'Student number unavailable')} · {textOrUnavailable(selectedPolicyRecord.subjectCode, 'Subject code unavailable')} · {textOrUnavailable(selectedPolicyRecord.className, `Class name unavailable (${selectedPolicyRecord.classId})`)}</p>
+                  <p className="font-bold text-slate-800 dark:text-slate-100">{nameNode(selectedPolicyRecord.studentName, 'Student name unavailable', false, String(selectedPolicyRecord.studentId))}</p>
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{textOrUnavailable(selectedPolicyRecord.studentNumber, 'Student number unavailable')} {'\u00b7'} {textOrUnavailable(selectedPolicyRecord.subjectCode, 'Subject code unavailable')} {'\u00b7'} {textOrUnavailable(selectedPolicyRecord.className, `Class name unavailable (${selectedPolicyRecord.classId})`)}</p>
                 </div>
                 {renderStatusBadge(selectedPolicyRecord.state)}
               </div>
@@ -1794,7 +1804,12 @@ export const RetentionMonitoring: React.FC = () => {
                 <div className="rounded-xl bg-white px-3 py-2 dark:bg-slate-950"><span className="block text-slate-500 dark:text-slate-400">Recorded Score</span><span className="font-bold text-slate-800 dark:text-slate-100">{isFiniteNumber(selectedPolicyRecord.percentage) ? `${selectedPolicyRecord.percentage.toFixed(2)}%` : 'Unavailable'}</span></div>
               </div>
             </div>
-            {selectedPolicyProgression && (
+            {selectedPolicyRecord.state === 'irregular_reenrollment' ? (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200 space-y-1.5">
+                <p className="font-bold">Re-enrollment required outside DentiSYS</p>
+                <p>A Failed (5.0) final course grade is not eligible for remedial attempts in DentiSYS. In-person re-enrollment outside DentiSYS is required.</p>
+              </div>
+            ) : selectedPolicyProgression && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3 rounded-xl border p-3 text-xs border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
                   <div><p className="font-bold text-emerald-800 dark:text-emerald-200">{stageLabel(selectedPolicyProgression.stage)}</p><p className="text-[10px] text-emerald-700/80 dark:text-emerald-300/80">Server-authoritative remedial stage</p></div>

@@ -4141,7 +4141,7 @@ export const GradeComputation: React.FC = () => {
                         return (
                           <div key={student.id} className="px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-slate-50/30 dark:hover:bg-slate-900/10">
                             <div className="min-w-0">
-                              <h4 className="font-bold text-xs text-slate-800 dark:text-slate-200"><StudentName name={sheetName(student)} /></h4>
+                              <h4 className="font-bold text-xs text-slate-800 dark:text-slate-200"><StudentName name={sheetName(student)} studentKey={String(student.id)} /></h4>
                               <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">{student.studentId}</span>
                             </div>
 
@@ -5858,7 +5858,7 @@ export const GradeComputation: React.FC = () => {
                   const isFailed = evalResult.overallGwa === 5.0;
                   const isPending = evalResult.statusText === 'PENDING';
                   const isIncomplete = evalResult.overallGwa === null;
-                  const remarkLabel = isFailed ? 'IRREGULAR REENROLLMENT' : isFailsRetention ? 'FAILS RETENTION' : isPending ? 'PENDING' : isIncomplete ? 'INCOMPLETE' : 'PASS';
+                  const remarkLabel = isFailed ? 'RE-ENROLL' : isFailsRetention ? 'FAILS RETENTION' : isPending ? 'PENDING' : isIncomplete ? 'INCOMPLETE' : 'PASS';
                   const remarkTone = isFailed
                     ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
                     : isFailsRetention
@@ -5888,7 +5888,7 @@ export const GradeComputation: React.FC = () => {
                       && percentageToGWAExact(evalResult.overallPercentage) >= settings.retentionThreshold);
                 const isFailed = Boolean(subj && typeof subj.grade === 'number' && subj.grade === 5.0);
                 const hasGrade = Boolean(subj && typeof subj.grade === 'number' && subj.grade > 0);
-                const remarkLabel = !hasGrade ? 'UNCOMPUTED' : isFailed ? 'IRREGULAR REENROLLMENT' : isFailsRetention ? 'FAILS RETENTION' : 'PASS';
+                const remarkLabel = !hasGrade ? 'UNCOMPUTED' : isFailed ? 'RE-ENROLL' : isFailsRetention ? 'FAILS RETENTION' : 'PASS';
                 const remarkTone = !hasGrade
                   ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                   : isFailed
@@ -5952,7 +5952,7 @@ export const GradeComputation: React.FC = () => {
                         ) : summaryRows.map(({ student, subj, evalResult, remarkLabel, remarkTone, finalGradeNode }) => (
                           <tr key={student.id}>
                             <td className="pl-3.5 pr-2 py-3 xl:pl-5 xl:pr-4">
-                              <div className="font-bold text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} /></div>
+                              <div className="font-bold text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} studentKey={String(student.id)} /></div>
                               <span className="whitespace-nowrap text-[10px] font-bold text-clinical-800 dark:text-clinical-300">{student.studentId}</span>
                             </td>
                             {isPeriodMode ? (
@@ -6028,7 +6028,7 @@ export const GradeComputation: React.FC = () => {
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-700 dark:text-clinical-300">{student.studentId}</p>
-                              <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} /></h3>
+                              <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} studentKey={String(student.id)} /></h3>
                             </div>
                             <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${remarkTone}`}>{remarkLabel}</span>
                           </div>
@@ -6102,7 +6102,7 @@ export const GradeComputation: React.FC = () => {
                     ? `Prior: ${formatGrade(evalResult.historicalGwa)} (Historical)`
                     : '—';
                 const remarksStr = isFailed
-                  ? 'IRREGULAR REENROLLMENT'
+                  ? 'RE-ENROLL'
                   : isFailsRetention
                     ? 'FAILS RETENTION'
                     : isPending
@@ -6143,7 +6143,7 @@ export const GradeComputation: React.FC = () => {
                     && percentageToGWAExact(evalResult.overallPercentage) >= settings.retentionThreshold);
               const isFailed = subj && typeof subj.grade === 'number' && subj.grade === 5.0;
               const hasGrade = subj && typeof subj.grade === 'number' && subj.grade > 0;
-              const remarksStr = !hasGrade ? 'UNCOMPUTED' : isFailed ? 'IRREGULAR REENROLLMENT' : isFailsRetention ? 'FAILS RETENTION' : 'PASS';
+              const remarksStr = !hasGrade ? 'UNCOMPUTED' : isFailed ? 'RE-ENROLL' : isFailsRetention ? 'FAILS RETENTION' : 'PASS';
 
               return (
                 <tr key={student.id}>

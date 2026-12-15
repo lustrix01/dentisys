@@ -132,7 +132,7 @@ test.describe('Admin (Dean) Module E2E Tests', () => {
     const alexSummaryRow = studentTable.getByRole('row').filter({ hasText: '2023-0101' });
     await expect(alexSummaryRow.getByRole('cell').nth(0)).toHaveText('2023-0101');
     await expect(alexSummaryRow.getByRole('cell').nth(2)).toHaveText('CLINIC, "4A" Special');
-    await expect(alexSummaryRow.getByRole('cell').nth(4)).toHaveText('2.3');
+    await expect(alexSummaryRow.getByRole('cell').nth(4)).toHaveText('2.3', { useInnerText: true });
     await expect(alexSummaryRow.getByRole('cell').nth(5)).toContainText('Remedial');
     await expect(studentTable).toContainText('Alex Example');
     await expect(studentTable).not.toContainText('Missing Class Name');
@@ -158,7 +158,7 @@ test.describe('Admin (Dean) Module E2E Tests', () => {
     await expect(retentionTable.getByRole('columnheader', { name: 'Clinic Hrs' })).toHaveCount(0);
     const alexRetentionRow = retentionTable.getByRole('row').filter({ hasText: 'Alex Example' });
     await expect(alexRetentionRow.getByRole('cell').nth(1)).toHaveText('CLINIC, "4A" Special');
-    await expect(alexRetentionRow.getByRole('cell').nth(2)).toHaveText('2.3');
+    await expect(alexRetentionRow.getByRole('cell').nth(2)).toHaveText('2.3', { useInnerText: true });
     await expect(alexRetentionRow.getByRole('cell').nth(3)).toContainText('Remedial');
     await expect(alexRetentionRow.getByRole('cell').nth(4)).toContainText('1 Pending');
     await expect(alexRetentionRow).not.toContainText('18h');

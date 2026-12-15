@@ -1793,7 +1793,7 @@ export const AttendanceMonitoring: React.FC = () => {
                         {/* Column 1: STUDENT DETAILS */}
                         <td className="pl-3.5 pr-2 py-3 xl:pl-5 xl:pr-4">
                           <span className="font-bold text-slate-800 dark:text-slate-100 block text-xs sm:text-sm">
-                            <StudentName name={sheetName({ ...item, name: item.studentName })} />
+                            <StudentName name={sheetName({ ...item, name: item.studentName })} studentKey={String(item.studentId || item.enrollmentId)} />
                           </span>
                           <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                             <span className="whitespace-nowrap font-bold text-clinical-800 dark:text-clinical-300">{item.studentNumber}</span> · Year {item.yearLevel || 1}
@@ -1844,7 +1844,7 @@ export const AttendanceMonitoring: React.FC = () => {
                           {item.studentNumber} · Year {item.yearLevel || 1}
                         </p>
                         <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100 break-words">
-                          <StudentName name={sheetName({ ...item, name: item.studentName })} />
+                          <StudentName name={sheetName({ ...item, name: item.studentName })} studentKey={String(item.studentId || item.enrollmentId)} />
                         </h3>
                       </div>
                       <div className="shrink-0 flex flex-col items-end gap-1" data-testid="attendance-status">

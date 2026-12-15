@@ -34,7 +34,7 @@ const retentionStateLabel = (state: string | null | undefined): string => {
   switch (state?.toLowerCase()) {
     case 'active': return 'Active';
     case 'remedial': return 'Remedial';
-    case 'irregular_reenrollment': return 'Irregular reenrollment';
+    case 'irregular_reenrollment': return 'Failed';
     case 'cleared': return 'Cleared';
     case 'archived': return 'Archived';
     default: return state || 'Good standing';

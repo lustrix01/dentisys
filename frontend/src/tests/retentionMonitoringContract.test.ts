@@ -180,7 +180,7 @@ test('12.12 + 12.13: Student retention surfaces respect published midterm flag a
 
   assert.match(studentPage, /Boolean\(r\.midtermEvaluation\?\.isAtRisk\)\s*&& r\.midtermEvaluation\?\.published !== false\s*&& r\.grade === null/);
   assert.match(studentPage, /r\.midtermEvaluation && r\.midtermEvaluation\.published !== false && !r\.midtermEvaluation\.complete/);
-  assert.match(studentPage, /isPending \? 'In progress' : isAtRisk \? 'Deficient' : 'Cleared'/);
+  assert.match(studentPage, /isPending \? 'In progress' : isFailed \? 'Failed' : isAtRisk \? 'Deficient' : 'Cleared'/);
   assert.match(studentSurfaces, /const noGradeYet = cls\.grade === null;/);
   assert.match(studentSurfaces, /noGradeYet \? 'No grade yet' : retentionStateLabel\(cls\.retentionState\)/);
 });

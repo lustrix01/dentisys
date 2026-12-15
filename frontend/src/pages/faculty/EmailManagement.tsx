@@ -57,8 +57,8 @@ const sortByStudent = <T,>(rows: T[], sort: StudentSort, person: (row: T) => Per
 /** A notice row's Student name as listed: `SURNAME, First Middle Suffix` (UI-001); empty when the record has no name. */
 const noticeName = (row: FacultyRetentionRecord): string => (row.studentName ? sheetName({ ...row, name: row.studentName }) : '');
 /** The listed name and email of a notice row, hidden until Show names (15.2); the fallback text when the record has none. */
-const noticeNameNode = (row: FacultyRetentionRecord): React.ReactNode => (row.studentName ? <StudentName name={noticeName(row)} /> : 'Student name unavailable');
-const noticeEmailNode = (row: FacultyRetentionRecord): React.ReactNode => (row.email ? <StudentEmail email={row.email} /> : 'No valid institutional email on file');
+const noticeNameNode = (row: FacultyRetentionRecord): React.ReactNode => (row.studentName ? <StudentName name={noticeName(row)} studentKey={String(row.studentId || row.enrollmentId)} /> : 'Student name unavailable');
+const noticeEmailNode = (row: FacultyRetentionRecord): React.ReactNode => (row.email ? <StudentEmail email={row.email} studentKey={String(row.studentId || row.enrollmentId)} /> : 'No valid institutional email on file');
 
 const remedialDateLabel = (value?: string | null): string | undefined => {
   if (!value) return undefined;
@@ -872,11 +872,11 @@ export const EmailManagement: React.FC = () => {
                           </td>
 
                           <td className="px-2 py-3 xl:px-4">
-                            <span className="font-bold text-slate-800 dark:text-slate-100 block"><StudentName name={sheetName(student)} /></span>
+                            <span className="font-bold text-slate-800 dark:text-slate-100 block"><StudentName name={sheetName(student)} studentKey={String(student.id)} /></span>
                             <span className="text-[10px] text-slate-500 dark:text-slate-400">
                               <span className="whitespace-nowrap font-bold text-clinical-800 dark:text-clinical-300">{student.studentId}</span>
                               <span> • </span>
-                              <span className="[overflow-wrap:anywhere]"><StudentEmail email={student.email} /></span>
+                              <span className="[overflow-wrap:anywhere]"><StudentEmail email={student.email} studentKey={String(student.id)} /></span>
                             </span>
                             {!isOfficialBicolEmail(student.email) && <span className="mt-1 block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Only @bicol-u.edu.ph addresses can receive invitations.</span>}
                           </td>
@@ -956,7 +956,7 @@ export const EmailManagement: React.FC = () => {
                           />
                           <div className="min-w-0">
                             <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{student.studentId}</p>
-                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} /></h3>
+                            <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} studentKey={String(student.id)} /></h3>
                           </div>
                         </div>
                         <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold min-[480px]:whitespace-nowrap text-right ${statusTone}`}>{statusLabel}</span>
@@ -964,7 +964,7 @@ export const EmailManagement: React.FC = () => {
                       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-slate-50/90 px-2.5 py-2 dark:bg-slate-800/50">
                         <div className="col-span-2 min-w-0">
                           <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Email</dt>
-                          <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200"><StudentEmail email={student.email} /></dd>
+                          <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200"><StudentEmail email={student.email} studentKey={String(student.id)} /></dd>
                           {!isOfficialBicolEmail(student.email) && <p className="mt-1 text-[10px] font-semibold text-rose-600 dark:text-rose-300">Only @bicol-u.edu.ph addresses can receive invitations.</p>}
                         </div>
                         <div className="col-span-2 min-w-0">
@@ -1054,11 +1054,11 @@ export const EmailManagement: React.FC = () => {
                       </td>
 
                       <td className="px-2 py-3 xl:px-4">
-                        <span className="font-bold text-slate-800 dark:text-slate-100 block"><StudentName name={sheetName(student)} /></span>
+                        <span className="font-bold text-slate-800 dark:text-slate-100 block"><StudentName name={sheetName(student)} studentKey={String(student.id)} /></span>
                         <span className="text-[10px] text-slate-500 dark:text-slate-400">
                           <span className="whitespace-nowrap font-bold text-clinical-800 dark:text-clinical-300">{student.studentId}</span>
                           <span> • </span>
-                          <span className="[overflow-wrap:anywhere]"><StudentEmail email={student.email} /></span>
+                          <span className="[overflow-wrap:anywhere]"><StudentEmail email={student.email} studentKey={String(student.id)} /></span>
                         </span>
                       </td>
 
@@ -1113,7 +1113,7 @@ export const EmailManagement: React.FC = () => {
                       />
                       <div className="min-w-0">
                         <p className="whitespace-nowrap text-[11px] font-extrabold tracking-wide text-clinical-800 dark:text-clinical-300">{student.studentId}</p>
-                        <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} /></h3>
+                        <h3 className="mt-0.5 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100"><StudentName name={sheetName(student)} studentKey={String(student.id)} /></h3>
                       </div>
                     </div>
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold min-[480px]:whitespace-nowrap text-right ${roleClass}`}>{roleLabel}</span>
@@ -1121,7 +1121,7 @@ export const EmailManagement: React.FC = () => {
                   <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-slate-50/90 px-2.5 py-2 dark:bg-slate-800/50">
                     <div className="col-span-2 min-w-0">
                       <dt className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">Email</dt>
-                      <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200"><StudentEmail email={student.email} /></dd>
+                      <dd className="mt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-slate-700 dark:text-slate-200"><StudentEmail email={student.email} studentKey={String(student.id)} /></dd>
                       {!isOfficialBicolEmail(student.email) && <p className="mt-1 text-[10px] font-semibold text-rose-600 dark:text-rose-300">Only @bicol-u.edu.ph addresses can receive invitations.</p>}
                     </div>
                     <div className="col-span-2 min-w-0">
@@ -1159,7 +1159,7 @@ export const EmailManagement: React.FC = () => {
                 {secretaryInvs.map(inv => (
                   <div key={inv.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
                     <div>
-                      <span className="font-bold text-slate-800 dark:text-slate-100 block"><StudentName name={invitationName(inv)} /> (<StudentEmail email={inv.email} />)</span>
+                      <span className="font-bold text-slate-800 dark:text-slate-100 block"><StudentName name={invitationName(inv)} studentKey={String(inv.id || inv.email)} /> (<StudentEmail email={inv.email} studentKey={String(inv.id || inv.email)} />)</span>
                       <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">Status: {inv.status.toUpperCase()}</span>
                     </div>
 
@@ -1641,7 +1641,7 @@ export const EmailManagement: React.FC = () => {
             schoolYear={noticePreviewRow?.schoolYear || (selectedSchoolYear !== 'all' ? selectedSchoolYear : currentSchoolYear || '2026-2027')}
             invitationLink={`https://dentisys.bicol-u.edu.ph/activate-student?token=inv_${tokenSnippet}_act`}
             recipientCount={isNoticePreview ? selectedNoticeRows.length : 1}
-            recipientList={isNoticePreview ? selectedNoticeRows.map(row => <><StudentName name={row.studentName || 'Student'} inline /> &lt;<StudentEmail email={row.email} />&gt;</>) : []}
+            recipientList={isNoticePreview ? selectedNoticeRows.map(row => <><StudentName name={row.studentName || 'Student'} inline studentKey={String(row.studentId || row.enrollmentId)} /> &lt;<StudentEmail email={row.email} studentKey={String(row.studentId || row.enrollmentId)} />&gt;</>) : []}
             remedialAttempt={noticePreviewRow?.pendingAttempt?.attemptNumber}
             scheduledDate={remedialDateLabel(noticePreviewRow?.pendingAttempt?.scheduledDate)}
             onSend={isNoticePreview ? () => void handleSendNotices() : undefined}

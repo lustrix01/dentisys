@@ -82,8 +82,8 @@ export const Settings: React.FC = () => {
               <p>
                 <strong className="text-slate-700 dark:text-slate-200">Retention trigger: Grade 2.5.</strong>{" "}
                 A completed final course grade from 2.5 through 4.9 (1.0 is highest) is eligible for
-                remedial attempts in every course. A 5.0 follows the in-person irregular
-                reenrollment path outside DentiSYS.
+                remedial attempts in every course. A 5.0 is marked Failed and requires in-person
+                re-enrollment outside DentiSYS.
               </p>
               <p>
                 <strong className="text-slate-700 dark:text-slate-200">Grade weights</strong> are set
