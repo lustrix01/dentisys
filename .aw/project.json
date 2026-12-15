@@ -1,0 +1,18 @@
+{
+  "commitPolicy": "ask",
+  "prodRefs": [
+    "refs/heads/main",
+    "refs/heads/lumbang_final",
+    "refs/tags/v*"
+  ],
+  "prodCommands": [
+    "promote-prod\\.ps1"
+  ],
+  "protectedFiles": [
+    {
+      "path": "spec.md",
+      "trailer": "Spec-approved"
+    }
+  ],
+  "chainHooksDir": ".githooks"
+}
