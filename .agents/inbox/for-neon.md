@@ -11,8 +11,6 @@ Owner ruling (2026-11-30): Claude never directly edits Neon's rule/skill files (
 
 ## Pending
 
-- **2026-12-07 · source `docs/paper-updates.md` · Owner ruling.** Lesson: since the capstone defense (2026-12-03), every `feat`, `fix`, `refactor`, `perf` or migration commit adds its row to `docs/paper-updates.md` in the same commit (item, commits, status, what changed for users, paper parts to check; "None" with a reason when nothing changes for the paper). At a promote, the Done move sets the row's Status to "On production <date>" (`docs/release-guide.md` "After a promote"). Evidence: the Owner asked that all post-defense changes be documented so the defended paper can be updated later. Caveats: temporary, until the Owner says the paper is updated (then the file moves to `docs/archive/` and the rule is removed); workflow and docs-only commits need no row; a Neon batch brief should name the row its build adds.
-
 ## Verified rejects (do not re-propose)
 
 | ID | Date | Lesson | Verification proof |

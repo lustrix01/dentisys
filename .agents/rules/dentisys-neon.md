@@ -44,6 +44,7 @@ Three setups share one engine (`agy-handoff.ps1` + `/swarm` + `agy-handoff-guard
 - **Visible UI change**: load `dentisys-ui-demo` skill before committing; real-app screenshots only, never hand-written HTML/CSS mockups.
 - **Feature / behavior change**: load `dentisys-feature` skill. In a hand-off run the brief is the agreed contract (Claude and the Owner settled it, `/grill-me` included); do not reopen it.
 - **Session wrap-up / high context**: load `dentisys-handoff` skill.
+- **Post-defense paper updates (temporary):** every `feat`, `fix`, `refactor`, `perf`, or migration commit adds its row to `docs/paper-updates.md` in the same commit ("None" with reason when unaffected; workflow and docs-only commits exempt); at promote, the Done move sets Status to "On production <date>" (`docs/release-guide.md`); batch briefs name the row added.
 
 ## Gates, encoding, and logs
 - **Windows sandbox retry signatures:** Read-only `git`, `node`, `npm`, `npx`, `php`, and `python` run inside the sandbox; if `pwsh` fails with MSIX `The file cannot be accessed by the system`, `docker` fails on `~/.docker/config.json: Access is denied`, `git add`/`git commit` fails on `.git/index.lock: Permission denied`, or a local Vite capture script times out binding `127.0.0.1`, treat it as a Windows AppContainer sandbox limit and retry that command with `BypassSandbox: true` (keeping identical `toolSummary`). In Windows PowerShell 5.1, always quote `'HEAD^{tree}'` so braces are not parsed as a script block.
