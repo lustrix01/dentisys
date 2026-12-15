@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const commitMsg = join(root, '.githooks', 'check-commit-msg.mjs');
+const installHooks = join(root, '.githooks', 'install.mjs');
 const guard = join(root, '.claude', 'hooks', 'guard-no-verify.mjs');
 // Never inherit GIT_DIR / GIT_INDEX_FILE etc.: run from inside a hook, they would point git at the real repo.
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
@@ -187,5 +188,94 @@ test('pre-commit hook blocks encoding issues, trailing whitespace, and conflict 
     assert.match(`${run.stdout}\n${run.stderr}`, /UTF-8 BOM/);
   } finally {
     rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('install.mjs guards active agent-workflow hooksPath and sets .githooks otherwise', () => {
+  const sandbox = mkdtempSync(join(tmpdir(), 'dentisys-install-'));
+  const globalConfig = join(sandbox, 'gitconfig');
+  writeFileSync(globalConfig, '');
+  const isoEnv = { ...env, GIT_CONFIG_GLOBAL: globalConfig, GIT_CONFIG_NOSYSTEM: '1' };
+  const initRepo = (name) => {
+    const dir = join(sandbox, name);
+    mkdirSync(dir, { recursive: true });
+    execFileSync('git', ['init', '-q'], { cwd: dir, stdio: 'pipe', env: isoEnv });
+    return dir;
+  };
+  const getHooksPath = (dir) => execFileSync('git', ['config', '--local', '--get', 'core.hooksPath'], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: isoEnv,
+  }).trim();
+  const runInstall = (dir) => spawnSync(process.execPath, [installHooks], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: isoEnv,
+  });
+
+  try {
+    const awHooks = join(sandbox, 'aw-hooks');
+    mkdirSync(awHooks, { recursive: true });
+    writeFileSync(join(awHooks, 'dispatch.mjs'), 'export {};\n');
+
+    const staleHooks = join(sandbox, 'stale-hooks');
+    mkdirSync(staleHooks, { recursive: true });
+
+    const freshNoAw = initRepo('fresh-no-aw');
+    let res = runInstall(freshNoAw);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(getHooksPath(freshNoAw), '.githooks');
+
+    const freshWithAw = initRepo('fresh-with-aw');
+    mkdirSync(join(freshWithAw, '.aw'), { recursive: true });
+    writeFileSync(join(freshWithAw, '.aw', 'project.json'), JSON.stringify({ chainHooksDir: '.githooks' }));
+    res = runInstall(freshWithAw);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(getHooksPath(freshWithAw), '.githooks');
+
+    const awInit = initRepo('aw-init');
+    mkdirSync(join(awInit, '.aw'), { recursive: true });
+    writeFileSync(join(awInit, '.aw', 'project.json'), JSON.stringify({ chainHooksDir: '.githooks' }));
+    execFileSync('git', ['config', '--local', 'core.hooksPath', awHooks], { cwd: awInit, stdio: 'pipe', env: isoEnv });
+    res = runInstall(awInit);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(getHooksPath(awInit), awHooks);
+
+    const staleRepo = initRepo('stale-hooks-path');
+    mkdirSync(join(staleRepo, '.aw'), { recursive: true });
+    writeFileSync(join(staleRepo, '.aw', 'project.json'), JSON.stringify({ chainHooksDir: '.githooks' }));
+    execFileSync('git', ['config', '--local', 'core.hooksPath', staleHooks], { cwd: staleRepo, stdio: 'pipe', env: isoEnv });
+    res = runInstall(staleRepo);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(getHooksPath(staleRepo), '.githooks');
+
+    const missingProject = initRepo('missing-project');
+    execFileSync('git', ['config', '--local', 'core.hooksPath', awHooks], { cwd: missingProject, stdio: 'pipe', env: isoEnv });
+    res = runInstall(missingProject);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(getHooksPath(missingProject), '.githooks');
+
+    const otherChain = initRepo('other-chain');
+    mkdirSync(join(otherChain, '.aw'), { recursive: true });
+    writeFileSync(join(otherChain, '.aw', 'project.json'), JSON.stringify({ chainHooksDir: '.other' }));
+    execFileSync('git', ['config', '--local', 'core.hooksPath', awHooks], { cwd: otherChain, stdio: 'pipe', env: isoEnv });
+    res = runInstall(otherChain);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(getHooksPath(otherChain), '.githooks');
+
+    const invalidProject = initRepo('invalid-project');
+    mkdirSync(join(invalidProject, '.aw'), { recursive: true });
+    writeFileSync(join(invalidProject, '.aw', 'project.json'), '{not-json');
+    execFileSync('git', ['config', '--local', 'core.hooksPath', awHooks], { cwd: invalidProject, stdio: 'pipe', env: isoEnv });
+    res = runInstall(invalidProject);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(getHooksPath(invalidProject), '.githooks');
+
+    const nonGit = join(sandbox, 'non-git');
+    mkdirSync(nonGit, { recursive: true });
+    res = runInstall(nonGit);
+    assert.equal(res.status, 0, res.stderr);
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true });
   }
 });
