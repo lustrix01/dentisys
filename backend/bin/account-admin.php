@@ -2,18 +2,6 @@
 
 declare(strict_types=1);
 
-/*
- * Account administration for the system administrator (docs/contracts/roles.md section 7). Not an app feature:
- * the Superadmin account is created, its email moved and its 2FA reset (lockout) only here, on the server. Every command prints what it will do,
- * asks "Type YES to continue", runs in one transaction and audits as System with the reason.
- *
- * Usage (inside the web container):
- *   docker compose exec web php /var/www/html/backend/bin/account-admin.php create-superadmin [--skip-if-exists] --email <e> --first <f> --last <l> [--prefix <p> --middle <m> --suffix <s>] --reason "..."
- *   docker compose exec web php /var/www/html/backend/bin/account-admin.php reset-superadmin-2fa --reason "..."
- *   docker compose exec web php /var/www/html/backend/bin/account-admin.php move-email --to <new email> --reason "..."
- *   docker compose exec web php /var/www/html/backend/bin/account-admin.php unretire-email <email> --reason "..."
- */
-
 require __DIR__ . '/../app/bootstrap.php';
 require_once __DIR__ . '/../controllers/StudentAuthController.php';
 require_once __DIR__ . '/../controllers/SuperadminController.php';

@@ -20,7 +20,7 @@ front, uploads a bundle, and then runs unattended on the server:
 3. **Deploy** — Docker, the GHCR images, PostgreSQL with all migrations,
    `WEB_REPLICAS` web + `FRONTEND_REPLICAS` frontend (3 + 3 by default) and 1
    biometric container behind Traefik with Let's Encrypt HTTPS, Watchtower,
-   nightly backups, the first Dean invitation, and the Superadmin invitation
+   nightly backups, the first Dean invitation, and the Associate Dean invitation
    (optional on the demo).
 4. **Verify** — PASS/FAIL checks; then, if Ubuntu needs it, one reboot and a
    second verification pass.
@@ -90,7 +90,7 @@ Answer the questions (press Enter to accept a value in brackets):
 | GHCR username / token | The image owner (e.g. `Light505`) and the `read:packages` token |
 | Gmail address / App Password | The sender account; the App Password may contain spaces |
 | First Dean name / email | Must use an allowed domain; receives the first invitation |
-| Superadmin name / email | Required on production; leave email blank on the demo to skip (the demo test seed brings its own Superadmin). Must use an allowed domain and differ from the First Dean email |
+| Associate Dean name / email | Required on production; leave email blank on the demo to skip (the demo test seed brings its own Associate Dean). Must use an allowed domain and differ from the First Dean email |
 | pgAdmin email / password | Login for the tunnel-only pgAdmin |
 | Allowed domains, Google client ID, Student sign-in, biometrics | Defaults come from your local `.env` |
 
@@ -188,5 +188,5 @@ Later releases: `git checkout <approved sha>`, then `pwsh -NoProfile -ExecutionP
 | Face enrollment: "requires an active academic term" | The Student's class term has no dates | Dean → Settings → Academic terms → set the dates |
 | Certificate not issued | Port 80 closed or DNS not pointing at the IP | Open 80 in any cloud firewall; check the A record; rerun |
 | `Gmail refused this address and App Password` at the prompt | Wrong Gmail address, a regular account password instead of an App Password, or 2-Step Verification is off | Check the Gmail address and generate a 16-character App Password (2-Step Verification required), then re-enter them (up to 3 attempts) |
-| `WARNING: this web image cannot create the Superadmin at setup` | The published web image predates `--skip-if-exists` in `account-admin.php`, so setup left Associate Dean creation for later | After the next image update, run the `sudo docker exec -it -u www-data dentisys-web-1 php /var/www/html/backend/bin/account-admin.php create-associate-dean ...` (or `create-superadmin` / `bootstrap-leadership`) command printed in the warning |
+| `WARNING: this web image cannot create the Associate Dean at setup` | The published web image predates `--skip-if-exists` in `account-admin.php`, so setup left Associate Dean creation for later | After the next image update, run the `sudo docker exec -it -u www-data dentisys-web-1 php /var/www/html/backend/bin/account-admin.php create-associate-dean ...` (or `create-superadmin` / `bootstrap-leadership`) command printed in the warning |
 | `First Dean invitation failed` / SMTP failure during setup | The server could not send the First Dean invitation with the configured `SMTP_USER` / `SMTP_PASS` | Fix without a new setup: edit `SMTP_USER` and `SMTP_PASS` in `/opt/dentisys/.env` on the server, then rerun the same `provision-vps.ps1` command (it continues the existing setup) |

@@ -100,9 +100,9 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\demo-test.ps1 -Prod
 
 It reads `~\.dentisys\prod-test.env` (yours only: `PROD_BASE_URL` and an email and password for each role's test account), signs in as each role, and checks the audit chain over SSH with your `prod.env` settings. Claude has no access to either file.
 
-### A site without a Superadmin
+### A site without an Associate Dean
 
-New servers create the Superadmin during setup (`provision-vps.ps1`), so this manual step is only for an existing site without a Superadmin (spec SYS-001, README B5a). When a release brings the Superadmin role (migration `068_superadmin_role.sql`) to an existing site that has no Superadmin yet, the Dean loses the setup and account pages at once, so create the Superadmin right after the new version runs:
+New servers create the Associate Dean during setup (`provision-vps.ps1`), so this manual step is only for an existing site without an Associate Dean (spec SYS-001, README B5a). When a release brings the Associate Dean role (migration `068_superadmin_role.sql`) to an existing site that has no Associate Dean yet, the Dean loses the setup and account pages at once, so create the Associate Dean right after the new version runs:
 
 - Demo: Claude, right after step 5, runs `account-admin.php create-associate-dean` (or `bootstrap-leadership`, with `create-superadmin` kept as an alias) in the demo's web container through `.\scripts\demo-vps.ps1 run` (pipe `YES` to it), with the demo Associate Dean address from `~/.dentisys/demo.env`.
 - Production: the Owner, right after step 9, runs the same command on the production server with the college's Associate Dean address. The link goes to that address; the Associate Dean sets the password and, at the first sign-in (at `/login`), sets up 2FA.
@@ -153,8 +153,8 @@ Then install Docker Desktop, Node.js and Git, clone the repository, and run `npm
 
 ## Setting up a new server
 
-- **Production:** see "Production VPS" in [deploy-from-scratch.md](deploy-from-scratch.md). Promote the images first, then run `provision-vps.ps1 -Production` (it prompts for and creates the Superadmin at setup), then create `~\.dentisys\prod.env`.
-- **Demo:** `provision-vps.ps1` as in [deploy-from-scratch.md](deploy-from-scratch.md), using the bot's read token at the GHCR prompt (GHCR username stays `Light505`) and leaving `Superadmin email` blank (the demo seed brings its own test Superadmin). Then:
+- **Production:** see "Production VPS" in [deploy-from-scratch.md](deploy-from-scratch.md). Promote the images first, then run `provision-vps.ps1 -Production` (it prompts for and creates the Associate Dean at setup), then create `~\.dentisys\prod.env`.
+- **Demo:** `provision-vps.ps1` as in [deploy-from-scratch.md](deploy-from-scratch.md), using the bot's read token at the GHCR prompt (GHCR username stays `Light505`) and leaving `Associate Dean email` blank (the demo seed brings its own test Associate Dean). Then:
   1. Fill in `DEMO_SSH_*` in `~\.dentisys\demo.env`. Leave the `DEMO_*_EMAIL` and `DEMO_*_PASSWORD` lines empty.
   2. The Owner runs this once and types the sudo password. It gives `devops` password-free sudo on the **demo VPS only**:
      ```powershell

@@ -111,15 +111,15 @@ if [[ "$mode" != verify && ! -f "$env_file" ]]; then
     for key in SUPERADMIN_FIRST_NAME SUPERADMIN_LAST_NAME; do
       [[ -n "${input[$key]:-}" && "${input[$key]}" != *replace_with_* ]] || fail "Missing fresh configuration: $key."
     done
-    [[ "${input[SUPERADMIN_EMAIL]}" == *@* ]] || fail 'Superadmin email must use an allowed domain.'
+    [[ "${input[SUPERADMIN_EMAIL]}" == *@* ]] || fail 'Associate Dean email must use an allowed domain.'
     superadmin_domain="${input[SUPERADMIN_EMAIL]##*@}"
     superadmin_allowed=false
     for email_domain in "${domains[@]}"; do
       email_domain="${email_domain//[[:space:]]/}"
       [[ "${email_domain,,}" != "${superadmin_domain,,}" ]] || superadmin_allowed=true
     done
-    [[ "$superadmin_allowed" == true ]] || fail 'Superadmin email must use an allowed domain.'
-    [[ "${input[SUPERADMIN_EMAIL],,}" != "${input[FIRST_DEAN_EMAIL],,}" ]] || fail 'Superadmin email must differ from First Dean email.'
+    [[ "$superadmin_allowed" == true ]] || fail 'Associate Dean email must use an allowed domain.'
+    [[ "${input[SUPERADMIN_EMAIL],,}" != "${input[FIRST_DEAN_EMAIL],,}" ]] || fail 'Associate Dean email must differ from First Dean email.'
   fi
 fi
 export DEBIAN_FRONTEND=noninteractive APT_LISTCHANGES_FRONTEND=none NEEDRESTART_MODE=a

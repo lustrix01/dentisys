@@ -46,7 +46,7 @@ before enrollment (or after expiry/revocation) and records `consent_status =
 `409 biometric_enrollment_in_progress`. `DELETE /api/student/biometric/profile`
 and `DELETE /api/student/biometrics` return `409 revocation_approval_required`;
 enrolled Students submit a revocation request via `POST
-/api/student/biometrics/revoke-request` for Superadmin approval, which revokes
+/api/student/biometrics/revoke-request` for Associate Dean approval, which revokes
 the sidecar reference before clearing the database metadata.
 
 `POST /api/student/biometric/liveness/challenge` accepts JSON:

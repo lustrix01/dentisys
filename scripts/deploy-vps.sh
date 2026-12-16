@@ -221,20 +221,20 @@ SUPERADMIN_FIRST_NAME="${SUPERADMIN_FIRST_NAME//\\\'/\'}"
 SUPERADMIN_LAST_NAME="$(env_value SUPERADMIN_LAST_NAME)"
 SUPERADMIN_LAST_NAME="${SUPERADMIN_LAST_NAME//\\\'/\'}"
 if [[ -n "${SUPERADMIN_EMAIL//[[:space:]]/}" ]]; then
-  superadmin_manual_cmd="sudo docker exec -it -u www-data dentisys-web-1 php /var/www/html/backend/bin/account-admin.php create-superadmin --email $(shell_quote "$SUPERADMIN_EMAIL") --first $(shell_quote "$SUPERADMIN_FIRST_NAME") --last $(shell_quote "$SUPERADMIN_LAST_NAME") --reason 'Created at server setup'"
+  superadmin_manual_cmd="sudo docker exec -it -u www-data dentisys-web-1 php /var/www/html/backend/bin/account-admin.php create-associate-dean --email $(shell_quote "$SUPERADMIN_EMAIL") --first $(shell_quote "$SUPERADMIN_FIRST_NAME") --last $(shell_quote "$SUPERADMIN_LAST_NAME") --reason 'Created at server setup'"
   if compose exec -T --interactive=false -u www-data web grep -Fq -- 'skip-if-exists' /var/www/html/backend/bin/account-admin.php 2>/dev/null; then
-    compose exec -T -u www-data web php /var/www/html/backend/bin/account-admin.php create-superadmin --skip-if-exists --email "$SUPERADMIN_EMAIL" --first "$SUPERADMIN_FIRST_NAME" --last "$SUPERADMIN_LAST_NAME" --reason 'Created at server setup' <<< 'YES' || {
+    compose exec -T -u www-data web php /var/www/html/backend/bin/account-admin.php create-associate-dean --skip-if-exists --email "$SUPERADMIN_EMAIL" --first "$SUPERADMIN_FIRST_NAME" --last "$SUPERADMIN_LAST_NAME" --reason 'Created at server setup' <<< 'YES' || {
       if [[ "$non_interactive" == true ]]; then
-        fail 'Superadmin invitation failed; check SUPERADMIN_* and SMTP configuration and rerun.'
+        fail 'Associate Dean invitation failed; check SUPERADMIN_* and SMTP configuration and rerun.'
       else
-        echo "WARNING: Superadmin invitation did not finish; run: $superadmin_manual_cmd" >&2
+        echo "WARNING: Associate Dean invitation did not finish; run: $superadmin_manual_cmd" >&2
       fi
     }
   else
-    echo "WARNING: this web image cannot create the Superadmin at setup; after the next image update run: $superadmin_manual_cmd" >&2
+    echo "WARNING: this web image cannot create the Associate Dean at setup; after the next image update run: $superadmin_manual_cmd" >&2
   fi
 else
-  echo 'SKIP: Superadmin setup skipped (SUPERADMIN_EMAIL is blank).'
+  echo 'SKIP: Associate Dean setup skipped (SUPERADMIN_EMAIL is blank).'
 fi
 compose exec -T --interactive=false -u www-data web php /var/www/html/backend/bin/expire-biometrics.php || echo 'WARNING: Biometric expiry sweep did not finish.' >&2
 
