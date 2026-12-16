@@ -77,7 +77,7 @@ import { ContactPage } from './pages/landing/ContactPage';
 function RoleDashboard() {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role === 'superadmin') return <Navigate to="/superadmin/overview" replace />;
+  if (user.role === 'superadmin') return <Navigate to="/associate-dean/overview" replace />;
   if (user.role === 'admin') return <DeanDashboard />;
   if (user.role === 'secretary') {
     const joinReturn = peekJoinReturn(); // CLS-004: back to the join link opened before sign-in
@@ -212,7 +212,6 @@ function App() {
 
             {/* Primary SSO Login & Dev Password Login */}
             <Route path="/login" element={<SsoLogin />} />
-            <Route path="/superadmin/sign-in" element={<SsoLogin superadmin />} />
             <Route path="/login/dev" element={<Navigate to="/login" replace />} />
             <Route path="/dev-login" element={<Navigate to="/login" replace />} />
             <Route path="/2fa/verify" element={<MfaVerify />} />
@@ -269,13 +268,12 @@ function App() {
                   <Route path="/student/profile" element={<StudentProfileRoute />} />
                 </Route>
 
-                {/* DS19: old Dean setup links open the Superadmin page; the /superadmin guard sends a Dean home. */}
                 <Route element={<ProtectedRoute allowedRoles={['admin', 'superadmin']} />}>
-                  <Route path="/admin/terms" element={<Navigate to="/superadmin/terms" replace />} />
-                  <Route path="/admin/rooms" element={<Navigate to="/superadmin/rooms" replace />} />
-                  <Route path="/admin/classes" element={<Navigate to="/superadmin/classes" replace />} />
-                  <Route path="/admin/course-catalog" element={<Navigate to="/superadmin/course-catalog" replace />} />
-                  <Route path="/admin/academic-terms" element={<Navigate to="/superadmin/terms" replace />} />
+                  <Route path="/admin/terms" element={<Navigate to="/associate-dean/terms" replace />} />
+                  <Route path="/admin/rooms" element={<Navigate to="/associate-dean/rooms" replace />} />
+                  <Route path="/admin/classes" element={<Navigate to="/associate-dean/classes" replace />} />
+                  <Route path="/admin/course-catalog" element={<Navigate to="/associate-dean/course-catalog" replace />} />
+                  <Route path="/admin/academic-terms" element={<Navigate to="/associate-dean/terms" replace />} />
                 </Route>
 
                 <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
@@ -294,19 +292,19 @@ function App() {
                 </Route>
 
                 <Route element={<ProtectedRoute allowedRoles={['superadmin']} />}>
-                  <Route path="/superadmin" element={<Navigate to="/superadmin/overview" replace />} />
-                  <Route path="/superadmin/overview" element={<SuperadminOverview />} />
-                  <Route path="/superadmin/people" element={<PeopleAndAccounts />} />
-                  <Route path="/superadmin/classes" element={<Classes />} />
-                  <Route path="/superadmin/grade-submissions" element={<GradeSubmissions />} />
-                  <Route path="/superadmin/course-catalog" element={<CourseCatalog />} />
-                  <Route path="/superadmin/terms" element={<AcademicTerms />} />
-                  <Route path="/superadmin/rooms" element={<Rooms />} />
-                  <Route path="/superadmin/face-enrolments" element={<FaceEnrolmentFlags />} />
-                  <Route path="/superadmin/face-flags" element={<Navigate to="/superadmin/face-enrolments" replace />} />
-                  <Route path="/superadmin/audit-trail" element={<SuperadminAuditTrail />} />
-                  <Route path="/superadmin/profile" element={<DeanProfile />} />
-                  <Route path="/superadmin/settings" element={<DeanSettings />} />
+                  <Route path="/associate-dean" element={<Navigate to="/associate-dean/overview" replace />} />
+                  <Route path="/associate-dean/overview" element={<SuperadminOverview />} />
+                  <Route path="/associate-dean/people" element={<PeopleAndAccounts />} />
+                  <Route path="/associate-dean/classes" element={<Classes />} />
+                  <Route path="/associate-dean/grade-submissions" element={<GradeSubmissions />} />
+                  <Route path="/associate-dean/course-catalog" element={<CourseCatalog />} />
+                  <Route path="/associate-dean/terms" element={<AcademicTerms />} />
+                  <Route path="/associate-dean/rooms" element={<Rooms />} />
+                  <Route path="/associate-dean/face-enrolments" element={<FaceEnrolmentFlags />} />
+                  <Route path="/associate-dean/face-flags" element={<Navigate to="/associate-dean/face-enrolments" replace />} />
+                  <Route path="/associate-dean/audit-trail" element={<SuperadminAuditTrail />} />
+                  <Route path="/associate-dean/profile" element={<DeanProfile />} />
+                  <Route path="/associate-dean/settings" element={<DeanSettings />} />
                 </Route>
 
                 <Route element={<ProtectedRoute allowedRoles={['secretary']} />}>

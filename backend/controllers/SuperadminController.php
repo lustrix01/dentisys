@@ -1605,3 +1605,195 @@ function handle_admin_face_revoke_request_decision(string $action): void
         safe_error_response('Unable to update the face revocation request.', 500);
     }
 }
+
+function associate_dean_handover_state(PDO $pdo): array
+{
+    $row = $pdo->query("SELECT user_id, display_name, login_email, status FROM user_accounts WHERE role = 'superadmin' ORDER BY (status = 'Active') DESC, user_id ASC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+    $associateDean = $row === false ? null : [
+        'userId' => (int) $row['user_id'],
+        'name' => (string) $row['display_name'],
+        'email' => (string) $row['login_email'],
+        'status' => $row['status'] === 'Active' ? 'active' : ($row['status'] === 'Disabled' ? 'deactivated' : 'invited'),
+    ];
+    $candidates = $pdo->query("SELECT ua.user_id, ua.display_name,
+            COALESCE(pi.first_name, ua.first_name) AS first_name, COALESCE(pi.middle_name, ua.middle_name) AS middle_name,
+            COALESCE(pi.last_name, ua.last_name) AS last_name, COALESCE(pi.name_suffix, ua.name_suffix) AS name_suffix
+        FROM user_accounts ua LEFT JOIN person_identities pi ON pi.person_id = ua.person_id
+        WHERE ua.role = 'faculty' AND ua.status = 'Active'
+        ORDER BY LOWER(COALESCE(NULLIF(BTRIM(COALESCE(pi.last_name, ua.last_name)), ''), ua.display_name)),
+                 LOWER(COALESCE(NULLIF(BTRIM(COALESCE(pi.first_name, ua.first_name)), ''), ua.display_name)),
+                 LOWER(COALESCE(BTRIM(COALESCE(pi.middle_name, ua.middle_name)), '')), ua.user_id")->fetchAll(PDO::FETCH_ASSOC);
+    $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
+    $terms = academic_terms_read($pdo);
+    $termInProgress = false;
+    $activeTermLabel = null;
+    foreach ($terms as $t) {
+        if ($t['start_date'] <= $today && $t['end_date'] >= $today) {
+            $termInProgress = true;
+            $activeTermLabel = "{$t['school_year']} {$t['semester']} ({$t['start_date']} to {$t['end_date']})";
+            break;
+        }
+    }
+    return [
+        'associateDean' => $associateDean,
+        'candidates' => array_map(static function (array $f): array {
+            $split = trim((string) ($f['last_name'] ?? '')) !== '';
+            return [
+                'userId' => (int) $f['user_id'],
+                'name' => (string) $f['display_name'],
+                'firstName' => $split ? $f['first_name'] : null,
+                'middleName' => $split ? $f['middle_name'] : null,
+                'lastName' => $split ? $f['last_name'] : null,
+                'suffix' => $split ? $f['name_suffix'] : null,
+            ];
+        }, $candidates),
+        'termInProgress' => $termInProgress,
+        'activeTermLabel' => $activeTermLabel,
+    ];
+}
+
+function associate_dean_handover_blocker(PDO $pdo, array $target): ?SuperadminConflict
+{
+    $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
+    $terms = academic_terms_read($pdo);
+    foreach ($terms as $t) {
+        if ($t['start_date'] <= $today && $t['end_date'] >= $today) {
+            return new SuperadminConflict('term_in_progress', "A term is in progress ({$t['school_year']} {$t['semester']}, {$t['start_date']} to {$t['end_date']}). Hand over the Associate Dean role between terms.");
+        }
+    }
+    $stmt = $pdo->prepare('SELECT cs_id, cs_name, school_year, semester, term_start_date, term_end_date FROM class_sections WHERE instructor_user_id = ? AND archived_at IS NULL ORDER BY cs_name');
+    $stmt->execute([(int) $target['user_id']]);
+    $current = academic_current_school_year($pdo);
+    $blocking = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $class) {
+        $end = academic_resolve_class_term_dates($class, $terms)['endDate'];
+        if ($end === null ? strcmp((string) $class['school_year'], $current) >= 0 : (string) $end >= $today) {
+            $blocking[] = ['csId' => (int) $class['cs_id'], 'label' => $class['cs_name']];
+        }
+    }
+    if ($blocking === []) return null;
+    $n = count($blocking);
+    return new SuperadminConflict(
+        'faculty_has_active_classes',
+        $target['display_name'] . ' teaches ' . $n . ($n === 1 ? ' class' : ' classes') . ' whose term has not ended. Reassign or archive them first.',
+        ['classes' => $blocking]
+    );
+}
+
+function associate_dean_handover_perform(PDO $pdo, array $config, array $actor, array $data): array
+{
+    $errors = [];
+    $choice = (string) ($data['oldAssociateDean'] ?? '');
+    if (!in_array($choice, ['faculty', 'deactivate'], true)) {
+        $errors[] = ['field' => 'oldAssociateDean', 'message' => 'Choose what happens to the current Associate Dean.'];
+    }
+    $reason = '';
+    try {
+        $reason = validate_required_string($data, 'reason', 8, 240);
+    } catch (ValidationException $e) {
+        $errors[] = $e->getErrors()[0];
+    }
+    if ($errors !== []) throw new ValidationException($errors);
+
+    $stmt = $pdo->prepare("SELECT user_id, login_email, display_name FROM user_accounts WHERE user_id = ? AND role = 'faculty' AND status = 'Active' FOR UPDATE");
+    $stmt->execute([(int) ($data['toUserId'] ?? 0)]);
+    $target = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($target === false) {
+        throw new SuperadminConflict('not_active_faculty', 'Only an active Faculty member can become Associate Dean.', [], 422);
+    }
+    $currentRows = $pdo->query("SELECT user_id, login_email, display_name FROM user_accounts WHERE role = 'superadmin' AND status = 'Active' FOR UPDATE")->fetchAll(PDO::FETCH_ASSOC);
+    if (count($currentRows) !== 1) {
+        throw new SuperadminConflict('associate_dean_unavailable', 'Expected exactly one active Associate Dean account.');
+    }
+    $outgoing = $currentRows[0];
+    $blocker = associate_dean_handover_blocker($pdo, $target);
+    if ($blocker !== null) throw $blocker;
+
+    $pdo->prepare("UPDATE user_accounts SET role = 'faculty', title = 'Faculty', status = ?, disabled_at = " . ($choice === 'deactivate' ? 'CURRENT_TIMESTAMP(6)' : 'NULL') . ', updated_at = CURRENT_TIMESTAMP(6) WHERE user_id = ?')
+        ->execute([$choice === 'deactivate' ? 'Disabled' : 'Active', $outgoing['user_id']]);
+    $pdo->prepare("UPDATE user_accounts SET role = 'superadmin', title = 'Associate Dean', updated_at = CURRENT_TIMESTAMP(6) WHERE user_id = ?")
+        ->execute([$target['user_id']]);
+
+    $revokeDevices = $pdo->prepare("UPDATE mfa_trusted_devices SET revoked_at = now(), revoked_reason = 'associate_dean_handover' WHERE user_id = ? AND revoked_at IS NULL");
+    foreach ([(int) $target['user_id'], (int) $outgoing['user_id']] as $uid) {
+        $revokeDevices->execute([$uid]);
+        people_end_sessions($pdo, $uid, 'Associate Dean role handed over');
+    }
+
+    audit_record_action(
+        $pdo, $config, $actor, 'people', 'associate_dean_handover', 'user_account', (string) $target['user_id'],
+        "Associate Dean role handed over from {$outgoing['display_name']} to {$target['display_name']}; the outgoing Associate Dean " . ($choice === 'faculty' ? 'is Faculty again.' : 'was deactivated.'),
+        ['before' => ['Associate Dean' => $outgoing['display_name']], 'after' => ['Associate Dean' => $target['display_name'], 'Outgoing Associate Dean' => $choice === 'faculty' ? 'Faculty' : 'Deactivated'], 'reason' => $reason]
+    );
+
+    $subject = 'The DentiSYS Associate Dean role changed';
+    $outbox = $pdo->prepare("INSERT INTO email_outbox (sender_user_id, recipient_email, recipient_name, subject, email_type, message_body, status, operation_uuid, action_uuid)
+        VALUES (?, ?, ?, ?, 'Account', ?, 'Pending', ?, ?) RETURNING email_id");
+    $mails = [];
+    foreach ([
+        [$target, ["You are now the Associate Dean of DentiSYS ({$reason})."]],
+        [$outgoing, ['You are no longer the Associate Dean of DentiSYS' . ($choice === 'faculty' ? '; your account is a Faculty account again.' : ' and your account was deactivated.')]],
+    ] as [$person, $lines]) {
+        $body = email_associate_dean_handover_html((string) $person['display_name'], $lines);
+        $outbox->execute([$actor['user_id'] ?? null, (string) $person['login_email'], (string) $person['display_name'], $subject, $body, uuid_v4_string(), uuid_v4_string()]);
+        $mails[] = [(int) $outbox->fetchColumn(), (string) $person['login_email'], $body];
+    }
+
+    return [
+        'message' => "Associate Dean role handed over to {$target['display_name']}.",
+        'associateDean' => [
+            'userId' => (int) $target['user_id'],
+            'name' => (string) $target['display_name'],
+            'email' => (string) $target['login_email'],
+            'status' => 'active',
+        ],
+        'afterCommit' => static function () use ($pdo, $config, $mails, $subject): void {
+            foreach ($mails as [$emailId, $email, $body]) {
+                try {
+                    if (!student_invitation_outbox_send($pdo, $config, $emailId, $email, $subject, $body)) {
+                        error_log('Associate Dean handover: a notice email was not delivered.');
+                    }
+                } catch (Throwable $e) {
+                    error_log('Associate Dean handover mail error: ' . sanitize_for_log($e));
+                }
+            }
+        },
+    ];
+}
+
+function handle_admin_associate_dean(): void
+{
+    $pdo = null;
+    try {
+        $config = app_config();
+        $pdo = create_pdo($config);
+        $actor = admin_verify_auth($pdo, $config, ['admin']);
+        if (request_method() === 'GET') {
+            json_response(['status' => 'ok'] + associate_dean_handover_state($pdo));
+            return;
+        }
+        $body = request_body();
+        if (!$body['has_body'] || !is_array($body['data'])) {
+            safe_error_response('Request body required.', 400);
+            return;
+        }
+        $pdo->beginTransaction();
+        $result = associate_dean_handover_perform($pdo, $config, $actor, $body['data']);
+        $pdo->commit();
+        $afterCommit = $result['afterCommit'] ?? null;
+        unset($result['afterCommit']);
+        if ($afterCommit !== null) {
+            $afterCommit();
+        }
+        json_response(['status' => 'ok'] + $result);
+    } catch (ValidationException $e) {
+        if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
+        validation_error_response($e->getErrors());
+    } catch (SuperadminConflict $e) {
+        superadmin_conflict_response($pdo, $e);
+    } catch (Throwable $e) {
+        if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
+        error_log('Admin associate dean handover error: ' . sanitize_for_log($e));
+        safe_error_response('Unable to complete Associate Dean handover.', 500);
+    }
+}

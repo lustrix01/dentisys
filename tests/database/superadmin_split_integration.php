@@ -378,7 +378,7 @@ $spTokenInsert->execute();
 expect_true($spInspectStatus === 200 && ($spInspect['invitation']['email'] ?? '') === $spNewEmail, 'DS10: the Superadmin invitation can be inspected');
 [$spActivateStatus, $spActivate] = integration_http_json('/api/auth/faculty/activate', '', ['token' => $spKnownToken, 'password' => $spPass]);
 expect_same(200, $spActivateStatus, 'DS10: accepting the invitation sets the password');
-expect_same('/superadmin/sign-in', $spActivate['sign_in_path'] ?? null, '12.8: accepting the Superadmin invitation answers sign_in_path /superadmin/sign-in');
+expect_same('/login', $spActivate['sign_in_path'] ?? null, 'A2: accepting the Associate Dean invitation answers sign_in_path /login');
 expect_same(['superadmin', 'Active'], [$spRole($spNewId), $spOne('SELECT status FROM user_accounts WHERE user_id = ?', [$spNewId])], 'DS10: the account stays a Superadmin and becomes Active');
 expect_true(password_verify($spPass, (string) $spOne('SELECT password_hash FROM user_accounts WHERE user_id = ?', [$spNewId])), 'DS10: the password the person typed is the stored one');
 expect_same(400, integration_http_json('/api/auth/faculty/activate', '', ['token' => $spKnownToken, 'password' => 'Another1!Passw0rd'])[0], 'DS10: a used invitation cannot be accepted again');
@@ -444,51 +444,21 @@ expect_true($spChallengeStatus === 200 && ($spChallenge['type'] ?? '') === 'two_
 [$spVerifyStatus, $spVerify] = integration_http_json('/api/auth/mfa/verify', (string) $spChallenge['two_factor_challenge_token'], ['code' => $spTotp($spSecret)]);
 expect_true($spVerifyStatus === 200 && is_string($spVerify['access_token'] ?? null) && $spGet('/api/admin/overview', (string) $spVerify['access_token'])[0] === 200, 'DS11: the code opens the session');
 
-// 12.8: the Superadmin signs in on /superadmin/sign-in only; every other role signs in on /login only. A wrong page answers and counts like a wrong password.
-$spPageAudit = static fn(string $like): int => $spCount("SELECT COUNT(*) FROM audit_events WHERE action_code = 'login_failed' AND description LIKE ?", [$like]);
-$spWrongPageRows = static fn(string $email): int => $spPageAudit("%{$email}: wrong sign-in page.");
-[$spPageStatus, $spPageBody] = $spLogin($spNewEmail, $spPass);
-expect_true($spPageStatus === 401 && ($spPageBody['message'] ?? '') === 'Invalid credentials.', '12.8: the Superadmin on /login is refused as 401 "Invalid credentials."');
-expect_true(!array_key_exists('access_token', $spPageBody) && !array_key_exists('two_factor_challenge_token', $spPageBody) && !array_key_exists('two_factor_setup_token', $spPageBody), '12.8: the refusal carries no token and no 2FA step');
-expect_same(1, $spWrongPageRows($spNewEmail), '12.8: the Superadmin on /login writes one login_failed audit row ending "wrong sign-in page."');
 $spForgetStep($spNewId);
-expect_same('two_factor_required', $spLogin($spNewEmail, $spPass, true)[1]['type'] ?? null, '12.8: the Superadmin on /superadmin/sign-in reaches the 2FA step as before');
-[$spPageStatus, $spPageBody] = $spLogin($spEmailOf($spF2), $saPass, true);
-expect_true($spPageStatus === 401 && ($spPageBody['message'] ?? '') === 'Invalid credentials.', '12.8: Faculty on /superadmin/sign-in is refused as 401 "Invalid credentials."');
-expect_same(1, $spWrongPageRows($spEmailOf($spF2)), '12.8: Faculty on the Superadmin page writes one "wrong sign-in page." audit row');
-expect_same(200, $spLogin($spEmailOf($spF2), $saPass)[0], '12.8: the same Faculty account still signs in on /login');
+[$spSharedStatus, $spSharedBody] = $spLogin($spNewEmail, $spPass);
+expect_true($spSharedStatus === 200 && ($spSharedBody['type'] ?? null) === 'two_factor_required', 'A2: the Associate Dean signs in cleanly on shared /login without sign_in_page and reaches 2FA');
+expect_same(200, $spLogin($spEmailOf($spF2), $saPass)[0], 'A2: Faculty signs in on shared /login');
 foreach ([['Dean', $spDeanEmail, $demoPasswords['admin@bicol-u.edu.ph']], ['Secretary', $spEmailOf($spSecretaryUser), $saPass]] as [$spRoleName, $spRoleEmail, $spRolePass]) {
-    expect_same(401, $spLogin($spRoleEmail, $spRolePass, true)[0], "12.8: the {$spRoleName} on /superadmin/sign-in is refused");
-    expect_same(200, $spLogin($spRoleEmail, $spRolePass)[0], "12.8: the {$spRoleName} still signs in on /login");
+    expect_same(200, $spLogin($spRoleEmail, $spRolePass)[0], "A2: the {$spRoleName} signs in on shared /login");
 }
-// A wrong password on the wrong page is the ordinary wrong-password path (no "wrong sign-in page" row).
-$spBefore = $spWrongPageRows($spEmailOf($spF2));
-expect_same(401, $spLogin($spEmailOf($spF2), 'Wrong1!Passw0rd', true)[0], '12.8: a wrong password on the wrong page is refused');
-expect_same($spBefore, $spWrongPageRows($spEmailOf($spF2)), '12.8: a wrong password on the wrong page is audited as a wrong password, not as the wrong page');
-// The page check comes before the status check: a deactivated account with the right password gets 401, not 403.
-expect_same(401, $spLogin($spEmailOf($spOff), $saPass, true)[0], '12.8: a deactivated Faculty account on the Superadmin page is 401');
-expect_same(403, $spLogin($spEmailOf($spOff), $saPass)[0], '12.8: the deactivated account on /login keeps its normal 403');
-// A bad value is a 400 and counts nowhere.
-foreach (['login', 'Superadmin', '', 'admin'] as $spBadPage) {
-    [$spBadStatus, $spBad] = integration_http_json('/api/auth/login', '', ['email' => $spNewEmail, 'password' => $spPass, 'sign_in_page' => $spBadPage]);
-    expect_true($spBadStatus === 400 && $spField($spBad, 'sign_in_page'), '12.8: sign_in_page ' . json_encode($spBadPage) . ' is a 400 on sign_in_page');
-}
-expect_same(400, integration_http_json('/api/auth/login', '', ['email' => $spNewEmail, 'password' => $spPass, 'sign_in_page' => null])[0], '12.8: sign_in_page null is a 400');
-expect_same(400, integration_http_json('/api/auth/google', '', ['credential' => 'x', 'sign_in_page' => 'login'])[0], '12.8: Google sign-in with a bad sign_in_page is a 400');
-// Wrong-page refusals count toward the per-email lock: the sixth try is blocked even on the right page with the right password.
-$spLockId = $saAccount("sp-lock-{$spTag}@bicol-u.edu.ph", 'faculty', "Sp Lock {$spTag}");
-$spLockEmail = $spEmailOf($spLockId);
-for ($spTry = 1; $spTry <= 5; $spTry++) { // like a wrong password, the fifth failure is the one that starts the lock
-    expect_same($spTry < 5 ? 401 : 429, $spLogin($spLockEmail, $saPass, true)[0], "12.8: wrong-page try {$spTry} of 5 is " . ($spTry < 5 ? '401' : '429 (the lock starts)'));
-}
-expect_same(5, $spWrongPageRows($spLockEmail), '12.8: each of the five wrong-page tries is audited');
-expect_same(429, $spLogin($spLockEmail, $saPass)[0], '12.8: five wrong-page refusals lock the email: the sixth try on the right page is blocked');
+expect_same(403, $spLogin($spEmailOf($spOff), $saPass)[0], 'A2: deactivated account on /login keeps its normal 403');
+[$spAliasCode, $spAliasOut] = $mvRun(['create-associate-dean', '--skip-if-exists', '--email', "sp-alias-{$spTag}@bicol-u.edu.ph", '--first', 'Alias', '--last', "Admin{$spLetters}", '--reason', 'CLI alias check'], "YES\n");
+expect_true($spAliasCode === 0 && str_contains($spAliasOut, 'Associate Dean already exists; nothing to do.'), 'A2: create-associate-dean --skip-if-exists exits 0 when Associate Dean exists');
 
-// 12.8: reset-confirm answers the sign-in page of the account's role.
 $spResetRaw = bin2hex(random_bytes(16));
 $pdo->prepare("INSERT INTO security_tokens (purpose, user_id, secret_hash, issued_at, expires_at) VALUES ('password_reset', ?, ?, CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6) + INTERVAL '1 hour')")->execute([$spNewId, hash('sha256', $spResetRaw)]);
 [$spResetStatus, $spResetBody] = integration_http_json('/api/auth/password/reset-confirm', '', ['token' => $spResetRaw, 'password' => 'Superadm1n!Reset2']);
-expect_true($spResetStatus === 200 && ($spResetBody['sign_in_path'] ?? null) === '/superadmin/sign-in', '12.8: the Superadmin password reset answers sign_in_path /superadmin/sign-in');
+expect_true($spResetStatus === 200 && ($spResetBody['sign_in_path'] ?? null) === '/login', 'A2: the Associate Dean password reset answers sign_in_path /login');
 $pdo->prepare('UPDATE user_accounts SET password_hash = ? WHERE user_id = ?')->execute([password_hash_user_password($spPass), $spNewId]); // the later checks use $spPass
 $spFacultyResetRaw = bin2hex(random_bytes(16));
 $pdo->prepare("INSERT INTO security_tokens (purpose, user_id, secret_hash, issued_at, expires_at) VALUES ('password_reset', ?, ?, CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6) + INTERVAL '1 hour')")->execute([$spF3, hash('sha256', $spFacultyResetRaw)]);
@@ -533,3 +503,28 @@ $pdo->exec("UPDATE user_accounts SET role = 'superadmin' WHERE user_id = {$spOri
 expect_same([$spOrig], array_map('intval', array_column($spRows("SELECT user_id FROM user_accounts WHERE role = 'superadmin'"), 'user_id')), 'Cleanup: the original Superadmin is the one Superadmin again');
 $superAccessToken = $superSession();
 expect_same(200, $spGet('/api/admin/overview')[0], 'Cleanup: the Superadmin session works again for the rest of the suite');
+
+[$adGetStatus, $adGetBody] = integration_http_get_json('/api/admin/associate-dean', $adminAccessToken);
+expect_true($adGetStatus === 200 && (int) ($adGetBody['associateDean']['userId'] ?? 0) === $spOrig && is_array($adGetBody['candidates'] ?? null), 'A3: Dean reads GET /api/admin/associate-dean');
+expect_same(403, integration_http_get_json('/api/admin/associate-dean', $superAccessToken)[0], 'A3: Associate Dean is refused on GET /api/admin/associate-dean');
+expect_same(403, integration_http_json('/api/admin/associate-dean/handover', $superAccessToken, ['toUserId' => $spF3, 'oldAssociateDean' => 'faculty', 'reason' => 'Unauthorized handover attempt'])[0], 'A3: Associate Dean is refused on POST /api/admin/associate-dean/handover');
+$adTermRows = $pdo->query("SELECT id, start_date, end_date FROM academic_terms WHERE CURRENT_DATE BETWEEN start_date AND end_date ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+if ($adTermRows !== []) {
+    [$adMidStatus, $adMidBody] = integration_http_json('/api/admin/associate-dean/handover', $adminAccessToken, ['toUserId' => $spF3, 'oldAssociateDean' => 'faculty', 'reason' => 'Mid-term Associate Dean handover']);
+    expect_true($adMidStatus === 409 && ($adMidBody['code'] ?? '') === 'term_in_progress', 'A3: Associate Dean handover is refused while a term is in progress');
+    foreach ($adTermRows as $adTermRow) {
+        $pdo->prepare("UPDATE academic_terms SET start_date = CURRENT_DATE - INTERVAL '60 days', end_date = CURRENT_DATE - INTERVAL '1 day' WHERE id = ?")->execute([(int) $adTermRow['id']]);
+    }
+}
+$adTargetId = $saAccount("ad-target-{$spTag}@bicol-u.edu.ph", 'faculty', "Ad Target {$spTag}");
+[$adHandoverStatus, $adHandoverBody] = integration_http_json('/api/admin/associate-dean/handover', $adminAccessToken, ['toUserId' => $adTargetId, 'oldAssociateDean' => 'faculty', 'reason' => 'Scheduled Associate Dean transition']);
+expect_true($adHandoverStatus === 200 && ($adHandoverBody['status'] ?? '') === 'ok', 'A3: Dean hands over Associate Dean role to eligible active Faculty between terms');
+expect_same('superadmin', $spRole($adTargetId), 'A3: target Faculty becomes superadmin');
+expect_same('faculty', $spRole($spOrig), 'A3: outgoing Associate Dean returns to faculty');
+expect_true($spCount("SELECT COUNT(*) FROM audit_events WHERE action_code = 'associate_dean_handover' AND target_id = ?", [(string) $adTargetId]) >= 1, 'A3: associate_dean_handover is audited');
+$pdo->exec("UPDATE user_accounts SET role = 'faculty', status = 'Disabled', disabled_at = CURRENT_TIMESTAMP(6) WHERE user_id = {$adTargetId}");
+$pdo->exec("UPDATE user_accounts SET role = 'superadmin', status = 'Active' WHERE user_id = {$spOrig}");
+foreach ($adTermRows as $adTermRow) {
+    $pdo->prepare('UPDATE academic_terms SET start_date = ?, end_date = ? WHERE id = ?')->execute([$adTermRow['start_date'], $adTermRow['end_date'], (int) $adTermRow['id']]);
+}
+$superAccessToken = $superSession();

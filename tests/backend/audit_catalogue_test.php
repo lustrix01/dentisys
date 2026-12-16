@@ -42,7 +42,7 @@ $contractCodes = [
     'cost_recovery_recorded', 'watchlist_unlock', 'midterm_advisory_email_sent', 'remedial_notice_email_sent', 'biometric_consent_granted', 'biometric_consent_revoked',
     'biometric_enrollment_started', 'biometric_enrollment_succeeded', 'biometric_enrollment_failed',
     'biometric_enrollment_revoked', 'biometric_enrollment_revoked_by_dean', 'biometric_enrollment_revoked_inactive',
-    'biometric_enrollment_expired', 'biometric_verification_failed', 'development_mock_student_session_created',
+    'biometric_enrollment_expired', 'biometric_verification_failed', 'development_mock_student_session_created', 'associate_dean_handover',
 ];
 $missing = array_values(array_filter($contractCodes, static fn(string $c): bool => !isset(audit_catalogue()[$c])));
 assert_audit_catalogue($missing === [], 'Every contract code is in the catalogue' . ($missing ? ': ' . implode(', ', $missing) : ''));

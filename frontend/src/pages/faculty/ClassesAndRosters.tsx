@@ -671,27 +671,8 @@ export const ClassesAndRosters: React.FC = () => {
       return;
     }
 
-    if (!editBlock.trim()) {
-      setEditError('Enter a section / block.');
-      return;
-    }
-
-
-    const codeChanged = editCourseCode.trim().toLowerCase() !== (editingClass.courseCode || '').trim().toLowerCase();
-    const semesterChanged = editSemester !== canonicalSemester(editingClass.semester);
-    const newCatalogCode = codeChanged && editCodeIsNew;
     const includesLecture = editComponents !== 'lab';
     const includesLab = editComponents !== 'lecture';
-    const lectureUnits = includesLecture ? parseUnitsInput(editLectureUnits) : null;
-    const labUnits = includesLab ? parseUnitsInput(editLabUnits) : null;
-    if (!editUnitsLocked && ((includesLecture && lectureUnits === null) || (includesLab && labUnits === null))) {
-      setEditError('Enter the units for each selected component (lecture and/or laboratory).');
-      return;
-    }
-    const unitsChanged = !editUnitsLocked && (
-      lectureUnits !== ((editingClass.lectureUnits ?? 0) > 0 ? editingClass.lectureUnits : null)
-      || labUnits !== ((editingClass.labUnits ?? 0) > 0 ? editingClass.labUnits : null)
-    );
 
     const editSlots: ClassSessionSlot[] = [
       ...(includesLecture ? [{ id: 'edit-lecture', type: 'Lecture' as const, room: editLecRoom, days: editLecDays, startTime: editLecStartTime, endTime: editLecEndTime, dayTimes: editLecDayTimes }] : []),
@@ -708,24 +689,9 @@ export const ClassesAndRosters: React.FC = () => {
     try {
       const res = await updateFacultyClassApi({
         csId: parsedCsId,
-        // Course and semester are sent only when changed: they are locked
-        // once scores or grades exist.
-        courseCode: codeChanged ? editCourseCode.trim() : undefined,
-        courseName: editCourseName.trim() || undefined,
-        // The stored name is kept unless the course code or block changed.
-        csName: codeChanged || editBlock.trim() !== (editingClass.block || '').trim()
-          ? `${editCourseCode.trim()}-${editBlock.trim()}`
-          : undefined,
-        block: editBlock.trim(),
-        yearLevel: editYearLevel,
-        semester: semesterChanged ? editSemester : undefined,
-        // A component the class no longer has loses its schedule.
-        ...(scheduleChanged ? {
-          lecRoom: includesLecture ? (formatted.lecRoom || undefined) : '',
-          labRoom: includesLab ? (formatted.labRoom || undefined) : '',
-          meetings: formatted.meetings,
-        } : {}),
-        ...(newCatalogCode || unitsChanged ? { lectureUnits, labUnits } : {}),
+        lecRoom: includesLecture ? (formatted.lecRoom || '') : '',
+        labRoom: includesLab ? (formatted.labRoom || '') : '',
+        meetings: formatted.meetings,
         confirmOverlap: confirmOverlap || undefined,
         confirmAutoSessions: confirmAutoSessions || undefined,
       });
@@ -733,11 +699,11 @@ export const ClassesAndRosters: React.FC = () => {
       setAutoChange(null);
 
       if (res && (res.status === 'ok' || res.status === 'success')) {
-        showFeedback(`Class ${editCourseCode} (${editBlock.trim()}) updated successfully!`, 'success');
+        showFeedback(`Schedule and rooms for ${editingClass.courseCode} (${editingClass.block || editingClass.csName}) updated successfully!`, 'success');
         setEditingClass(null);
         await fetchData();
       } else {
-        setEditError(res?.message || 'Failed to update class section.');
+        setEditError(res?.message || 'Failed to update class schedule.');
       }
     } catch (err: any) {
       const found = overlapsFrom(err, 'CLASS_SESSION_OVERLAP');
@@ -1043,7 +1009,7 @@ const handleSendAllStudentInvites = async () => {
           : null;
                 const archivedClass = historicalClass;
                 const reason = cls.archiveReason ?? (historicalClass ? 'finished' : null);
-                const canRestore = Boolean(cls.archiveReason) && !cls.isHistorical && cls.isCurrentSchoolYear !== false;
+                const canRestore = cls.archiveReason === 'finished' && !cls.isHistorical && cls.isCurrentSchoolYear !== false;
                 const archivedDate = cls.archivedAt ? new Date(cls.archivedAt.replace(' ', 'T')) : null;
                 const archivedDateLabel = archivedDate && !Number.isNaN(archivedDate.getTime()) ? formatShortDate(cls.archivedAt?.slice(0, 10)) : (cls.archivedAt ?? '');
                 const reasonLabel = reason === 'cancelled' ? 'Cancelled' : reason === 'mistake' ? 'Created by mistake' : 'Finished';
@@ -1056,7 +1022,7 @@ const handleSendAllStudentInvites = async () => {
                     disabled={historicalClass}
                     aria-label="Edit"
                     className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-100 text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-200 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
-                    title={archivedClass ? 'Archived classes are view-only.' : historicalClass ? 'Past school-year classes are view-only.' : 'Edit class section details'}
+                    title={archivedClass ? 'Archived classes are view-only.' : historicalClass ? 'Past school-year classes are view-only.' : 'Edit schedule and rooms'}
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
@@ -1367,39 +1333,24 @@ const handleSendAllStudentInvites = async () => {
         <Modal isOpen={Boolean(archiveTarget)} onClose={() => setArchiveTarget(null)} title="Archive Class Section">
           <form onSubmit={handleArchiveSubmit} className="space-y-4 text-xs">
             <p className="text-slate-600 dark:text-slate-300">{archiveTarget.courseCode} ({archiveTarget.block}) · {archiveTarget.courseName} · {studentsLabel(archiveTarget.enrolledCount)}</p>
-            <p className="text-slate-500 dark:text-slate-400">Choose why you are archiving this class.</p>
-            {archiveRemedialOnly && (
-              <div className="rounded-xl border p-3 text-xs border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-                A Student in this class has a pending remedial, so it can only be archived as finished.
-              </div>
-            )}
-            {([
-              { key: 'finished', label: 'Finished', text: 'The class is done. Students keep seeing it and their grades under past classes. Remedial and cost recovery results can still be recorded.' },
-              { key: 'cancelled', label: 'Cancelled', text: `The class will not continue. It is hidden from Students and the Class Secretary. The ${studentsLabel(archiveTarget.enrolledCount).replace(' ', ' enrolled ')} are notified.` },
-              { key: 'mistake', label: 'Created by mistake', text: 'The class should not exist. It is hidden from Students and the Class Secretary. No one is notified.' },
-            ] as const).map(option => {
-              const off = archiveRemedialOnly && option.key !== 'finished';
-              return (
-                <label
-                  key={option.key}
-                  className={`flex gap-2.5 items-start p-3 rounded-xl border cursor-pointer ${archiveReasonChoice === option.key ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40' : 'border-slate-200 dark:border-slate-700'} ${off ? 'opacity-45 cursor-not-allowed' : ''}`}
-                >
-                  <input
-                    type="radio"
-                    name="archive-reason"
-                    value={option.key}
-                    checked={archiveReasonChoice === option.key}
-                    disabled={off}
-                    onChange={() => setArchiveReasonChoice(option.key)}
-                    className="mt-0.5 accent-emerald-600"
-                  />
-                  <span>
-                    <span className="block font-bold text-slate-700 dark:text-slate-200">{option.label}</span>
-                    <span className="text-slate-500 dark:text-slate-400">{option.text}</span>
-                  </span>
-                </label>
-              );
-            })}
+            <p className="text-slate-500 dark:text-slate-400">Archive this class once final grades have been submitted.</p>
+            <label className="flex gap-2.5 items-start p-3 rounded-xl border border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 cursor-pointer">
+              <input
+                type="radio"
+                name="archive-reason"
+                value="finished"
+                checked={archiveReasonChoice === 'finished'}
+                onChange={() => setArchiveReasonChoice('finished')}
+                className="mt-0.5 accent-emerald-600"
+              />
+              <span>
+                <span className="block font-bold text-slate-700 dark:text-slate-200">Finished</span>
+                <span className="text-slate-500 dark:text-slate-400">The class is done. Students keep seeing it and their grades under past classes. Remedial and cost recovery results can still be recorded.</span>
+              </span>
+            </label>
+            <p className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-3 text-xs text-slate-600 dark:text-slate-300">
+              Need to cancel a class or mark it created by mistake? Contact the Associate Dean.
+            </p>
             <div>
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Also happens</div>
               <ul className="list-disc pl-4 text-slate-600 dark:text-slate-300 space-y-1">
@@ -1974,154 +1925,21 @@ const handleSendAllStudentInvites = async () => {
             setEditingClass(null);
             setEditError(null);
           }}
-          title="Edit Class Section Details"
+          title="Edit Schedule & Rooms"
         >
           <form onSubmit={handleUpdateClass} className="space-y-4 text-xs">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Course Code *</label>
-                <input
-                  type="text"
-                  required
-                  list="course-catalog-codes-edit" maxLength={50}
-                  readOnly={editTermLocked}
-                  value={editCourseCode}
-                  onChange={(e) => {
-                    const code = e.target.value.toUpperCase();
-                    setEditCourseCode(code);
-                    const found = courses.find(c => c.courseCode.toLowerCase() === code.trim().toLowerCase());
-                    const foundComponents = found ? componentsFromUnits(found.lectureUnits, found.labUnits) : null;
-                    if (found && foundComponents) {
-                      setEditComponents(foundComponents);
-                      setEditLectureUnits(String(found.lectureUnits ?? 0));
-                      setEditLabUnits(String(found.labUnits ?? 0));
-                    }
-                  }}
-                  placeholder="e.g. 201"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium read-only:opacity-60"
-                />
-                <datalist id="course-catalog-codes-edit">
-                  {courses.map(c => (
-                    <option key={c.id} value={c.courseCode}>{c.name}</option>
-                  ))}
-                </datalist>
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{editingClass.courseCode} {'\u00B7'} {editingClass.block || editingClass.csName}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">{editingClass.courseName}</p>
+                </div>
+                <span className="rounded-full bg-slate-200/70 dark:bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                  Year {editingClass.yearLevel} {'\u00B7'} {editSemester === '1ST' ? '1st Semester' : editSemester === '2ND' ? '2nd Semester' : 'Summer'} {formatSchoolYear(editSchoolYear)}
+                </span>
               </div>
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Course Title (this class only) *</label>
-                <input
-                  type="text"
-                  required
-                  value={editCourseName}
-                  onChange={(e) => setEditCourseName(e.target.value)} maxLength={255}
-                  placeholder="e.g. Dental Subject 1"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Section / Block *</label>
-                <input
-                  type="text"
-                  required
-                  maxLength={50} value={editBlock}
-                  onChange={(e) => setEditBlock(e.target.value.toUpperCase())}
-                  placeholder="Section 4-A"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium"
-                />
-              </div>
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Year Level *</label>
-                <select
-                  value={editYearLevel}
-                  onChange={(e) => setEditYearLevel(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium cursor-pointer"
-                >
-                  <option value={1}>Year 1</option>
-                  <option value={2}>Year 2</option>
-                  <option value={3}>Year 3</option>
-                  <option value={4}>Year 4</option>
-                  <option value={5}>Year 5</option>
-                  <option value={6}>Year 6</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Semester *</label>
-                <select
-                  value={editSemester}
-                  disabled
-                  onChange={(e) => setEditSemester(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium cursor-pointer"
-                >
-                  <option value="1ST">1st Semester</option>
-                  <option value="2ND">2nd Semester</option>
-                  <option value="SUMMER">Summer</option>
-                </select>
-              </div>
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">School Year</label>
-                <input
-                  type="text"
-                  readOnly
-                  value={formatSchoolYear(editSchoolYear)}
-                  title="Classes can only be edited in the current school year."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium"
-                />
-              </div>
-            </div>
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 -mt-2">
-              Semester and school year stay fixed. The course title you enter shows only for your class.
-            </p>
-
-            <div className={`rounded-xl border p-3 space-y-2.5 ${editCodeIsNew && editCodeChanged ? 'border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30' : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50'}`}>
-              <span className="font-bold text-slate-700 dark:text-slate-300 block">Course Components *</span>
-              <div role="radiogroup" aria-label="Course components" className="grid grid-cols-3 gap-2">
-                {([
-                  ['both', 'Lecture & Lab'],
-                  ['lecture', 'Lecture only'],
-                  ['lab', 'Lab only'],
-                ] as const).map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={editComponents === value}
-                    disabled={editUnitsLocked}
-                    onClick={() => setEditComponents(value)}
-                    className={`px-2.5 py-2 rounded-xl border text-xs font-bold disabled:cursor-not-allowed ${editComponents === value ? 'border-emerald-500 bg-emerald-600 text-white' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-50'}`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                {editComponents !== 'lab' && (
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block">
-                    Lecture Units *
-                    <input type="number" min={0.5} max={20} step={0.5} readOnly={editUnitsLocked} value={editLectureUnits} onChange={(e) => setEditLectureUnits(e.target.value)}
-                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-medium read-only:opacity-60" />
-                  </label>
-                )}
-                {editComponents !== 'lecture' && (
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block">
-                    Laboratory Units *
-                    <input type="number" min={0.5} max={20} step={0.5} readOnly={editUnitsLocked} value={editLabUnits} onChange={(e) => setEditLabUnits(e.target.value)}
-                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-medium read-only:opacity-60" />
-                  </label>
-                )}
-              </div>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                {editCodeIsNew && editCodeChanged
-                  ? 'New course code: these components and units are saved to the shared course catalog.'
-                  : editUnitsLocked
-                    ? (editTermLocked
-                      ? 'Scores or grades are recorded for this class, so its components and units can no longer change.'
-                      : 'Components and units belong to the shared course and can be changed only by the Faculty member who created it.')
-                    : 'Changing components or units updates the shared course for every class that uses this code.'}
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Course, section, year level, and units are managed by the Associate Dean. Update schedules and rooms below.
               </p>
             </div>
 

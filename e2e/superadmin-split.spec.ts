@@ -1,7 +1,7 @@
 import { test, expect, signInAs } from './fixtures';
 
 // Backlog 13.9 (docs/contracts/dean-superadmin-split.md): the Superadmin is its own account; the Dean keeps four pages.
-const SUPERADMIN_PAGES = ['/superadmin/overview', '/superadmin/people', '/superadmin/classes', '/superadmin/course-catalog', '/superadmin/terms', '/superadmin/rooms', '/superadmin/face-enrolments', '/superadmin/audit-trail'];
+const SUPERADMIN_PAGES = ['/associate-dean/overview', '/associate-dean/people', '/associate-dean/classes', '/associate-dean/course-catalog', '/associate-dean/terms', '/associate-dean/rooms', '/associate-dean/face-enrolments', '/associate-dean/audit-trail'];
 
 test.describe('Superadmin account', () => {
   test.beforeEach(async ({ page }) => { await signInAs(page, 'superadmin'); });
@@ -9,17 +9,17 @@ test.describe('Superadmin account', () => {
   test('DS16 the sidebar lists the eight pages, there is no Dean / Superadmin switcher, and every page opens', async ({ page }) => {
     for (const p of SUPERADMIN_PAGES) await expect(page.locator(`a[href="${p}"]`).first()).toBeAttached();
     await expect(page.locator('[aria-label="Account view"]')).toHaveCount(0);
-    for (const p of [...SUPERADMIN_PAGES, '/superadmin/profile', '/superadmin/settings']) {
+    for (const p of [...SUPERADMIN_PAGES, '/associate-dean/profile', '/associate-dean/settings']) {
       await page.goto(p);
       await expect(page).toHaveURL(p);
       await expect(page.locator('h1').first()).toBeVisible();
     }
   });
 
-  test('DS19 the Superadmin home is the Overview; old /admin setup paths redirect to the /superadmin pages', async ({ page }) => {
+  test('DS19 the Associate Dean home is the Overview; old /admin setup paths redirect to the /associate-dean pages', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveURL('/superadmin/overview');
-    for (const [from, to] of [['/admin/terms', '/superadmin/terms'], ['/admin/rooms', '/superadmin/rooms'], ['/admin/course-catalog', '/superadmin/course-catalog'], ['/admin/classes', '/superadmin/classes'], ['/admin/academic-terms', '/superadmin/terms']]) {
+    await expect(page).toHaveURL('/associate-dean/overview');
+    for (const [from, to] of [['/admin/terms', '/associate-dean/terms'], ['/admin/rooms', '/associate-dean/rooms'], ['/admin/course-catalog', '/associate-dean/course-catalog'], ['/admin/classes', '/associate-dean/classes'], ['/admin/academic-terms', '/associate-dean/terms']]) {
       await page.goto(from);
       await expect(page).toHaveURL(to);
     }
@@ -37,12 +37,12 @@ test.describe('Superadmin account', () => {
         recentAuditEvents: [{ id: 'e:1', occurredAt: '2026-09-30T09:00:00+08:00', who: { name: 'Dr. Roberto Santos', email: 'faculty@bicol-u.edu.ph', role: 'faculty', roleLabel: 'Faculty' }, whoText: null, what: 'Recomputed grades', area: 'Grading', record: 'CLIN401 · CLINIC-4A', change: '30 computed', status: 'Success', batch: null, details: {} }],
       }),
     }));
-    await page.goto('/superadmin/overview');
+    await page.goto('/associate-dean/overview');
     const events = page.getByRole('region', { name: 'Latest Audit Events' });
     await expect(events).toContainText('Recomputed grades');
     await expect(page.getByText('The next term has no dates yet')).toBeVisible();
     await page.getByText('The next term has no dates yet').click();
-    await expect(page).toHaveURL('/superadmin/terms');
+    await expect(page).toHaveURL('/associate-dean/terms');
   });
 
   test('DS21 People & Accounts: the Dean row has a Dean badge and the Hand Over Dean Role dialog sends the handover', async ({ page }) => {
@@ -54,7 +54,7 @@ test.describe('Superadmin account', () => {
       posted.push(route.request().postDataJSON());
       return route.fulfill({ json: { status: 'ok', dean: { ...people[1], isDean: true }, formerDean: { ...people[0], isDean: false } } });
     });
-    await page.goto('/superadmin/people');
+    await page.goto('/associate-dean/people');
     const deanRow = page.locator('tr', { hasText: 'Dean Admin' });
     await expect(deanRow).toContainText('Dean');
     await deanRow.getByRole('button', { name: 'Actions for Dean Admin' }).click();
@@ -84,8 +84,8 @@ test.describe('Dean account', () => {
     await expect(page.getByRole('link', { name: 'My Activity' }).first()).toBeVisible();
   });
 
-  test('DS19 the moved pages and /superadmin/* send the Dean to the Dashboard', async ({ page }) => {
-    for (const p of ['/superadmin/overview', '/superadmin/people', '/superadmin/terms', '/superadmin/rooms', '/admin/terms', '/admin/rooms', '/admin/course-catalog', '/admin/classes']) {
+  test('DS19 the moved pages and /associate-dean/* send the Dean to the Dashboard', async ({ page }) => {
+    for (const p of ['/associate-dean/overview', '/associate-dean/people', '/associate-dean/terms', '/associate-dean/rooms', '/admin/terms', '/admin/rooms', '/admin/course-catalog', '/admin/classes']) {
       await page.goto(p);
       await expect(page).toHaveURL('/');
     }
@@ -113,7 +113,7 @@ test.describe('First sign-in of the Superadmin', () => {
     }));
     await page.route('**/api/auth/mfa/enroll/**', route => { bearers.push(route.request().headers()['authorization'] ?? ''); return route.fallback(); });
     await page.route('**/api/auth/me', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 100, user_id: 100, login_email: 'superadmin@bicol-u.edu.ph', display_name: 'Sam Superadmin', role: 'superadmin' }) }));
-    await page.goto('/superadmin/sign-in');
+    await page.goto('/login');
     await page.fill('input[inputmode="email"]', 'superadmin@bicol-u.edu.ph');
     await page.fill('input[type="password"]', 'Password123!');
     await page.click('button[type="submit"]');
@@ -127,7 +127,7 @@ test.describe('First sign-in of the Superadmin', () => {
     expect(bearers.every(b => b === 'Bearer mock-setup-token')).toBe(true); // the setup token authorises both enrol calls
     await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page).toHaveURL('/superadmin/overview');
+    await expect(page).toHaveURL('/associate-dean/overview');
   });
 
   test('Set up 2FA without a setup token goes back to the login page', async ({ page }) => {

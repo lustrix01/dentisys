@@ -63,7 +63,7 @@ $superOnly = [['GET', '/api/admin/academic-terms'], ['POST', '/api/admin/academi
     ['GET', '/api/admin/rooms'], ['POST', '/api/admin/rooms'], ['GET', '/api/admin/overview'], ['GET', '/api/admin/people'], ['POST', '/api/admin/people/transfer-dean'],
     ['POST', '/api/admin/people/deactivate'], ['POST', '/api/admin/people/move-email'], ['GET', '/api/admin/face-flags'], ['POST', '/api/admin/face-flags/dismiss'],
     ['GET', '/api/admin/face-revoke-requests'], ['POST', '/api/admin/face-revoke-requests/approve'], ['POST', '/api/admin/face-revoke-requests/reject'],
-    ['POST', '/api/admin/classes']];
+    ['POST', '/api/admin/classes'], ['POST', '/api/admin/classes/update'], ['POST', '/api/admin/classes/archive'], ['POST', '/api/admin/classes/restore']];
 foreach ($superOnly as [$method, $path]) {
     $handler = $routeHandler($method, $path);
     $body = $handler === null ? null : $handlerBody($handler);
@@ -74,7 +74,7 @@ foreach ($superOnly as [$method, $path]) {
     }
     assert_split($body !== null && str_contains($body, 'superadmin_verify_auth(') && !preg_match('/(?<!super)admin_verify_auth\(/', $body), "4.1: {$method} {$path} checks the Superadmin role only");
 }
-$deanOnly = [['GET', '/api/admin/dashboard/kpis'], ['GET', '/api/admin/reports/summary'], ['GET', '/api/admin/faculty-invitations'], ['POST', '/api/admin/faculty-invitations'], ['GET', '/api/admin/email-logs']];
+$deanOnly = [['GET', '/api/admin/dashboard/kpis'], ['GET', '/api/admin/reports/summary'], ['GET', '/api/admin/faculty-invitations'], ['POST', '/api/admin/faculty-invitations'], ['GET', '/api/admin/email-logs'], ['GET', '/api/admin/associate-dean'], ['POST', '/api/admin/associate-dean/handover']];
 foreach ($deanOnly as [$method, $path]) {
     $handler = $routeHandler($method, $path);
     $body = $handler === null ? null : $handlerBody($handler);
@@ -106,7 +106,7 @@ foreach (['mfa_reset_by_dean' => '2FA reset', 'sessions_ended_by_dean' => 'Signe
     'student_invitation_revoked_by_dean' => 'Student invitation revoked', 'account_name_changed_by_dean' => 'Name corrected', 'dean_transferred' => 'Dean role handed over'] as $code => $label) {
     assert_split(audit_code_info($code)['label'] === $label, "Section 7: {$code} reads \"{$label}\" (neutral, the Who column shows the actor)");
 }
-assert_split(audit_code_info('mfa_reset_by_dean')['deanVisible'] === true && audit_code_info('dean_transferred')['deanVisible'] === true, 'Section 7: existing people codes stay in the Superadmin overview');
+assert_split(audit_code_info('mfa_reset_by_dean')['deanVisible'] === true && audit_code_info('dean_transferred')['deanVisible'] === true && audit_code_info('associate_dean_handover')['deanVisible'] === true, 'Section 7: existing people codes and associate_dean_handover stay in the Associate Dean overview');
 
 // ---- DS7: Dean audit-logs is own rows only; scope, role, card and lookup are ignored ----
 $deanParams = audit_read_params(['scope' => 'class_work', 'role' => 'nonsense', 'card' => 'nonsense', 'facultyId' => '3', 'classId' => '9', 'studentId' => '12'], 'admin');
@@ -159,7 +159,7 @@ foreach (["'not_active_faculty'", 'Only an active Faculty member can become Dean
 }
 
 // ---- Section 6: server script ----
-foreach (["'create-superadmin'", "'reset-superadmin-2fa'", "'move-email'", "'unretire-email'", 'Type YES to continue', "'role' => 'system'", '--skip-if-exists', 'Associate Dean already exists; nothing to do.'] as $needle) {
+foreach (["'create-superadmin'", "'create-associate-dean'", "'create-dean'", "'bootstrap-leadership'", "'reset-superadmin-2fa'", "'move-email'", "'unretire-email'", 'Type YES to continue', "'role' => 'system'", '--skip-if-exists', 'Associate Dean already exists; nothing to do.'] as $needle) {
     assert_split(str_contains($script, $needle), "Section 6: account-admin.php has {$needle}");
 }
 foreach (["'superadmin_invited'", "'superadmin_2fa_reset'"] as $needle) {

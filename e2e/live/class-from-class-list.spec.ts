@@ -2,14 +2,14 @@ import { test, expect } from '@playwright/test';
 import { makeClassListPdf } from '../officialClassListPdf';
 import { signInSuperadmin, superadminAuthHeaders } from './superadminSignIn';
 
-let cleanup: { code: string; auth: Record<string, string> } | null = null;
+let cleanup: { code: string; auth: Record<string, string>; superAuth: Record<string, string> } | null = null;
 test.afterEach(async ({ request }) => {
   if (!cleanup) return;
-  const { code, auth } = cleanup;
+  const { code, auth, superAuth } = cleanup;
   cleanup = null;
   const classes = await (await request.get('/api/faculty/classes', { headers: auth })).json();
   for (const cls of (classes.classes ?? []).filter((candidate: Record<string, unknown>) => candidate.courseCode === code)) {
-    await request.post('/api/faculty/classes/archive', { headers: auth, data: { csId: Number(cls.csId ?? cls.id), reason: 'cancelled' } });
+    await request.post('/api/admin/classes/archive', { headers: superAuth, data: { csId: Number(cls.csId ?? cls.id), reason: 'cancelled' } });
   }
 });
 
@@ -37,7 +37,7 @@ test('Associate Dean imports an official class list PDF to create a class and en
 
   const suffix = Date.now().toString(36).toUpperCase();
   const code = `CL-${suffix}`;
-  cleanup = { code, auth };
+  cleanup = { code, auth, superAuth };
   const ids = [1, 2, 3].map(n => `CL${suffix}-${n}`);
   for (let i = 0; i < ids.length; i++) {
     const reg = await page.request.post('/api/admin/people/students', {
@@ -61,7 +61,7 @@ test('Associate Dean imports an official class list PDF to create a class and en
     students: ids.map((id, i) => ({ id, name: `${['Alpha', 'Bravo', 'Charlie'][i]}, Student Test`, email: `cl.${suffix.toLowerCase()}.${i}@bicol-u.edu.ph` })),
   });
 
-  await page.goto('/superadmin/classes');
+  await page.goto('/associate-dean/classes');
   await page.getByRole('button', { name: /Import class/i }).first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();

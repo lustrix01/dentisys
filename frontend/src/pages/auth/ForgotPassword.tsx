@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ArrowLeft, Mail, CheckCircle2, RefreshCw } from 'lucide-react';
 import { requestPasswordReset, validateBicolUEmail } from '../../services/authService';
 
@@ -15,9 +15,7 @@ function completeInstitutionalEmail(value: string): string {
 }
 
 export function ForgotPassword() {
-  // 12.8: opened from the Superadmin page, Back returns there.
-  const [searchParams] = useSearchParams();
-  const backTo = searchParams.get('from') === 'superadmin' ? '/superadmin/sign-in' : '/login';
+  const backTo = '/login';
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);

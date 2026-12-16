@@ -37,7 +37,7 @@ const KNOWN_API_PATHS = new Set([
   '/api/rooms', '/api/admin/people', '/api/admin/courses', '/api/admin/rooms', '/api/admin/overview', '/api/admin/face-flags',
   '/api/admin/face-revoke-requests', '/api/admin/face-revoke-requests/approve', '/api/admin/face-revoke-requests/reject',
   '/api/admin/people/filters', '/api/admin/classes', '/api/admin/classes/filters', '/api/admin/classes/detail',
-  '/api/admin/people/transfer-dean', '/api/admin/classes/change-faculty', '/api/health', '/api/runtime-config', '/api/auth/login', '/api/auth/google', '/api/auth/google/link', '/api/auth/google/link/profile', '/api/auth/google/link/status', '/api/auth/faculty/invitation', '/api/auth/faculty/activate', '/api/auth/mfa/enroll/start',
+  '/api/admin/people/transfer-dean', '/api/admin/associate-dean', '/api/admin/associate-dean/handover', '/api/admin/classes/change-faculty', '/api/admin/classes/update', '/api/admin/classes/archive', '/api/admin/classes/restore', '/api/health', '/api/runtime-config', '/api/auth/login', '/api/auth/google', '/api/auth/google/link', '/api/auth/google/link/profile', '/api/auth/google/link/status', '/api/auth/faculty/invitation', '/api/auth/faculty/activate', '/api/auth/mfa/enroll/start',
   '/api/auth/mfa/enroll/confirm', '/api/auth/mfa/verify', '/api/auth/mfa/recover', '/api/auth/mfa/settings',
   '/api/auth/mfa/settings/recovery-codes', '/api/auth/mfa/settings/revoke', '/api/auth/mfa/trusted-devices/forget', '/api/auth/me', '/api/auth/refresh', '/api/auth/theme',
   '/api/auth/logout', '/api/auth/identity-check', '/api/auth/password/reset-request', '/api/auth/password/reset-confirm',
@@ -69,7 +69,7 @@ const KNOWN_API_PATHS = new Set([
 ]);
 
 const GET_ONLY_API_PATHS = new Set([
-  '/api/rooms', '/api/admin/email-logs', '/api/admin/people', '/api/admin/courses', '/api/admin/rooms', '/api/admin/overview', '/api/admin/face-flags', '/api/admin/face-revoke-requests', '/api/admin/people/filters', '/api/admin/classes/filters', '/api/admin/classes/detail',
+  '/api/rooms', '/api/admin/email-logs', '/api/admin/people', '/api/admin/courses', '/api/admin/rooms', '/api/admin/overview', '/api/admin/face-flags', '/api/admin/face-revoke-requests', '/api/admin/people/filters', '/api/admin/classes/filters', '/api/admin/classes/detail', '/api/admin/associate-dean',
   '/api/health', '/api/runtime-config', '/api/auth/me', '/api/auth/google/link/status', '/api/auth/faculty/invitation', '/api/auth/student/invitation', '/api/auth/mfa/settings', '/api/admin/faculty-invitations',
   '/api/admin/dashboard/kpis', '/api/admin/audit-logs', '/api/admin/reports/summary', '/api/secretary/invitation', '/api/secretary/invitations',
   '/api/secretary/dashboard/kpis', '/api/secretary/attendance', '/api/secretary/attendance/session/active', '/api/secretary/profile', '/api/secretary/settings',
@@ -234,6 +234,15 @@ function responseFor(pathname: string, method: string): unknown {
   if (pathname.endsWith('/faculty/attendance/override')) {
     return { status: 'ok', message: 'Attendance record updated and audited.', operation: 'updated', recordId: '1', attendanceSessionId: null };
   }
+  if (pathname === '/api/admin/associate-dean') {
+    return {
+      status: 'ok',
+      associateDean: { userId: 9, name: 'Dev Associate Dean', email: 'superadmin@bicol-u.edu.ph', status: 'active' },
+      candidates: [{ userId: 2, name: 'Prof. Jane Doe', firstName: 'Jane', middleName: null, lastName: 'Doe', suffix: null }],
+      termInProgress: false,
+      activeTermLabel: null,
+    };
+  }
   if (pathname === '/api/notifications') return { status: 'ok', notifications: [], unreadCount: 0 };
   if (pathname === '/api/notifications/read-all') return { status: 'ok', updatedCount: 0 };
   if (/^\/api\/notifications\/[^/]+\/read$/.test(pathname)) return { status: 'ok', message: 'Notification marked as read' };
@@ -369,9 +378,9 @@ export async function openAccountMenu(page: Page) {
 export async function signInAs(page: Page, role: 'admin' | 'superadmin', displayName = role === 'admin' ? 'Dr. Dean Admin' : 'Sam Superadmin') {
   await page.route('**/api/auth/login', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ type: 'direct_login', access_token: `mock-${role}-token` }) }));
   await page.route('**/api/auth/me', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 100, user_id: 100, login_email: `${role}@bicol-u.edu.ph`, display_name: displayName, role }) }));
-  await page.goto(role === 'superadmin' ? '/superadmin/sign-in' : '/login'); // 12.8: the Superadmin has its own sign-in page
+  await page.goto('/login');
   await page.fill('input[inputmode="email"]', `${role}@bicol-u.edu.ph`);
   await page.fill('input[type="password"]', 'Password123!');
   await page.click('button[type="submit"]');
-  await expect(page).toHaveURL(role === 'superadmin' ? '/superadmin/overview' : '/');
+  await expect(page).toHaveURL(role === 'superadmin' ? '/associate-dean/overview' : '/');
 }

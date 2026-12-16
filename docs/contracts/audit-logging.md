@@ -155,7 +155,8 @@ Legend: **Dean** = shown in the Superadmin overview (the column keeps its old na
 | Account deactivated / reactivated | account_deactivated, account_reactivated | Superadmin | status Active ↔ Disabled, kind (Faculty or Student), reason on deactivation; a Student who is a Class Secretary is the same account, so one row | yes | — | **NEW** |
 | Moved to a new email | account_email_moved | Superadmin, or System (server script) | email old → new, reason, university ID checked in person | yes | — | **NEW** |
 | Name corrected | account_name_changed_by_dean | Superadmin | name parts before → after, reason | yes | — | **NEW** |
-| Dean role handed over | dean_transferred | Superadmin | new Dean, outgoing Dean Faculty or deactivated, reason | yes | — | **NEW** |
+| Dean role handed over | dean_transferred | Associate Dean | new Dean, outgoing Dean Faculty or deactivated, reason | yes | — | **NEW** |
+| Associate Dean role handed over | associate_dean_handover | Dean | new Associate Dean, outgoing Associate Dean Faculty or deactivated, reason | yes | — | **NEW** |
 | Email unretired | email_unretired | System (server script) | email, reason | yes | — | **NEW** |
 | Associate Dean invited / Associate Dean 2FA reset on the server | superadmin_invited, superadmin_2fa_reset | System (server script) | email, reason | yes | — | **NEW** (13.9; relabeled 15.1) |
 | Signed out everywhere | sessions_ended_by_dean | Superadmin | reason | yes | — | **NEW** |

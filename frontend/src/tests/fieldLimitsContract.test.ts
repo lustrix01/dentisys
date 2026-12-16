@@ -116,9 +116,13 @@ test('Form inputs carry the server limits: auth, faculty invitation, roster impo
     /maxLength=\{50\} value=\{st\.suffix/,
     /maxLength=\{254\} value=\{st\.email\}/,
   ]) assert.match(adminImport, pattern);
-  const classes = read('pages/faculty/ClassesAndRosters.tsx');
-  assert.match(classes, /list="course-catalog-codes-edit" maxLength=\{50\}/);
-  assert.match(classes, /maxLength=\{50\} value=\{editBlock\}/);
+  const adminClasses = read('pages/admin/Classes.tsx');
+  assert.match(adminClasses, /maxLength=\{50\} value=\{editCourseCode\}/);
+  assert.match(adminClasses, /maxLength=\{255\} value=\{editCourseName\}/);
+  assert.match(adminClasses, /maxLength=\{50\} value=\{editBlock\}/);
+  const facultyClasses = read('pages/faculty/ClassesAndRosters.tsx');
+  assert.doesNotMatch(facultyClasses, /list="course-catalog-codes-edit"/);
+  assert.doesNotMatch(facultyClasses, /value=\{editBlock\}/);
 });
 
 test('apiClient validationFieldLabel does not override generic global keys with feature-specific labels', () => {

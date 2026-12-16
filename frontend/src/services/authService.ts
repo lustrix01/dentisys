@@ -262,7 +262,7 @@ export const confirmPasswordReset = async (token: string, password: string): Pro
     return {
       success: true,
       message: res.message,
-      signInPath: res.sign_in_path === '/superadmin/sign-in' ? res.sign_in_path : '/login',
+      signInPath: '/login',
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to reset password.';

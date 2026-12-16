@@ -20,9 +20,9 @@ Status: **AGREED** in `/grill-me` (2026-11-22); `spec.md` amendments approved by
    - **Approve** has an optional note (if non-empty, 8–240 characters); sends an in-app notification only (no email) confirming deletion.
 7. **External lifecycle cleanup:** When a Student's face expires at term end, the Student becomes inactive, or Superadmin directly revokes from People & Accounts, any `pending` revoke request is auto-closed as `cancelled` (not counted toward `F3`).
 8. **Unified Superadmin Face Enrolments page & Overview:**
-   - Sidebar item renamed to **Face Enrolments** (`short: 'Faces'`) at `/superadmin/face-enrolments` (with `/superadmin/face-flags` redirecting to `/superadmin/face-enrolments`).
+   - Sidebar item renamed to **Face Enrolments** (`short: 'Faces'`) at `/associate-dean/face-enrolments` (with `/associate-dean/face-flags` redirecting to `/associate-dean/face-enrolments`).
    - Top `<Tabs variant="section">`: **Revoke Requests** (default tab, pending badge) and **Flags** (open badge).
-   - Overview keeps the 4-tile grid with **Face Enrolments** (`value: pending + openFlags`, `sub: "X pending · Y flags"`), plus a **Needs Attention** row whenever `pending > 0` linking to `/superadmin/face-enrolments`.
+   - Overview keeps the 4-tile grid with **Face Enrolments** (`value: pending + openFlags`, `sub: "X pending · Y flags"`), plus a **Needs Attention** row whenever `pending > 0` linking to `/associate-dean/face-enrolments`.
 
 ## 2. Database schema (`database/migrations/072_face_revoke_requests.sql`)
 
@@ -94,8 +94,8 @@ No images, embeddings, or similarity scores ever enter audit rows or `detail` JS
   - Top `<Tabs variant="section">`: **Revoke Requests** (default, pending count badge) and **Flags** (open count badge).
   - **Revoke Requests** tab: `ListToolbar` with search, Status select (`Pending` default / `Approved` / `Rejected` / `Cancelled` / `All`), Course, Class section, Clear filters; pinned desktop table + `< 768 px` phone cards; Row actions: **Approve & delete face** (modal with Student's reason + optional note 8–240 chars if filled), **Reject** (modal with required 8–240 char reason), **Open in People & Accounts**.
   - **Flags** tab: existing table/phone cards/filters extended with `F2` ("Blocked mismatched face update") and `F3` ("Repeated approved revocations").
-  - `SuperadminOverview.tsx`: 4th tile becomes **Face Enrolments** (`value: pending + openFlags`, `sub: "${pending} pending · ${openFlags} flags"`, `to: '/superadmin/face-enrolments'`) plus a **Needs Attention** row when `pending > 0`.
-  - `Layout.tsx` + `App.tsx`: sidebar label **Face Enrolments** (`short: 'Faces'`), route `/superadmin/face-enrolments`, redirect `/superadmin/face-flags` → `/superadmin/face-enrolments`, breadcrumbs updated.
+  - `SuperadminOverview.tsx`: 4th tile becomes **Face Enrolments** (`value: pending + openFlags`, `sub: "${pending} pending · ${openFlags} flags"`, `to: '/associate-dean/face-enrolments'`) plus a **Needs Attention** row when `pending > 0`.
+  - `Layout.tsx` + `App.tsx`: sidebar label **Face Enrolments** (`short: 'Faces'`), route `/associate-dean/face-enrolments`, redirect `/associate-dean/face-flags` → `/associate-dean/face-enrolments`, breadcrumbs updated.
 
 ## 6. Applied `spec.md` changes (Owner-approved 2026-11-22 & 2026-11-23)
 

@@ -24,8 +24,8 @@ test('D1 the Superadmin is a fifth role on its own account', () => {
   assert.match(authTypes, /UserRole = [^;]*'superadmin'/);
   assert.match(layout, /user\?\.role === 'superadmin'/);
   assert.match(layout, /superadmin:\s*'Associate Dean'/);
-  assert.match(layout, /name:\s*'Associate Dean Profile',\s*path:\s*'\/superadmin\/profile'/);
-  assert.match(layout, /name:\s*'Associate Dean Settings',\s*path:\s*'\/superadmin\/settings'/);
+  assert.match(layout, /name:\s*'Associate Dean Profile',\s*path:\s*'\/associate-dean\/profile'/);
+  assert.match(layout, /name:\s*'Associate Dean Settings',\s*path:\s*'\/associate-dean\/settings'/);
 });
 
 test('DS18 the Dean / Superadmin switcher and the Superadmin chip are gone', () => {
@@ -37,21 +37,21 @@ test('DS18 the Dean / Superadmin switcher and the Superadmin chip are gone', () 
   assert.doesNotMatch(read('../services/apiClient.ts'), /X-DentiSys-(View|Mode)|superadminMode/i);
 });
 
-test('DS16 the Superadmin sidebar: Overview, People & Accounts, Classes, Grade Submissions, Course Catalog, Academic Terms, Rooms, Face Enrolments, Audit Trail', () => {
-  assert.deepEqual(sidebar.filter(([, p]) => p.startsWith('/superadmin/')), [
-    ['Overview', '/superadmin/overview'],
-    ['People & Accounts', '/superadmin/people'],
-    ['Classes', '/superadmin/classes'],
-    ['Grade Submissions', '/superadmin/grade-submissions'],
-    ['Course Catalog', '/superadmin/course-catalog'],
-    ['Academic Terms', '/superadmin/terms'],
-    ['Rooms', '/superadmin/rooms'],
-    ['Face Enrolments', '/superadmin/face-enrolments'],
-    ['Audit Trail', '/superadmin/audit-trail'],
+test('DS16 the Associate Dean sidebar: Overview, People & Accounts, Classes, Grade Submissions, Course Catalog, Academic Terms, Rooms, Face Enrolments, Audit Trail', () => {
+  assert.deepEqual(sidebar.filter(([, p]) => p.startsWith('/associate-dean/')), [
+    ['Overview', '/associate-dean/overview'],
+    ['People & Accounts', '/associate-dean/people'],
+    ['Classes', '/associate-dean/classes'],
+    ['Grade Submissions', '/associate-dean/grade-submissions'],
+    ['Course Catalog', '/associate-dean/course-catalog'],
+    ['Academic Terms', '/associate-dean/terms'],
+    ['Rooms', '/associate-dean/rooms'],
+    ['Face Enrolments', '/associate-dean/face-enrolments'],
+    ['Audit Trail', '/associate-dean/audit-trail'],
   ]);
-  // Profile and Settings of the Superadmin live in the account menu, under /superadmin/.
-  assert.match(layout, /\/superadmin\/profile/);
-  assert.match(layout, /\/superadmin\/settings/);
+  assert.match(layout, /\/associate-dean\/profile/);
+  assert.match(layout, /\/associate-dean\/settings/);
+  assert.doesNotMatch(layout, /\/superadmin\//);
 });
 
 test('DS17 the Dean sidebar: Dashboard, Reports & Analytics, Grade Submissions, Faculty Invitations, My Activity', () => {
@@ -69,29 +69,28 @@ test('DS17 the Dean sidebar: Dashboard, Reports & Analytics, Grade Submissions, 
   assert.equal(deanPaths.length, 5);
 });
 
-test('DS19 /superadmin/* is Superadmin-only and every page of the sidebar has a route', () => {
+test('DS19 /associate-dean/* is Associate Dean-only and every page of the sidebar has a route', () => {
   const block = between(app, "<ProtectedRoute allowedRoles={['superadmin']} />", '</Route>');
   for (const p of ['overview', 'people', 'classes', 'grade-submissions', 'course-catalog', 'terms', 'rooms', 'face-enrolments', 'audit-trail', 'profile', 'settings']) {
-    assert.match(block, new RegExp(`path="/superadmin/${p}" element=\\{<(?!Navigate)`), `/superadmin/${p}`);
+    assert.match(block, new RegExp(`path="/associate-dean/${p}" element=\\{<(?!Navigate)`), `/associate-dean/${p}`);
   }
-  assert.match(block, /path="\/superadmin\/face-flags" element=\{<Navigate to="\/superadmin\/face-enrolments" replace \/>\}/);
-  assert.match(block, /path="\/superadmin" element=\{<Navigate to="\/superadmin\/overview" replace \/>\}/);
-  // The Dean group no longer owns the moved pages, and the old /superadmin -> /admin redirects are gone.
+  assert.match(block, /path="\/associate-dean" element=\{<Navigate to="\/associate-dean\/overview" replace \/>\}/);
+  assert.doesNotMatch(app, /path="\/superadmin/);
+  assert.doesNotMatch(app, /\/superadmin\/sign-in/);
   const dean = between(app, "<ProtectedRoute allowedRoles={['admin']} />", "<ProtectedRoute allowedRoles={['superadmin']} />");
   for (const p of ['terms', 'rooms', 'course-catalog', 'classes']) assert.doesNotMatch(dean, new RegExp(`path="/admin/${p}" element=\\{<(?!Navigate)`));
-  for (const p of ['terms', 'rooms', 'course-catalog']) assert.doesNotMatch(app, new RegExp(`path="/superadmin/${p}" element=\\{<Navigate to="/admin/`));
 });
 
-test('DS19 old /admin paths redirect to the matching /superadmin page', () => {
+test('DS19 old /admin paths redirect to the matching /associate-dean page', () => {
   for (const [from, to] of [['terms', 'terms'], ['rooms', 'rooms'], ['course-catalog', 'course-catalog'], ['classes', 'classes'], ['academic-terms', 'terms']]) {
-    assert.match(app, new RegExp(`path="/admin/${from}" element=\\{<Navigate to="/superadmin/${to}" replace />\\}`), `/admin/${from}`);
+    assert.match(app, new RegExp(`path="/admin/${from}" element=\\{<Navigate to="/associate-dean/${to}" replace />\\}`), `/admin/${from}`);
   }
 });
 
-test('DS19 a wrong role goes to its own home; the Superadmin home is the Overview', () => {
+test('DS19 a wrong role goes to its own home; the Associate Dean home is the Overview', () => {
   const guard = read('../components/ProtectedRoute.tsx');
   assert.match(guard, /allowedRoles\.includes\(user\.role\)[\s\S]{0,300}<Navigate to="\/" replace/);
-  assert.match(app, /user\.role === 'superadmin'\) return <Navigate to="\/superadmin\/overview"/);
+  assert.match(app, /user\.role === 'superadmin'\) return <Navigate to="\/associate-dean\/overview"/);
 });
 
 test('DS24 first sign-in opens Set Up 2FA at /2fa/setup, outside the protected routes', () => {

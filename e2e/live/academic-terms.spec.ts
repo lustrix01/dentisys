@@ -6,7 +6,7 @@ test.describe.configure({ timeout: 120_000 });
 
 test('Superadmin term dates persist and Faculty selects only current-year defined terms', async ({ page }) => {
   await signInSuperadmin(page);
-  await page.locator('a[href="/superadmin/terms"]').click();
+  await page.locator('a[href="/associate-dean/terms"]').click();
   const section = page.locator('#academic-terms');
   await section.getByRole('button', { name: 'Add term', exact: true }).click();
   let dialog = page.getByRole('dialog');
@@ -27,7 +27,7 @@ test('Superadmin term dates persist and Faculty selects only current-year define
   await page.getByRole('dialog').getByRole('button', { name: 'Delete term' }).click();
   await expect(row).toHaveCount(0);
 
-  await page.locator('a[href="/superadmin/classes"]').click();
+  await page.locator('a[href="/associate-dean/classes"]').click();
   await page.getByRole('button', { name: /Create class/i }).first().click();
   const createDialog = page.getByRole('dialog');
   const dropdown = createDialog.getByLabel(/Academic Term/i);

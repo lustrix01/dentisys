@@ -6,14 +6,14 @@ import { signInSuperadmin, SUPERADMIN_EMAIL } from './superadminSignIn';
 test.describe.configure({ timeout: 120_000 });
 test('Superadmin signs in with password and authenticator code, sees its own pages and no switcher', async ({ page }) => {
   await signInSuperadmin(page);
-  for (const p of ['/superadmin/overview', '/superadmin/people', '/superadmin/classes', '/superadmin/course-catalog', '/superadmin/terms', '/superadmin/rooms', '/superadmin/face-enrolments', '/superadmin/audit-trail']) {
+  for (const p of ['/associate-dean/overview', '/associate-dean/people', '/associate-dean/classes', '/associate-dean/course-catalog', '/associate-dean/terms', '/associate-dean/rooms', '/associate-dean/face-enrolments', '/associate-dean/audit-trail']) {
     await expect(page.locator(`a[href="${p}"]`).first()).toBeAttached();
   }
   await expect(page.locator('[aria-label="Account view"]')).toHaveCount(0);
   await page.goto('/admin/reports'); // a Dean page
-  await expect(page).toHaveURL('/superadmin/overview'); // the Superadmin goes back to its own home
+  await expect(page).toHaveURL('/associate-dean/overview');
   await page.reload();
-  await expect(page).toHaveURL('/superadmin/overview'); // the session survives a reload
+  await expect(page).toHaveURL('/associate-dean/overview');
 });
 
 test('Superadmin cannot turn 2FA off and the Dean routes refuse it', async ({ page }) => {

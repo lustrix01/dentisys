@@ -117,13 +117,13 @@ test('closed flags and reviewed/cancelled requests show actor and note', () => {
 
 test('page wiring: Face Enrolments route + redirect, sidebar, Overview tile & attentionRows, FaceRegistration 12.9', () => {
   const app = read('../App.tsx');
-  assert.match(app, /path="\/superadmin\/face-enrolments" element=\{<FaceEnrolmentFlags \/>\}/);
-  assert.match(app, /path="\/superadmin\/face-flags" element=\{<Navigate to="\/superadmin\/face-enrolments" replace \/>\}/);
-  assert.match(read('../components/Layout.tsx'), /name: 'Face Enrolments', path: '\/superadmin\/face-enrolments', icon: ScanFace, short: 'Faces'/);
+  assert.match(app, /path="\/associate-dean\/face-enrolments" element=\{<FaceEnrolmentFlags \/>\}/);
+  assert.match(app, /path="\/associate-dean\/face-flags" element=\{<Navigate to="\/associate-dean\/face-enrolments" replace \/>\}/);
+  assert.match(read('../components/Layout.tsx'), /name: 'Face Enrolments', path: '\/associate-dean\/face-enrolments', icon: ScanFace, short: 'Faces'/);
 
   const overview = read('../pages/admin/SuperadminOverview.tsx');
   assert.match(overview, /label: 'Face Enrolments'/);
-  assert.match(overview, /to: '\/superadmin\/face-enrolments'/);
+  assert.match(overview, /to: '\/associate-dean\/face-enrolments'/);
   assert.match(overview, /faceRevokeRequestsPending/);
   assert.match(overview, /Face revocation request awaiting review/);
 

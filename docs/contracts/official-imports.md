@@ -1,6 +1,6 @@
 # Official class list import contract
 
-Status: **Current import contract**, implemented. Covers official class list PDF/CSV imports (Associate Dean canonical Student import on People & Accounts, Associate Dean **Import class** on Classes, and Faculty existing-class-only **Import roster**) and Grade Computation `.xlsx` score import (both DentiSYS exported Comprehensive Grade Sheet round-trip and official BUCDM multi-sheet workbooks). Official exports are in [official-exports.md](official-exports.md).
+Status: **Current import contract**, implemented. Covers official class list PDF/CSV imports (Associate Dean canonical Student import on People & Accounts, Associate Dean one-shot **Import class** on Classes with missing-Student registration, enrollment, and optional activation emails, and Faculty existing-class-only **Import roster**) and Grade Computation `.xlsx` score import (both DentiSYS exported Comprehensive Grade Sheet round-trip and official BUCDM multi-sheet workbooks). Official exports are in [official-exports.md](official-exports.md).
 
 Owner rule: Faculty upload the school's files exactly as the school gives them. DentiSYS adapts to the layout; it never asks Faculty to change a file.
 

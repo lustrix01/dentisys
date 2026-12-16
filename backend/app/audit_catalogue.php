@@ -112,6 +112,7 @@ function audit_catalogue(): array
         'account_email_moved' => ['Account moved to a new email', $P, true, false],
         'account_name_changed_by_dean' => ['Name corrected', $P, true, false],
         'dean_transferred' => ['Dean role handed over',$P, true, false],
+        'associate_dean_handover' => ['Associate Dean role handed over', $P, true, false],
         'email_unretired' => ['Retired email released', $P, true, false],
         // 5.3 Settings and terms
         'system_settings_updated' => ['System settings changed', $T, true, false],

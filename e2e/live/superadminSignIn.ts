@@ -41,14 +41,14 @@ export async function nextCode(): Promise<string> {
 
 /** Signs in through the real form at /superadmin/sign-in (12.8): password, then the authenticator code. Lands on the Overview. */
 export async function signInSuperadmin(page: Page): Promise<void> {
-  await page.goto('/superadmin/sign-in');
+  await page.goto('/login');
   await page.locator('input[inputmode="email"]').fill(SUPERADMIN_EMAIL);
   await page.locator('input[type="password"]').fill(SUPERADMIN_PASSWORD);
   await page.locator('button[type="submit"]').click();
   await expect(page).toHaveURL(/\/2fa\/verify/);
   await page.locator('input[inputmode="numeric"]').fill(await nextCode());
   await page.getByRole('button', { name: 'Verify', exact: true }).click();
-  await expect(page).toHaveURL('/superadmin/overview');
+  await expect(page).toHaveURL('/associate-dean/overview');
 }
 
 let cachedSuperadminToken: string | null = null;
@@ -67,7 +67,7 @@ export async function superadminAuthHeaders(_request?: APIRequestContext): Promi
       cachedSuperadminToken = null;
     }
     const login = await ctx.post('/api/auth/login', {
-      data: { email: SUPERADMIN_EMAIL, password: SUPERADMIN_PASSWORD, sign_in_page: 'superadmin' },
+      data: { email: SUPERADMIN_EMAIL, password: SUPERADMIN_PASSWORD },
     });
     let body = await login.json();
     expect(login.ok(), JSON.stringify(body)).toBeTruthy();

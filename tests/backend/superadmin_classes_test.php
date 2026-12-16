@@ -37,7 +37,7 @@ $handlerBody = static function (string $handler) use ($root): ?string {
     }
     return null;
 };
-foreach ([['GET', '/api/admin/classes'], ['POST', '/api/admin/classes'], ['GET', '/api/admin/classes/filters'], ['GET', '/api/admin/classes/detail'], ['POST', '/api/admin/classes/change-faculty']] as [$method, $path]) {
+foreach ([['GET', '/api/admin/classes'], ['POST', '/api/admin/classes'], ['GET', '/api/admin/classes/filters'], ['GET', '/api/admin/classes/detail'], ['POST', '/api/admin/classes/change-faculty'], ['POST', '/api/admin/classes/update'], ['POST', '/api/admin/classes/archive'], ['POST', '/api/admin/classes/restore']] as [$method, $path]) {
     $handler = $routeHandler($method, $path);
     $body = $handler === null ? null : $handlerBody($handler);
     assert_sc($handler !== null, "{$method} {$path} is routed");
@@ -45,9 +45,7 @@ foreach ([['GET', '/api/admin/classes'], ['POST', '/api/admin/classes'], ['GET',
 }
 assert_sc($routeHandler('POST', '/api/faculty/classes') === null && $routeHandler('GET', '/api/faculty/classes') !== null, 'Faculty class creation route is removed while GET /api/faculty/classes stays');
 assert_sc($routeHandler('GET', '/api/admin/classes/change-faculty') === null, 'GET change-faculty is not offered');
-foreach (['/api/admin/classes/archive', '/api/admin/classes/restore', '/api/admin/classes/update', '/api/admin/classes/create'] as $path) {
-    assert_sc(!str_contains($routes, "'{$path}'"), "No {$path} route: editing, archiving and restoring stay with Faculty");
-}
+assert_sc(!str_contains($routes, "'/api/admin/classes/create'"), 'No /api/admin/classes/create route');
 assert_sc(!str_contains($read('backend/controllers/FacultyController.php'), 'function handle_faculty_class_create('), 'handle_faculty_class_create is removed from FacultyController');
 
 // ---- Data: no migration ----
@@ -85,9 +83,11 @@ assert_sc(str_contains($controller, 'beginTransaction') && str_contains($control
 assert_sc(str_contains($controller, "'class_assignment'") && str_contains($controller, 'notification_create_idempotent('), 'In-app notices use notification_create_idempotent with type class_assignment');
 assert_sc(str_contains($controller, "'class_faculty_changed'") && str_contains($controller, 'audit_record_action('), 'The change is audited as class_faculty_changed');
 assert_sc(str_contains($controller, "'class_create'") && str_contains($controller, 'facultyUserId') && str_contains($controller, 'academicTerms') && str_contains($controller, 'catalogCourses'), 'Admin classes controller supports class creation and returns academicTerms and catalogCourses in filters');
+assert_sc(str_contains($controller, 'newStudents') && str_contains($controller, 'sendInvitations'), 'Admin classes controller supports one-shot newStudents registration and sendInvitations');
 assert_sc(str_contains($controller, 'by the Associate Dean.') && !str_contains($controller, 'by the Superadmin.'), 'Change Faculty notification names the Associate Dean');
 foreach (['Class moved', 'Class assigned to you'] as $subject) {
     assert_sc(str_contains($controller, "'{$subject}'"), "Email subject \"{$subject}\"");
 }
-assert_sc(!preg_match('/UPDATE\s+(enrollments|assessment_scores|attendance_sessions|attendance_records)\b/i', $controller), 'Change Faculty never rewrites enrollments, scores, sessions or records');
-assert_sc(preg_match('/UPDATE\s+class_sections\s+SET\s+instructor_user_id\s*=\s*\?\s+WHERE\s+cs_id\s*=\s*\?/i', $controller) === 1 && substr_count(strtolower($controller), 'update class_sections') === 1, 'Change Faculty updates exactly one column of class_sections');
+$changeFacultyFn = preg_match('/function superadmin_class_change_faculty\b[\s\S]*?(?=\nfunction |\z)/', $controller, $m) ? $m[0] : '';
+assert_sc($changeFacultyFn !== '' && !preg_match('/UPDATE\s+(enrollments|assessment_scores|attendance_sessions|attendance_records)\b/i', $changeFacultyFn), 'Change Faculty never rewrites enrollments, scores, sessions or records');
+assert_sc(preg_match('/UPDATE\s+class_sections\s+SET\s+instructor_user_id\s*=\s*\?\s+WHERE\s+cs_id\s*=\s*\?/i', $controller) === 1, 'Change Faculty updates instructor_user_id on class_sections');

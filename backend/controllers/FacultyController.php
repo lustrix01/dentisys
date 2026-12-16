@@ -8209,9 +8209,15 @@ function handle_faculty_class_update(): void
             return;
         }
 
+        foreach (['courseId', 'courseCode', 'courseName', 'csName', 'block', 'yearLevel', 'lectureUnits', 'labUnits'] as $restrictedField) {
+            if (array_key_exists($restrictedField, $data)) {
+                safe_error_response("Only the Associate Dean can change a class's course, section, year level, or units.", 403);
+                return;
+            }
+        }
+
         $errors = [];
         $protectedFields = [
-            'courseId' => 'Course catalog identity is controlled and cannot be edited here.',
             'termCode' => 'Protected term identity is controlled and cannot be edited here.',
             'termStartDate' => 'Protected term identity is controlled and cannot be edited here.',
             'termEndDate' => 'Protected term identity is controlled and cannot be edited here.',
@@ -8226,7 +8232,7 @@ function handle_faculty_class_update(): void
             }
         }
 
-        $allowedFields = ['csId', 'csName', 'block', 'yearLevel', 'lecRoom', 'labRoom', 'courseCode', 'courseName', 'semester', 'schoolYear', 'lectureUnits', 'labUnits', 'meetings', 'confirmOverlap', 'confirmAutoSessions'];
+        $allowedFields = ['csId', 'lecRoom', 'labRoom', 'semester', 'schoolYear', 'meetings', 'confirmOverlap', 'confirmAutoSessions'];
         foreach (array_keys($data) as $field) {
             if (!in_array($field, $allowedFields, true) && !array_key_exists($field, $protectedFields)) {
                 $errors[$field] = 'This field is not editable through the class-section contract.';
@@ -9013,6 +9019,10 @@ function faculty_class_archive_change(string $action): void
             safe_error_response('Choose Finished, Cancelled, or Created by mistake.', 400);
             return;
         }
+        if ($action === 'archive' && $reason !== 'finished') {
+            safe_error_response('Only the Associate Dean can cancel a class or mark it created by mistake.', 403);
+            return;
+        }
         if (faculty_owned_class_id($pdo, (int) $authCtx['user_id'], (string) $csId) <= 0) {
             safe_error_response('Class is not assigned to this faculty member.', 403);
             return;
@@ -9113,6 +9123,11 @@ function faculty_class_archive_change(string $action): void
                 if ($class['archive_reason'] === null) {
                     $pdo->rollBack();
                     safe_error_response('This class is not archived.', 409);
+                    return;
+                }
+                if ($class['archive_reason'] !== 'finished') {
+                    $pdo->rollBack();
+                    safe_error_response('Only the Associate Dean can restore a cancelled or mistake-archived class.', 403);
                     return;
                 }
                 $pdo->prepare('UPDATE class_sections SET archive_reason = NULL, archived_at = NULL WHERE cs_id = ?')->execute([$csId]);

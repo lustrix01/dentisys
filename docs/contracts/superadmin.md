@@ -1,6 +1,6 @@
 # Superadmin mode contract
 
-Status: **Current for Parts A-D and the routes; relabeled to Associate Dean (Backlog 15.1).** Since backlog 13.9 (2026-11-18) the role is its own account, not a mode of the Dean account (`dean-superadmin-split.md`), and since backlog 15.1 (2026-12-16) every user-facing label reads **Associate Dean** while keeping internal database `role = 'superadmin'`, `/superadmin/*` routes, and `/api/admin/*` API paths unchanged. Class creation moved from Faculty to Associate Dean (`POST /api/admin/classes`; `docs/contracts/superadmin-classes.md`). Decisions 14-18 of `docs/archive/owner-decisions-2026-11-14-second.md`; backlog items 4.5, 4.6, 4.7. Rules are numbered SA1..SA25 so code and tests can cite them.
+Status: **Current for Parts A-D and the routes; relabeled to Associate Dean (Backlog 15.1 + post-defense polish batch A1–A4).** Since backlog 13.9 (2026-11-18) the role is its own account, not a mode of the Dean account (`dean-superadmin-split.md`), and since 2026-12-16 every user-facing label reads **Associate Dean** with clean `/associate-dean/*` routes and shared `/login` (mandatory 2FA kept), while keeping internal database `role = 'superadmin'` and `/api/admin/*` API paths unchanged. Class creation, one-shot PDF import, editing, archiving, and restoring live on Associate Dean Classes (`docs/contracts/superadmin-classes.md`). Decisions 14-18 of `docs/archive/owner-decisions-2026-11-14-second.md`; backlog items 4.5, 4.6, 4.7. Rules are numbered SA1..SA25 so code and tests can cite them.
 
 ## 1. Purpose and scope
 
@@ -323,7 +323,7 @@ Ties always break by `display_name`, then `user_id`. `lastActivity` is `NULLS LA
  "setup":{"currentTerm":{"semester":"1ST","schoolYear":"2026-2027","endDate":"2026-12-18"},"courses":{"active":30,"retired":2},"rooms":{"active":8,"retired":1}}}
 ```
 
-- `faceFlagsOpen` is the number of open face enrolment flags (backlogs 12.2 & 12.9) and `faceRevokeRequestsPending` (also under `attention.faceRevokeRequestsPending`) is the number of pending Student face revocation requests; the Face Enrolments page (`/superadmin/face-enrolments`) and the Revoke face enrollment action of People & Accounts manage them.
+- `faceFlagsOpen` is the number of open face enrolment flags (backlogs 12.2 & 12.9) and `faceRevokeRequestsPending` (also under `attention.faceRevokeRequestsPending`) is the number of pending Student face revocation requests; the Face Enrolments page (`/associate-dean/face-enrolments`) and the Revoke face enrollment action of People & Accounts manage them.
 - `accounts` use the same status rules as the People list. `twoFactor.total` and `inactive30` count Active accounts only; 2FA "on" uses the `twoFactor=on` rule, `inactive30` the `activity=inactive30` rule (people who never signed in are not counted).
 - `signIns`: 12 Monday-start Asia/Manila weeks ending with the current one, zero-filled; distinct users per role with a `login_success` or `google_login_success` audit event that week (Faculty vs Student and Class Secretary accounts). `failedSignIns`: 14 Manila days ending today, zero-filled, `login_failed` plus `google_login_denied`.
 - `expiredInvitations` is per kind so each count links to its People tab. `facultyWithoutClasses` = Active Faculty with no current-year non-archived class.

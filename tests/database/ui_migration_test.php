@@ -127,7 +127,6 @@ ui_expect($status === 405, 'Faculty POST /faculty/classes is removed (405 Method
 [$saLoginStatus, $saLogin] = ui_request('POST', '/auth/login', '', [
     'email' => 'superadmin@bicol-u.edu.ph',
     'password' => 'Superadmin123!',
-    'sign_in_page' => 'superadmin',
 ]);
 ui_expect($saLoginStatus === 200, 'Associate Dean password login for UI migration check');
 $superToken = (string) ($saLogin['access_token'] ?? '');

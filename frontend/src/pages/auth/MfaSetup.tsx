@@ -64,7 +64,7 @@ export function MfaSetup() {
       const user = await getMe();
       setUser(user);
       setAuthenticated();
-      navigate('/superadmin/overview', { replace: true });
+      navigate('/associate-dean/overview', { replace: true });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not open the app. Sign in again.');
     } finally {

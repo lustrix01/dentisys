@@ -241,7 +241,7 @@ expect_same($ovOtherBefore + 1, $ovNotices($ovOtherId), 'The other Faculty is to
 $ovNote->execute([$ovOtherId]);
 expect_true(str_contains((string) $ovNote->fetchColumn(), 'saved a class schedule for OVA-' . $ovSuffix), 'The schedule notice says a class schedule was saved');
 expect_same(1, $ovAudit('class_schedule_overlap_confirmed', $ovA), 'Booking a schedule over a session is audited');
-[$ovStatus] = integration_http_json('/api/faculty/classes/update', $seedFacultyAccessToken, ['csId' => $ovA, 'block' => 'Renamed']);
+[$ovStatus] = integration_http_json('/api/admin/classes/update', $superAccessToken, ['csId' => $ovA, 'block' => 'Renamed']);
 expect_same(200, $ovStatus, 'An unrelated class edit does not ask about overlaps');
 $ovRevoke($ovSchedBooked);
 [$ovStatus] = integration_http_json('/api/faculty/classes/update', $seedFacultyAccessToken, ['csId' => $ovA, 'meetings' => [['component' => 'Lecture', 'day' => 'Mon', 'room' => $ovRetiredName, 'startTime' => '20:00', 'endTime' => '21:00']]]);

@@ -38,7 +38,9 @@ foreach ([
 ] as [$method, $path, $handler]) {
     assert_superadmin(str_contains($routes, "['method' => '{$method}', 'path' => '{$path}', 'handler' => '{$handler}']"), "{$method} {$path} is registered");
 }
-assert_superadmin(substr_count($controller, 'superadmin_verify_auth($pdo, $config)') >= 4 && !preg_match('/(?<!super)admin_verify_auth\(/', $controller), 'The courses, people, overview and face flag handlers require the Superadmin role through superadmin_verify_auth, none the Dean role');
+$withoutHandover = preg_replace('/function handle_admin_associate_dean\b[\s\S]*$/', '', $controller) ?? $controller;
+assert_superadmin(substr_count($withoutHandover, 'superadmin_verify_auth($pdo, $config)') >= 4 && !preg_match('/(?<!super)admin_verify_auth\(/', $withoutHandover), 'The courses, people, overview and face flag handlers require the Superadmin role through superadmin_verify_auth, none the Dean role');
+assert_superadmin(preg_match('/function handle_admin_associate_dean\b[\s\S]*admin_verify_auth\(\$pdo,\s*\$config,\s*\[\'admin\'\]\)/', $controller) === 1, 'The Associate Dean handover handler requires the Dean role only');
 assert_superadmin(!str_contains($controller, 'request_header(') && !str_contains($controller, '$_SERVER'), 'The server reads no mode header (SA5)');
 
 // Migration 060 copies the rooms status pattern and defaults every course to active.

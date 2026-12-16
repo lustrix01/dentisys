@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -107,6 +108,8 @@ export const AdminClassImportModal: React.FC<AdminClassImportModalProps> = ({
   const [registeredStudents, setRegisteredStudents] = useState<Array<{ studentId: number; studentNo: string; name: string; yearLevel: number | null }>>([]);
   const [loadingRegistered, setLoadingRegistered] = useState(false);
   const [importOverlaps, setImportOverlaps] = useState<BookingOverlap[] | null>(null);
+  const [sendInvitations, setSendInvitations] = useState(false);
+  const [editingStudentKeys, setEditingStudentKeys] = useState<Record<string, boolean>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewListRef = useRef<HTMLDivElement>(null);
   const parseSequence = useRef(0);
@@ -169,10 +172,21 @@ export const AdminClassImportModal: React.FC<AdminClassImportModalProps> = ({
     return { kind: 'unregistered' };
   };
 
-  const readyStudents = validatedStudents.filter(student => {
+  const readyMatchedStudents = validatedStudents.filter(student => {
     const m = matchStateOf(student.studentId);
     return student.included && student.reviewed && m.kind === 'matched';
   });
+  const selectedNewStudents = validatedStudents.filter(student => {
+    const m = matchStateOf(student.studentId);
+    return student.included && m.kind === 'unregistered';
+  });
+  const isNewStudentRowValid = (student: ParsedRosterStudent): boolean => {
+    const yl = student.yearLevel ?? draft?.yearLevel ?? 1;
+    return student.status !== 'error' && Number.isInteger(yl) && yl >= 1 && yl <= 6;
+  };
+  const invalidNewStudents = selectedNewStudents.filter(student => !isNewStudentRowValid(student));
+  const readyNewStudents = selectedNewStudents.filter(student => isNewStudentRowValid(student));
+  const readyStudentsCount = readyMatchedStudents.length + readyNewStudents.length;
 
   const catalogCourse = draft
     ? catalogCourses.find(course => course.courseCode.toLowerCase() === draft.code.trim().toLowerCase())
@@ -225,6 +239,7 @@ export const AdminClassImportModal: React.FC<AdminClassImportModalProps> = ({
     ...(!facultyUserId ? ['Choose an active Faculty member.'] : []),
     ...baseProblems,
     ...(retiredRoomMsg ? [retiredRoomMsg] : []),
+    ...(invalidNewStudents.length > 0 ? [`Fix ${invalidNewStudents.length} selected new student row(s) with missing or invalid details before creating the class.`] : []),
   ];
   const problemFor = (message: string) => classProblems.find(problem => problem === message);
   const termProblem = classProblems.find(problem => problem.startsWith('Selected academic term ') || problem.startsWith('No defined term matches ') || problem.startsWith('This file is for ') || problem === 'Choose an academic term.');
@@ -278,6 +293,8 @@ export const AdminClassImportModal: React.FC<AdminClassImportModalProps> = ({
     setFileError(null);
     setTargetReviewed(false);
     setSubmitError('');
+    setSendInvitations(false);
+    setEditingStudentKeys({});
 
     try {
       const fileName = selectedFile.name.toLowerCase();
@@ -333,6 +350,14 @@ export const AdminClassImportModal: React.FC<AdminClassImportModalProps> = ({
     setParsedStudents(prev => prev.map(s => s.tempKey === tempKey ? { ...s, included: checked, reviewed: checked } : s));
   };
 
+  const handleUpdateStudentField = (tempKey: string, changes: Partial<ParsedRosterStudent>) => {
+    setParsedStudents(prev => prev.map(s => s.tempKey === tempKey ? { ...s, ...changes, reviewed: true } : s));
+  };
+
+  const toggleEditStudent = (tempKey: string) => {
+    setEditingStudentKeys(prev => ({ ...prev, [tempKey]: !prev[tempKey] }));
+  };
+
   const handleSubmit = async (confirmOverlap = false) => {
     if (isSubmitting || runtime.loading || !draft) return;
     if (!targetReviewed) {
@@ -349,9 +374,19 @@ export const AdminClassImportModal: React.FC<AdminClassImportModalProps> = ({
     const roundUnits = (value: string) => Math.round(Number(value) * 10) / 10;
     const { lecRoom, labRoom, meetings } = formatSessionsForSubmission(slots);
     const csName = `${draft.code.trim()}-${draft.section.trim()}`;
-    const studentIds = readyStudents
+    const studentIds = readyMatchedStudents
       .map(st => matchStateOf(st.studentId).match?.studentId)
       .filter((id): id is number => typeof id === 'number' && id > 0);
+    const newStudents = readyNewStudents.map(st => ({
+      studentNumber: st.studentId.trim(),
+      firstName: st.firstName.trim(),
+      middleName: st.middleName?.trim() || undefined,
+      lastName: st.lastName.trim(),
+      email: st.email.trim(),
+      yearLevel: st.yearLevel ?? draft.yearLevel,
+      contact: st.contact?.trim() || undefined,
+      sex: (st.sex === 'M' || st.sex === 'F' || st.sex === 'Other' ? st.sex : undefined) as 'M' | 'F' | 'Other' | undefined,
+    }));
 
     setIsSubmitting(true);
     setSubmitError('');
@@ -371,10 +406,16 @@ export const AdminClassImportModal: React.FC<AdminClassImportModalProps> = ({
         labUnits: includesLab ? roundUnits(labUnits) : null,
         meetings,
         studentIds: studentIds.length > 0 ? studentIds : undefined,
+        newStudents: newStudents.length > 0 ? newStudents : undefined,
+        sendInvitations: newStudents.length > 0 ? sendInvitations : undefined,
         ...(confirmOverlap ? { confirmOverlap: true } : {}),
       });
-      const enrolledText = res.enrolledCount > 0 ? ` and ${res.enrolledCount} student(s) enrolled` : '';
-      showFeedback(`Class ${csName} created${enrolledText}.`, 'success');
+      const parts: string[] = [];
+      if (res.createdStudentsCount > 0) parts.push(`${res.createdStudentsCount} new student(s) registered`);
+      if (res.enrolledCount > 0) parts.push(`${res.enrolledCount} student(s) enrolled`);
+      if (res.invitedCount > 0) parts.push(`${res.invitedCount} invitation(s) sent`);
+      const suffix = parts.length > 0 ? ` (${parts.join(', ')})` : '';
+      showFeedback(`Class ${csName} created${suffix}.`, 'success');
       await onSuccess();
       onClose();
     } catch (error: any) {
@@ -403,7 +444,7 @@ export const AdminClassImportModal: React.FC<AdminClassImportModalProps> = ({
   });
   const orderedPreview = sortRosterPreviewRows(filteredPreview);
   const filterActive = searchFilter.trim().length > 0;
-  const selectableStudents = filteredPreview.filter(student => matchStateOf(student.studentId).kind === 'matched' && !student.possibleCrossedOut);
+  const selectableStudents = filteredPreview.filter(student => !student.possibleCrossedOut);
   const unregisteredCount = validatedStudents.filter(student => matchStateOf(student.studentId).kind === 'unregistered').length;
   const allSelectableStudentsSelected = selectableStudents.length > 0 && selectableStudents.every(student => student.included);
 
@@ -436,8 +477,8 @@ export const AdminClassImportModal: React.FC<AdminClassImportModalProps> = ({
         <fieldset disabled={isSubmitting} className="space-y-4 min-w-0 text-left">
           {file && (
             <div role="note" className="space-y-0.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left text-xs leading-5 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-              <p>{pdfInfo?.official && <strong className="mr-1">Official class list.</strong>}Review the class details, choose an active Faculty member, and select matched registered Students to enroll when creating the class.</p>
-              <p>Students not yet registered in DentiSYS cannot be enrolled here. Add missing Students in People &amp; Accounts first.</p>
+              <p>{pdfInfo?.official && <strong className="mr-1">Official class list.</strong>}Review the class details, choose an active Faculty member, and select Students to enroll when creating the class.</p>
+              <p>Selected Students who are not yet in DentiSYS will be registered and enrolled in one step.</p>
             </div>
           )}
 
@@ -653,11 +694,11 @@ export const AdminClassImportModal: React.FC<AdminClassImportModalProps> = ({
                     Parsed Students ({parsedStudents.length})
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-accent-100 dark:bg-accent-950/50 text-accent-800 dark:text-accent-300 text-xs font-bold">
-                    {readyStudents.length} Ready to enroll
+                    {readyStudentsCount} Ready to enroll
                   </span>
                   {unregisteredCount > 0 && (
                     <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-semibold">
-                      {unregisteredCount} Not registered
+                      {unregisteredCount} New student{unregisteredCount === 1 ? '' : 's'}
                     </span>
                   )}
                 </div>
@@ -673,7 +714,7 @@ export const AdminClassImportModal: React.FC<AdminClassImportModalProps> = ({
                   >
                     {filterActive
                       ? `${allSelectableStudentsSelected ? 'Clear' : 'Select'} the ${selectableStudents.length} shown`
-                      : allSelectableStudentsSelected ? 'Clear selection' : 'Select all matched'}
+                      : allSelectableStudentsSelected ? 'Clear selection' : 'Select all'}
                   </button>
                   <div className="relative w-full sm:w-48">
                     <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -697,55 +738,146 @@ export const AdminClassImportModal: React.FC<AdminClassImportModalProps> = ({
                 <div role="rowgroup" className="divide-y divide-slate-200 dark:divide-slate-800">
                   {orderedPreview.map(st => {
                     const state = matchStateOf(st.studentId);
-                    const selectable = state.kind === 'matched';
+                    const isNew = state.kind === 'unregistered';
+                    const isValidNew = !isNew || isNewStudentRowValid(st);
+                    const isEditing = isNew && (Boolean(editingStudentKeys[st.tempKey]) || (st.included && !isValidNew));
                     const displayName = state.match?.name ?? `${st.lastName}, ${st.firstName}${st.middleName ? ` ${st.middleName}` : ''}`;
                     return (
-                      <div role="row" key={st.tempKey} className={`flex flex-wrap items-center justify-between gap-3 p-3.5 transition-colors ${selectable ? 'bg-white hover:bg-accent-50/40 dark:bg-slate-900 dark:hover:bg-slate-800/50' : 'bg-slate-50/80 dark:bg-slate-900/50 opacity-80'}`}>
-                        <div className="flex items-center gap-3 min-w-0">
-                          <input
-                            type="checkbox"
-                            aria-label={`Include student ${st.studentId}`}
-                            checked={selectable && st.included}
-                            disabled={!selectable}
-                            onChange={event => handleToggleInclude(st.tempKey, event.target.checked)}
-                            className="h-4 w-4 rounded accent-accent-600 shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">{st.studentId || '(no Student No.)'}</span>
-                              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                                <StudentName name={displayName} studentKey={st.studentId || st.tempKey} />
-                              </span>
-                              {(state.match?.yearLevel ?? st.yearLevel) ? (
-                                <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
-                                  Year {state.match?.yearLevel ?? st.yearLevel}
+                      <div role="row" key={st.tempKey} className="p-3.5 transition-colors bg-white hover:bg-accent-50/40 dark:bg-slate-900 dark:hover:bg-slate-800/50 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <input
+                              type="checkbox"
+                              aria-label={`Include student ${st.studentId}`}
+                              checked={st.included}
+                              onChange={event => handleToggleInclude(st.tempKey, event.target.checked)}
+                              className="h-4 w-4 rounded accent-accent-600 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">{st.studentId || '(no Student No.)'}</span>
+                                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                                  <StudentName name={displayName} studentKey={st.studentId || st.tempKey} />
                                 </span>
-                              ) : null}
+                                {(state.match?.yearLevel ?? st.yearLevel ?? draft?.yearLevel) ? (
+                                  <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                                    Year {state.match?.yearLevel ?? st.yearLevel ?? draft?.yearLevel}
+                                  </span>
+                                ) : null}
+                              </div>
+                              {isNew && st.email && (
+                                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">{st.email}</p>
+                              )}
+                              {st.possibleCrossedOut && <p className="mt-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">Possible crossed-out row</p>}
+                              {isNew && st.included && st.status === 'error' && st.validationMessage && (
+                                <p role="alert" className="mt-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">{st.validationMessage}</p>
+                              )}
                             </div>
-                            {st.possibleCrossedOut && <p className="mt-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">Possible crossed-out row</p>}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {state.kind === 'matched' && (
+                              <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                                Registered - ready to enroll
+                              </span>
+                            )}
+                            {isNew && (
+                              <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${isValidNew ? 'bg-accent-50 dark:bg-accent-950/40 text-accent-700 dark:text-accent-300' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'}`}>
+                                {isValidNew ? 'New student - will be registered & enrolled' : 'New student - fix details'}
+                              </span>
+                            )}
+                            {isNew && (
+                              <button
+                                type="button"
+                                onClick={() => toggleEditStudent(st.tempKey)}
+                                aria-label={`Edit new student ${st.studentId || st.tempKey}`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                {isEditing ? 'Done' : 'Edit'}
+                              </button>
+                            )}
+                            <button type="button" onClick={() => handleRemoveStudent(st.tempKey)} aria-label={`Remove student ${st.studentId} from preview`} className="rounded-lg p-1 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-500 dark:text-slate-400 dark:hover:bg-rose-950/40">
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          {state.kind === 'matched' && (
-                            <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                              Registered - ready to enroll
-                            </span>
-                          )}
-                          {state.kind === 'unregistered' && (
-                            <span className="rounded-full bg-amber-50 dark:bg-amber-950/40 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
-                              Not registered - add them in People &amp; Accounts first
-                            </span>
-                          )}
-                          <button type="button" onClick={() => handleRemoveStudent(st.tempKey)} aria-label={`Remove student ${st.studentId} from preview`} className="rounded-lg p-1 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-500 dark:text-slate-400 dark:hover:bg-rose-950/40">
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                        {isEditing && (
+                          <div className="grid grid-cols-1 sm:grid-cols-6 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 sm:col-span-2">
+                              Student Number
+                              <input
+                                type="text"
+                                value={st.studentId}
+                                onChange={e => handleUpdateStudentField(st.tempKey, { studentId: e.target.value })}
+                                className="mt-0.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100"
+                              />
+                            </label>
+                            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 sm:col-span-2">
+                              First Name
+                              <input
+                                type="text"
+                                value={st.firstName}
+                                onChange={e => handleUpdateStudentField(st.tempKey, { firstName: e.target.value })}
+                                className="mt-0.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100"
+                              />
+                            </label>
+                            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 sm:col-span-2">
+                              Last Name
+                              <input
+                                type="text"
+                                value={st.lastName}
+                                onChange={e => handleUpdateStudentField(st.tempKey, { lastName: e.target.value })}
+                                className="mt-0.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100"
+                              />
+                            </label>
+                            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 sm:col-span-2">
+                              Middle Name
+                              <input
+                                type="text"
+                                value={st.middleName}
+                                onChange={e => handleUpdateStudentField(st.tempKey, { middleName: e.target.value })}
+                                className="mt-0.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100"
+                              />
+                            </label>
+                            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 sm:col-span-3">
+                              BU Email
+                              <input
+                                type="email"
+                                value={st.email}
+                                onChange={e => handleUpdateStudentField(st.tempKey, { email: e.target.value })}
+                                className="mt-0.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100"
+                              />
+                            </label>
+                            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 sm:col-span-1">
+                              Year
+                              <select
+                                value={st.yearLevel ?? draft?.yearLevel ?? 1}
+                                onChange={e => handleUpdateStudentField(st.tempKey, { yearLevel: Number(e.target.value) })}
+                                className="mt-0.5 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs text-slate-800 dark:text-slate-100"
+                              >
+                                {[1, 2, 3, 4, 5, 6].map(y => <option key={y} value={y}>{y}</option>)}
+                              </select>
+                            </label>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
                 </div>
               </div>
             </div>
+          )}
+
+          {draft && unregisteredCount > 0 && (
+            <label className="flex items-start gap-2 text-xs leading-5 text-slate-700 dark:text-slate-300">
+              <input
+                type="checkbox"
+                checked={sendInvitations}
+                onChange={event => setSendInvitations(event.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded accent-accent-600 shrink-0"
+              />
+              Send activation invitations to newly registered students
+            </label>
           )}
 
           {draft && (
@@ -777,8 +909,8 @@ export const AdminClassImportModal: React.FC<AdminClassImportModalProps> = ({
               <span>
                 {isSubmitting
                   ? 'Creating class...'
-                  : readyStudents.length > 0
-                    ? `Create class & enroll ${readyStudents.length} student${readyStudents.length === 1 ? '' : 's'}`
+                  : readyStudentsCount > 0
+                    ? `Create class & enroll ${readyStudentsCount} student${readyStudentsCount === 1 ? '' : 's'}`
                     : 'Create class'}
               </span>
             </button>

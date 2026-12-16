@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertCircle, Archive, BookOpen, CalendarDays, Clock3, Eye, Plus, Upload, UserRoundCog, Users } from 'lucide-react';
+import { AlertCircle, Archive, BookOpen, CalendarDays, Clock3, Eye, Pencil, Plus, RotateCcw, Upload, UserRoundCog, Users } from 'lucide-react';
 import Tabs from '../../components/Tabs';
 import { ListToolbar, SearchField } from '../../components/FilterBars';
 import { Modal } from '../../components/Modal';
@@ -11,11 +11,14 @@ import { OverlapConfirmModal, overlapsFrom, type BookingOverlap } from '../../co
 import { AdminClassImportModal } from '../../components/AdminClassImportModal';
 import {
   ApiError,
+  archiveAdminClassApi,
   changeClassFacultyApi,
   createAdminClassApi,
   getAdminClassDetailApi,
   getAdminClassFiltersApi,
   getAdminClassesApi,
+  restoreAdminClassApi,
+  updateAdminClassApi,
 } from '../../services/apiClient';
 import type { AdminClassFilters, AdminClassRosterStudent, AdminClassRow } from '../../services/apiClient';
 import { useAuth } from '../../context/AuthContext';
@@ -116,6 +119,24 @@ export const Classes: React.FC = () => {
   const [createServerError, setCreateServerError] = useState<string | null>(null);
   const [createSubmitting, setCreateSubmitting] = useState(false);
   const [createOverlap, setCreateOverlap] = useState<BookingOverlap[] | null>(null);
+  const [editClass, setEditClass] = useState<AdminClassRow | null>(null);
+  const [editCourseCode, setEditCourseCode] = useState('');
+  const [editCourseName, setEditCourseName] = useState('');
+  const [editBlock, setEditBlock] = useState('');
+  const [editYearLevel, setEditYearLevel] = useState(1);
+  const [editComponents, setEditComponents] = useState<CourseComponents>('lecture');
+  const [editLectureUnits, setEditLectureUnits] = useState('3');
+  const [editLabUnits, setEditLabUnits] = useState('0');
+  const [editSlots, setEditSlots] = useState<ClassSessionSlot[]>([defaultSlotFor('Lecture')]);
+  const [editError, setEditError] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
+  const [editOverlap, setEditOverlap] = useState<BookingOverlap[] | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<AdminClassRow | null>(null);
+  const [archiveReasonChoice, setArchiveReasonChoice] = useState<'finished' | 'cancelled' | 'mistake'>('finished');
+  const [archiveBusy, setArchiveBusy] = useState(false);
+  const [archiveError, setArchiveError] = useState('');
+  const [restoreTarget, setRestoreTarget] = useState<AdminClassRow | null>(null);
+  const [restoreBusy, setRestoreBusy] = useState(false);
   const latest = useRef(0);
 
   const activeFaculty = useMemo(
@@ -317,6 +338,153 @@ export const Classes: React.FC = () => {
   };
   const openChange = (item: AdminClassRow) => { setToUserId(''); setReason(''); setReasonError(''); setFormError(''); setChangeClass(item); };
   const closeChange = () => { if (!busy) setChangeClass(null); };
+
+  const slotsFromAdminClass = (item: AdminClassRow, components: CourseComponents): ClassSessionSlot[] => {
+    const rawMeetings = item.meetings ?? [];
+    const buildSlot = (type: 'Lecture' | 'Laboratory'): ClassSessionSlot => {
+      const matching = rawMeetings.filter(m => m.component === type);
+      if (matching.length === 0) {
+        const fallbackRoom = type === 'Lecture' ? (item.rooms.lecture ?? '') : (item.rooms.laboratory ?? '');
+        return { ...defaultSlotFor(type), id: `admin-edit-${type.toLowerCase()}`, room: fallbackRoom };
+      }
+      const days: string[] = [];
+      const dayTimes: Record<string, { startTime: string; endTime: string }> = {};
+      for (const m of matching) {
+        if (!days.includes(m.day)) days.push(m.day);
+        dayTimes[m.day] = { startTime: displayMeetingTime(m.startTime), endTime: displayMeetingTime(m.endTime) };
+      }
+      const first = matching[0];
+      return {
+        id: `admin-edit-${type.toLowerCase()}`,
+        type,
+        room: first.room || (type === 'Lecture' ? (item.rooms.lecture ?? '') : (item.rooms.laboratory ?? '')),
+        days,
+        startTime: displayMeetingTime(first.startTime),
+        endTime: displayMeetingTime(first.endTime),
+        dayTimes,
+      };
+    };
+    return slotTypesFor(components).map(buildSlot);
+  };
+
+  const openEdit = (item: AdminClassRow) => {
+    const derivedBlock = item.block || item.section.replace(new RegExp(`^${item.courseCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s-]*`, 'i'), '').trim() || item.section;
+    const comps = componentsFromUnits(item.lectureUnits, item.labUnits) ?? (item.rooms.laboratory && item.rooms.lecture ? 'both' : item.rooms.laboratory ? 'lab' : 'lecture');
+    setEditClass(item);
+    setEditCourseCode(item.courseCode);
+    setEditCourseName(item.courseTitle);
+    setEditBlock(derivedBlock);
+    setEditYearLevel(item.yearLevel || 1);
+    setEditComponents(comps);
+    setEditLectureUnits(String(item.lectureUnits ?? (comps === 'lab' ? 0 : 3)));
+    setEditLabUnits(String(item.labUnits ?? (comps === 'lecture' ? 0 : 1)));
+    setEditSlots(slotsFromAdminClass(item, comps));
+    setEditError('');
+    setEditOverlap(null);
+  };
+
+  const updateEditSlot = (id: string, updates: Partial<ClassSessionSlot>) => {
+    setEditSlots(prev => prev.map(s => (s.id === id ? { ...s, ...updates } : s)));
+  };
+
+  const handleEditComponentsChange = (next: CourseComponents) => {
+    setEditComponents(next);
+    setEditSlots(prev => slotTypesFor(next).map(type => prev.find(s => s.type === type) ?? { ...defaultSlotFor(type), id: `admin-edit-${type.toLowerCase()}` }));
+  };
+
+  const submitEdit = async (e: React.FormEvent | null, confirmOverlap = false) => {
+    e?.preventDefault();
+    if (!editClass) return;
+    if (!editCourseCode.trim() || !editCourseName.trim() || !editBlock.trim()) {
+      setEditError('Course code, course title, and section/block are required.');
+      return;
+    }
+    const includesLecture = editComponents !== 'lab';
+    const includesLab = editComponents !== 'lecture';
+    const lectureUnits = includesLecture ? parseUnitsInput(editLectureUnits) : null;
+    const labUnits = includesLab ? parseUnitsInput(editLabUnits) : null;
+    if ((includesLecture && lectureUnits === null) || (includesLab && labUnits === null)) {
+      setEditError('Enter units between 0.5 and 20.');
+      return;
+    }
+    for (const slot of editSlots) {
+      if (!slot.room.trim()) { setEditError(`Choose a ${slot.type.toLowerCase()} room.`); return; }
+      const retired = retiredRoomError(rooms, slot.room);
+      if (retired) { setEditError(retired); return; }
+      if (slot.days.length === 0) { setEditError(`Pick at least one ${slot.type.toLowerCase()} day.`); return; }
+    }
+    const conflict = checkScheduleConflicts(editSlots, [], filters.currentSchoolYear);
+    if (conflict) { setEditError(conflict); return; }
+    const formatted = formatSessionsForSubmission(editSlots);
+    const csName = `${editCourseCode.trim()}-${editBlock.trim()}`;
+    setEditBusy(true);
+    setEditError('');
+    try {
+      const res = await updateAdminClassApi({
+        csId: editClass.csId,
+        csName,
+        courseCode: editCourseCode.trim(),
+        courseName: editCourseName.trim(),
+        block: editBlock.trim(),
+        yearLevel: editYearLevel,
+        lecRoom: includesLecture ? (formatted.lecRoom || '') : '',
+        labRoom: includesLab ? (formatted.labRoom || '') : '',
+        lectureUnits,
+        labUnits,
+        meetings: formatted.meetings,
+        confirmOverlap: confirmOverlap || undefined,
+      });
+      setEditOverlap(null);
+      setEditClass(null);
+      showFeedback(res.message || `Class ${csName} updated.`, 'success');
+      await reloadFilters(false);
+      load();
+    } catch (err: any) {
+      const found = overlapsFrom(err, 'CLASS_SESSION_OVERLAP');
+      if (found) { setEditOverlap(found); return; }
+      setEditError(err?.message || 'Could not update the class.');
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
+  const openArchive = (item: AdminClassRow) => {
+    setArchiveTarget(item);
+    setArchiveReasonChoice(item.gradesSubmitted ? 'finished' : 'cancelled');
+    setArchiveError('');
+  };
+
+  const submitArchive = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!archiveTarget) return;
+    setArchiveBusy(true);
+    setArchiveError('');
+    try {
+      const res = await archiveAdminClassApi(archiveTarget.csId, archiveReasonChoice);
+      showFeedback(res.message || 'Class archived.', 'success');
+      setArchiveTarget(null);
+      load();
+    } catch (err: any) {
+      setArchiveError(err?.message || 'Could not archive the class.');
+    } finally {
+      setArchiveBusy(false);
+    }
+  };
+
+  const submitRestore = async () => {
+    if (!restoreTarget) return;
+    setRestoreBusy(true);
+    try {
+      const res = await restoreAdminClassApi(restoreTarget.csId);
+      showFeedback(res.message || 'Class restored.', 'success');
+      setRestoreTarget(null);
+      load();
+    } catch (err: any) {
+      showFeedback(err?.message || 'Could not restore the class.', 'error');
+    } finally {
+      setRestoreBusy(false);
+    }
+  };
   const confirmChange = async () => {
     if (!changeClass) return;
     const note = reason.trim();
@@ -395,7 +563,18 @@ export const Classes: React.FC = () => {
         <div className="rounded-3xl border border-slate-200 bg-white px-6 py-14 text-center dark:border-slate-800 dark:bg-slate-900"><BookOpen className="mx-auto h-9 w-9 text-slate-300 dark:text-slate-600" /><h3 className="mt-3 text-sm font-bold text-slate-800 dark:text-slate-100">No matching classes</h3><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Adjust the filters or create a new class section.</p></div>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-3">
-          {classes.map(item => <ClassCard key={item.csId} item={item} archived={view === 'archived'} onChangeFaculty={() => openChange(item)} onRoster={() => openRoster(item)} />)}
+          {classes.map(item => (
+            <ClassCard
+              key={item.csId}
+              item={item}
+              archived={view === 'archived'}
+              onChangeFaculty={() => openChange(item)}
+              onEdit={() => openEdit(item)}
+              onArchive={() => openArchive(item)}
+              onRestore={() => setRestoreTarget(item)}
+              onRoster={() => openRoster(item)}
+            />
+          ))}
         </div>
       )}
 
@@ -830,11 +1009,151 @@ export const Classes: React.FC = () => {
           )}
         </div>}
       </Modal>
+
+      {editClass && (
+        <Modal isOpen={Boolean(editClass)} onClose={() => { if (!editBusy) setEditClass(null); }} title="Edit Class Section">
+          <form onSubmit={e => void submitEdit(e, false)} className="space-y-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="font-bold text-slate-700 dark:text-slate-300 block">
+                Course Code *
+                <input type="text" required maxLength={50} value={editCourseCode} onChange={e => setEditCourseCode(e.target.value.toUpperCase())} className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium" />
+              </label>
+              <label className="font-bold text-slate-700 dark:text-slate-300 block">
+                Course Title *
+                <input type="text" required maxLength={255} value={editCourseName} onChange={e => setEditCourseName(e.target.value)} className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium" />
+              </label>
+              <label className="font-bold text-slate-700 dark:text-slate-300 block">
+                Section / Block *
+                <input type="text" required maxLength={50} value={editBlock} onChange={e => setEditBlock(e.target.value.toUpperCase())} className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium" />
+              </label>
+              <label className="font-bold text-slate-700 dark:text-slate-300 block">
+                Year Level *
+                <select value={editYearLevel} onChange={e => setEditYearLevel(Number(e.target.value))} className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium cursor-pointer">
+                  {[1, 2, 3, 4, 5, 6].map(y => <option key={y} value={y}>Year {y}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 space-y-3">
+              <span className="font-bold text-slate-700 dark:text-slate-300 block">Course Components *</span>
+              <div role="radiogroup" aria-label="Edit course components" className="grid grid-cols-3 gap-2">
+                {([['both', 'Lecture & Lab'], ['lecture', 'Lecture only'], ['lab', 'Lab only']] as const).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={editComponents === value}
+                    onClick={() => handleEditComponentsChange(value)}
+                    className={`px-2.5 py-2 rounded-xl border text-xs font-bold cursor-pointer ${editComponents === value ? 'border-accent-500 bg-accent-600 text-white' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {editComponents !== 'lab' && (
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block">
+                    Lecture Units *
+                    <input type="number" min={0.5} max={20} step={0.5} value={editLectureUnits} onChange={e => setEditLectureUnits(e.target.value)} className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium" />
+                  </label>
+                )}
+                {editComponents !== 'lecture' && (
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block">
+                    Laboratory Units *
+                    <input type="number" min={0.5} max={20} step={0.5} value={editLabUnits} onChange={e => setEditLabUnits(e.target.value)} className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium" />
+                  </label>
+                )}
+              </div>
+            </div>
+            <div className="space-y-3">
+              {editSlots.map(slot => (
+                <div key={slot.id} className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-800 dark:text-slate-100">{slot.type} Schedule &amp; Room</span>
+                  </div>
+                  <RoomSelector id={`admin-edit-room-${slot.id}`} value={slot.room} onChange={room => updateEditSlot(slot.id, { room })} placeholder={`Choose ${slot.type.toLowerCase()} room`} />
+                  <div className="flex flex-wrap gap-1.5">
+                    {SCHEDULE_DAYS.map(day => {
+                      const selected = slot.days.includes(day);
+                      return (
+                        <button
+                          key={`${slot.id}-${day}`}
+                          type="button"
+                          onClick={() => updateEditSlot(slot.id, { days: selected ? slot.days.filter(d => d !== day) : [...slot.days, day] })}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${selected ? 'bg-accent-600 text-white' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'}`}
+                        >
+                          {day}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <MeetingTimes component={slot.type} days={slot.days} value={slot.dayTimes ?? {}} defaultStart={slot.startTime} defaultEnd={slot.endTime} onChange={dayTimes => updateEditSlot(slot.id, { dayTimes })} />
+                </div>
+              ))}
+            </div>
+            {editError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">{editError}</p>}
+            <div className="pt-2 flex justify-end gap-2">
+              <button type="button" disabled={editBusy} onClick={() => setEditClass(null)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">Cancel</button>
+              <button type="submit" disabled={editBusy} className="px-5 py-2 rounded-xl bg-accent-600 hover:bg-accent-700 text-white font-bold disabled:opacity-50 cursor-pointer">{editBusy ? 'Saving...' : 'Save changes'}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      <OverlapConfirmModal
+        overlaps={editOverlap}
+        forClass
+        onCancel={() => setEditOverlap(null)}
+        onConfirm={() => { setEditOverlap(null); void submitEdit(null, true); }}
+      />
+
+      {archiveTarget && (
+        <Modal isOpen={Boolean(archiveTarget)} onClose={() => { if (!archiveBusy) setArchiveTarget(null); }} title="Archive Class Section">
+          <form onSubmit={e => void submitArchive(e)} className="space-y-4 text-xs">
+            <p className="text-slate-600 dark:text-slate-300">{archiveTarget.courseCode} ({archiveTarget.section}) {'\u00B7'} {archiveTarget.courseTitle} {'\u00B7'} {studentsText(archiveTarget.studentCount)}</p>
+            <p className="text-slate-500 dark:text-slate-400">Choose why you are archiving this class.</p>
+            {([
+              { key: 'finished', label: 'Finished', text: 'The class is done and grades are submitted. Students keep seeing it under past classes.' },
+              { key: 'cancelled', label: 'Cancelled', text: 'The class will not continue. Enrolled students are notified and it is hidden from active classes.' },
+              { key: 'mistake', label: 'Created by mistake', text: 'The class should not exist. It is hidden from Students and the Class Secretary without notifying anyone.' },
+            ] as const).map(option => (
+              <label key={option.key} className={`flex gap-2.5 items-start p-3 rounded-xl border cursor-pointer ${archiveReasonChoice === option.key ? 'border-accent-500 bg-accent-50 dark:bg-accent-950/40' : 'border-slate-200 dark:border-slate-700'}`}>
+                <input type="radio" name="admin-archive-reason" value={option.key} checked={archiveReasonChoice === option.key} onChange={() => setArchiveReasonChoice(option.key)} className="mt-0.5 accent-accent-600" />
+                <span>
+                  <span className="block font-bold text-slate-700 dark:text-slate-200">{option.label}</span>
+                  <span className="text-slate-500 dark:text-slate-400">{option.text}</span>
+                </span>
+              </label>
+            ))}
+            {archiveError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">{archiveError}</p>}
+            <div className="pt-2 flex justify-end gap-2">
+              <button type="button" disabled={archiveBusy} onClick={() => setArchiveTarget(null)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">Cancel</button>
+              <button type="submit" disabled={archiveBusy} className="px-5 py-2 rounded-xl bg-accent-600 hover:bg-accent-700 text-white font-bold disabled:opacity-50 cursor-pointer">{archiveBusy ? 'Archiving...' : 'Archive class'}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {restoreTarget && (
+        <Modal isOpen={Boolean(restoreTarget)} onClose={() => { if (!restoreBusy) setRestoreTarget(null); }} title="Restore Class Section" size="sm">
+          <div className="space-y-4 text-xs">
+            <p className="text-slate-600 dark:text-slate-300">
+              Restore <strong>{restoreTarget.courseCode} ({restoreTarget.section})</strong> back to active classes?
+              {restoreTarget.archiveReason === 'cancelled' && ' Enrolled students will be notified that the class is back.'}
+            </p>
+            <div className="pt-2 flex justify-end gap-2">
+              <button type="button" disabled={restoreBusy} onClick={() => setRestoreTarget(null)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">Cancel</button>
+              <button type="button" disabled={restoreBusy} onClick={() => void submitRestore()} className="px-5 py-2 rounded-xl bg-accent-600 hover:bg-accent-700 text-white font-bold disabled:opacity-50 cursor-pointer">{restoreBusy ? 'Restoring...' : 'Restore class'}</button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </section>
   );
 };
 
-function ClassCard({ item, archived, onChangeFaculty, onRoster }: { item: AdminClassRow; archived: boolean; onChangeFaculty: () => void; onRoster: () => void }) {
+function ClassCard({ item, archived, onChangeFaculty, onEdit, onArchive, onRestore, onRoster }: { item: AdminClassRow; archived: boolean; onChangeFaculty: () => void; onEdit: () => void; onArchive: () => void; onRestore: () => void; onRoster: () => void }) {
+  const canEditOrArchive = item.current && !archived && item.archiveReason === null;
+  const canRestore = item.current && archived && item.archiveReason !== null && item.archiveReason !== 'completed';
   return <article className="flex min-w-0 flex-col justify-between space-y-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-lg bg-accent-50 px-2.5 py-1 text-[10px] font-extrabold tracking-wide text-accent-700 dark:bg-accent-950/40 dark:text-accent-300">{item.courseCode} {'\u00B7'} Year {item.yearLevel}</span>{archived && <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.archiveReason === 'cancelled' || item.archiveReason === 'mistake' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>{toReasonLabel(item.archiveReason)}</span>}</div>
@@ -842,8 +1161,11 @@ function ClassCard({ item, archived, onChangeFaculty, onRoster }: { item: AdminC
       <div className="space-y-2 text-xs text-slate-500 dark:text-slate-400"><p className="flex items-center gap-2"><CalendarDays className="h-3.5 w-3.5 shrink-0 text-accent-500" />{semesterLabel(item.semester)} {'\u00B7'} {schoolYearText(item.schoolYear)}</p><p className="flex items-center gap-2"><Users className="h-3.5 w-3.5 shrink-0 text-accent-500" />{item.faculty.name}</p><p className="flex items-start gap-2"><Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-500" />{scheduleText(item)} {'\u00B7'} {roomText(item)}</p></div>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800"><span className="text-xs font-bold text-slate-600 dark:text-slate-300">{studentsText(item.studentCount)}</span><div className="ml-auto flex shrink-0 flex-nowrap items-center justify-end gap-2">
-      {item.canChangeFaculty && <button type="button" aria-label={`Change Faculty for ${item.courseCode} ${item.section}`} title={`Change Faculty for ${item.courseCode} ${item.section}`} onClick={onChangeFaculty} className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"><UserRoundCog className="h-4 w-4" /></button>}
-      <button type="button" aria-label={`View details for ${item.courseCode} ${item.section}`} title={`View details for ${item.courseCode} ${item.section}`} onClick={onRoster} className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><Eye className="h-4 w-4" /></button>
+      {canEditOrArchive && <button type="button" aria-label={`Edit ${item.courseCode} ${item.section}`} title={`Edit ${item.courseCode} ${item.section}`} onClick={onEdit} className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer"><Pencil className="h-4 w-4" /></button>}
+      {canEditOrArchive && <button type="button" aria-label={`Archive ${item.courseCode} ${item.section}`} title={`Archive ${item.courseCode} ${item.section}`} onClick={onArchive} className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 cursor-pointer"><Archive className="h-4 w-4" /></button>}
+      {canRestore && <button type="button" aria-label={`Restore ${item.courseCode} ${item.section}`} title={`Restore ${item.courseCode} ${item.section}`} onClick={onRestore} className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-accent-50 text-accent-700 hover:bg-accent-100 dark:bg-accent-950/40 dark:text-accent-300 dark:hover:bg-accent-900/40 cursor-pointer"><RotateCcw className="h-4 w-4" /></button>}
+      {item.canChangeFaculty && <button type="button" aria-label={`Change Faculty for ${item.courseCode} ${item.section}`} title={`Change Faculty for ${item.courseCode} ${item.section}`} onClick={onChangeFaculty} className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer"><UserRoundCog className="h-4 w-4" /></button>}
+      <button type="button" aria-label={`View details for ${item.courseCode} ${item.section}`} title={`View details for ${item.courseCode} ${item.section}`} onClick={onRoster} className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"><Eye className="h-4 w-4" /></button>
     </div></div>
   </article>;
 }

@@ -171,7 +171,7 @@ test('Dean approve with authenticator 2FA asks for the code and sends it', async
 test('Superadmin sees Grade Submissions read-only, without Approve or Reject', async ({ page }) => {
   await mockGradeApi(page);
   await signInAs(page, 'superadmin');
-  await page.goto('/superadmin/grade-submissions');
+  await page.goto('/associate-dean/grade-submissions');
 
   // Submissions tab is readable.
   await expect(page.getByRole('cell', { name: /DENT 101 A/ })).toBeVisible();

@@ -75,7 +75,7 @@ A retired address is refused everywhere: password sign-in, Google sign-in, passw
 
 ## 7. Server script (system administrator only)
 
-Run on the server, for example `docker compose exec web php /var/www/html/backend/bin/account-admin.php <command>`. Every command prints what it will do, asks `Type YES to continue`, runs in one transaction, and audits as "System" with the reason.
+Run on the server, for example `docker compose exec web php /var/www/html/backend/bin/account-admin.php <command>` (`create-associate-dean`, `create-superadmin` alias, `create-dean`, `bootstrap-leadership`, `reset-associate-dean-2fa`, `reset-superadmin-2fa` alias, `move-associate-dean-email`, `move-email` alias, `unretire-email`). Every command prints what it will do, asks `Type YES to continue`, runs in one transaction, and audits as "System" with the reason. In-app leadership handovers are symmetric: Associate Dean hands over the Dean role from People & Accounts (`POST /api/admin/people/transfer-dean`), and Dean hands over the Associate Dean role from Dean Profile (`GET /api/admin/associate-dean`, `POST /api/admin/associate-dean/handover`), both between terms only.
 
 | Command | Does | Refuses when |
 |---|---|---|

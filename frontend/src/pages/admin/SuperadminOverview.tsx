@@ -28,14 +28,14 @@ const margin = { top: 10, right: 10, left: -25, bottom: 0 };
 export function attentionRows(a: AdminOverview['attention']): Array<{ count: number | null; text: string; to: string }> {
   const pendingFaceRevokes = a.faceRevokeRequestsPending ?? 0;
   const rows = [
-    { count: pendingFaceRevokes, text: pendingFaceRevokes === 1 ? 'Face revocation request awaiting review' : 'Face revocation requests awaiting review', to: '/superadmin/face-enrolments' },
-    { count: a.expiredInvitations.faculty, text: a.expiredInvitations.faculty === 1 ? 'Faculty invitation has expired' : 'Faculty invitations have expired', to: '/superadmin/people?kind=faculty&status=invited&invitation=expired' },
-    { count: a.expiredInvitations.students, text: a.expiredInvitations.students === 1 ? 'Student invitation has expired' : 'Student invitations have expired', to: '/superadmin/people?kind=student&status=invited&invitation=expired' },
-    { count: a.facultyWithoutClasses, text: a.facultyWithoutClasses === 1 ? 'Faculty account has no classes this school year' : 'Faculty accounts have no classes this school year', to: '/superadmin/people?kind=faculty&classes=none' },
-    { count: a.inactive30.faculty, text: a.inactive30.faculty === 1 ? 'Faculty account inactive for 30+ days' : 'Faculty accounts inactive for 30+ days', to: '/superadmin/people?kind=faculty&activity=inactive30' },
-    { count: a.inactive30.students, text: a.inactive30.students === 1 ? 'Student account inactive for 30+ days' : 'Student accounts inactive for 30+ days', to: '/superadmin/people?kind=student&activity=inactive30' },
+    { count: pendingFaceRevokes, text: pendingFaceRevokes === 1 ? 'Face revocation request awaiting review' : 'Face revocation requests awaiting review', to: '/associate-dean/face-enrolments' },
+    { count: a.expiredInvitations.faculty, text: a.expiredInvitations.faculty === 1 ? 'Faculty invitation has expired' : 'Faculty invitations have expired', to: '/associate-dean/people?kind=faculty&status=invited&invitation=expired' },
+    { count: a.expiredInvitations.students, text: a.expiredInvitations.students === 1 ? 'Student invitation has expired' : 'Student invitations have expired', to: '/associate-dean/people?kind=student&status=invited&invitation=expired' },
+    { count: a.facultyWithoutClasses, text: a.facultyWithoutClasses === 1 ? 'Faculty account has no classes this school year' : 'Faculty accounts have no classes this school year', to: '/associate-dean/people?kind=faculty&classes=none' },
+    { count: a.inactive30.faculty, text: a.inactive30.faculty === 1 ? 'Faculty account inactive for 30+ days' : 'Faculty accounts inactive for 30+ days', to: '/associate-dean/people?kind=faculty&activity=inactive30' },
+    { count: a.inactive30.students, text: a.inactive30.students === 1 ? 'Student account inactive for 30+ days' : 'Student accounts inactive for 30+ days', to: '/associate-dean/people?kind=student&activity=inactive30' },
   ].filter(r => r.count > 0) as Array<{ count: number | null; text: string; to: string }>;
-  return a.nextTermMissing ? [...rows, { count: null, text: 'The next term has no dates yet', to: '/superadmin/terms' }] : rows;
+  return a.nextTermMissing ? [...rows, { count: null, text: 'The next term has no dates yet', to: '/associate-dean/terms' }] : rows;
 }
 
 export const SuperadminOverview: React.FC = () => {
@@ -88,10 +88,10 @@ export const SuperadminOverview: React.FC = () => {
 
   const term = data.setup.currentTerm;
   const tiles: Tile[] = [
-    { label: 'Current Term', value: term ? semesterLabel(term.semester) : 'No current term', sub: term ? `${schoolYearText(term.schoolYear)}${term.endDate ? ` · ends ${shortDate(term.endDate)}` : ''}` : 'Add the term dates', to: '/superadmin/terms' },
-    { label: 'Courses', value: String(data.setup.courses.active), sub: `${data.setup.courses.retired} retired`, to: '/superadmin/course-catalog' },
-    { label: 'Rooms', value: String(data.setup.rooms.active), sub: `${data.setup.rooms.retired} retired`, to: '/superadmin/rooms' },
-    { label: 'Face Enrolments', value: String((data.faceRevokeRequestsPending ?? 0) + (data.faceFlagsOpen ?? 0)), sub: `${data.faceRevokeRequestsPending ?? 0} pending · ${data.faceFlagsOpen ?? 0} flags`, to: '/superadmin/face-enrolments' },
+    { label: 'Current Term', value: term ? semesterLabel(term.semester) : 'No current term', sub: term ? `${schoolYearText(term.schoolYear)}${term.endDate ? ` \u00B7 ends ${shortDate(term.endDate)}` : ''}` : 'Add the term dates', to: '/associate-dean/terms' },
+    { label: 'Courses', value: String(data.setup.courses.active), sub: `${data.setup.courses.retired} retired`, to: '/associate-dean/course-catalog' },
+    { label: 'Rooms', value: String(data.setup.rooms.active), sub: `${data.setup.rooms.retired} retired`, to: '/associate-dean/rooms' },
+    { label: 'Face Enrolments', value: String((data.faceRevokeRequestsPending ?? 0) + (data.faceFlagsOpen ?? 0)), sub: `${data.faceRevokeRequestsPending ?? 0} pending \u00B7 ${data.faceFlagsOpen ?? 0} flags`, to: '/associate-dean/face-enrolments' },
   ];
 
   return (
@@ -254,7 +254,7 @@ export const SuperadminOverview: React.FC = () => {
       <section aria-label="Latest audit events" className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Latest Audit Events</h3>
-          <button type="button" onClick={() => navigate('/superadmin/audit-trail')} className="px-2 py-1.5 -my-1.5 -mr-2 rounded-lg text-xs font-bold whitespace-nowrap text-accent-600 hover:underline cursor-pointer">View audit trail</button>
+          <button type="button" onClick={() => navigate('/associate-dean/audit-trail')} className="px-2 py-1.5 -my-1.5 -mr-2 rounded-lg text-xs font-bold whitespace-nowrap text-accent-600 hover:underline cursor-pointer">View audit trail</button>
         </div>
         {data.recentAuditEvents.length === 0 ? (
           <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">No audit events recorded yet.</p>

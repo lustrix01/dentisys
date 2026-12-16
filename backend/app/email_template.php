@@ -292,6 +292,17 @@ function email_dean_transferred_html(string $name, array $lines): string
     ]);
 }
 
+function email_associate_dean_handover_html(string $name, array $lines): string
+{
+    return email_render([
+        'preheader' => 'The Associate Dean role in DentiSYS changed hands.',
+        'greeting' => $name !== '' ? "Hello {$name}," : 'Hello,',
+        'intro' => $lines,
+        'notice' => 'You were signed out everywhere. Sign in again to continue.',
+        'signature' => ['name' => 'DentiSYS Support', 'lines' => ['Bicol University College of Dental Medicine']],
+    ]);
+}
+
 /** The Superadmin moved a class between Faculty members; $lines say what happened for this person (already HTML-safe). */
 function email_class_faculty_changed_html(string $name, string $preheader, array $lines): string
 {

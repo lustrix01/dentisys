@@ -255,7 +255,7 @@ export const FaceEnrolmentFlags: React.FC = () => {
   const reqClassOptions = options.classes.filter(c => !reqCourseId || c.courseId === reqCourseId);
 
   const selectRequestAction = (req: FaceRevokeRequest, next: RevokeRequestAction) => {
-    if (next === 'open-people') { navigate('/superadmin/people?kind=student'); return; }
+    if (next === 'open-people') { navigate('/associate-dean/people?kind=student'); return; }
     setReqNote('');
     setReqNoteError('');
     setReqModalAction(next);
@@ -319,7 +319,7 @@ export const FaceEnrolmentFlags: React.FC = () => {
   const flagClassOptions = options.classes.filter(c => !flagCourseId || c.courseId === flagCourseId);
 
   const selectFlagAction = (flag: FaceFlag, next: FlagAction) => {
-    if (next === 'open-people') { navigate('/superadmin/people?kind=student'); return; }
+    if (next === 'open-people') { navigate('/associate-dean/people?kind=student'); return; }
     setFlagNote('');
     setFlagNoteError('');
     setFlagAction(next);

@@ -4250,7 +4250,7 @@ $classEditInsert->execute([
 ]);
 $classEditForeignId = (int) $classEditInsert->fetchColumn();
 
-[$classEditStatus, $classEditBody] = integration_http_json('/api/faculty/classes/update', $generatedFacultyAccessToken, [
+[$classEditStatus, $classEditBody] = integration_http_json('/api/admin/classes/update', $superAccessToken, [
     'csId' => (string) $classEditOwnedId,
     'csName' => 'Edited Class ' . $classEditFixtureSuffix,
     'block' => 'B',
@@ -4258,7 +4258,7 @@ $classEditForeignId = (int) $classEditInsert->fetchColumn();
     'lecRoom' => 'Updated Lecture ' . $classEditFixtureSuffix,
     'labRoom' => 'Updated Laboratory ' . $classEditFixtureSuffix,
 ]);
-expect_same(200, $classEditStatus, 'Faculty can update an owned class section');
+expect_same(200, $classEditStatus, 'Associate Dean can update a class section');
 expect_same((string) $classEditOwnedId, (string) ($classEditBody['csId'] ?? ''), 'Class update returns the authoritative section ID');
 $classEditRowStmt = $pdo->prepare(
     'SELECT cs_name, course_id, semester, school_year, year_level, lab_room, lec_room, block FROM class_sections WHERE cs_id = ?'
@@ -4273,7 +4273,7 @@ expect_same('Updated Lecture ' . $classEditFixtureSuffix, $classEditRow['lec_roo
 expect_same('Updated Laboratory ' . $classEditFixtureSuffix, $classEditRow['lab_room'] ?? null, 'Laboratory room persists in the laboratory-room field');
 
 $classEditAuditStmt = $pdo->prepare(
-    "SELECT actor_user_id, scope_cs_id, target_id, before_state_json, after_state_json
+    "SELECT actor_role, scope_cs_id, target_id, before_state_json, after_state_json
        FROM audit_events
       WHERE action_code = 'class_update' AND target_id = ?
       ORDER BY sequence_number DESC
@@ -4283,12 +4283,18 @@ $classEditAuditStmt->execute([(string) $classEditOwnedId]);
 $classEditAudit = $classEditAuditStmt->fetch(PDO::FETCH_ASSOC);
 $classEditBefore = json_decode((string) ($classEditAudit['before_state_json'] ?? ''), true);
 $classEditAfter = json_decode((string) ($classEditAudit['after_state_json'] ?? ''), true);
-expect_same((string) $userId, (string) ($classEditAudit['actor_user_id'] ?? ''), 'Class update audit preserves the authenticated actor');
+expect_same('superadmin', (string) ($classEditAudit['actor_role'] ?? ''), 'Class update audit preserves the authenticated Associate Dean actor');
 expect_same((string) $classEditOwnedId, (string) ($classEditAudit['scope_cs_id'] ?? ''), 'Class update audit preserves the class-section scope');
 expect_same('Original Lecture ' . $classEditFixtureSuffix, $classEditBefore['lec_room'] ?? null, 'Class update audit records the prior lecture room');
 expect_same('Updated Laboratory ' . $classEditFixtureSuffix, $classEditAfter['lab_room'] ?? null, 'Class update audit records the new laboratory room');
 
-[$classEditProtectedStatus, $classEditProtectedBody] = integration_http_json('/api/faculty/classes/update', $generatedFacultyAccessToken, [
+[$classEditFacMetaStatus] = integration_http_json('/api/faculty/classes/update', $generatedFacultyAccessToken, [
+    'csId' => (string) $classEditOwnedId,
+    'csName' => 'Faculty Blocked Name ' . $classEditFixtureSuffix,
+]);
+expect_same(403, $classEditFacMetaStatus, 'Faculty cannot change class metadata fields');
+
+[$classEditProtectedStatus, $classEditProtectedBody] = integration_http_json('/api/admin/classes/update', $superAccessToken, [
     'csId' => (string) $classEditOwnedId,
     'semester' => '2ND',
     'schoolYear' => '2027-2028',
@@ -4315,7 +4321,7 @@ expect_same(400, $classEditInvalidIdStatus, 'Invalid class-section identifiers a
 
 [$classEditForeignStatus, $classEditForeignBody] = integration_http_json('/api/faculty/classes/update', $generatedFacultyAccessToken, [
     'csId' => (string) $classEditForeignId,
-    'csName' => 'Unauthorized Update Must Not Persist',
+    'lecRoom' => 'Unauthorized Room Must Not Persist',
 ]);
 expect_same(403, $classEditForeignStatus, 'Faculty cannot update another Faculty member\'s class section');
 expect_true(($classEditForeignBody['code'] ?? null) !== null, 'Ownership denial returns a structured error');
@@ -4344,11 +4350,11 @@ expect_same('Updated Laboratory ' . $classEditFixtureSuffix, $classEditReadRow['
 $classTitleCatalogStmt = $pdo->prepare('SELECT name FROM courses WHERE course_id = ?');
 $classTitleCatalogStmt->execute([$classEditCourseId]);
 $classTitleCatalogBefore = $classTitleCatalogStmt->fetchColumn();
-[$classTitleStatus] = integration_http_json('/api/faculty/classes/update', $generatedFacultyAccessToken, [
+[$classTitleStatus] = integration_http_json('/api/admin/classes/update', $superAccessToken, [
     'csId' => (string) $classEditOwnedId,
     'courseName' => 'Own Class Title ' . $classEditFixtureSuffix,
 ]);
-expect_same(200, $classTitleStatus, 'Faculty can set their own course title for a class');
+expect_same(200, $classTitleStatus, 'Associate Dean can set a per-class course title');
 $classTitleCatalogStmt->execute([$classEditCourseId]);
 expect_same($classTitleCatalogBefore, $classTitleCatalogStmt->fetchColumn(), 'Setting a class title does not rename the shared catalog course');
 $classTitleRowStmt = $pdo->prepare('SELECT course_title FROM class_sections WHERE cs_id = ?');
@@ -4362,31 +4368,29 @@ $classTitleReadRow = array_values(array_filter(
 expect_same('Own Class Title ' . $classEditFixtureSuffix, $classTitleReadRow['courseName'] ?? null, 'Class reads show the class title');
 expect_same($classTitleCatalogBefore, $classTitleReadRow['catalogCourseName'] ?? null, 'Class reads keep the shared catalog name');
 
-// CLS-001: term identity stays protected even before scores or grades.
-[$classSemesterStatus] = integration_http_json('/api/faculty/classes/update', $generatedFacultyAccessToken, [
+[$classSemesterStatus] = integration_http_json('/api/admin/classes/update', $superAccessToken, [
     'csId' => (string) $classEditOwnedId,
     'semester' => '2nd Semester',
 ]);
 expect_same(409, $classSemesterStatus, 'Semester cannot change before any score or grade is recorded');
 $classEditRowStmt->execute([$classEditOwnedId]);
 expect_same('1ST', $classEditRowStmt->fetch(PDO::FETCH_ASSOC)['semester'] ?? null, 'The original canonical semester is preserved');
-[$classUnitsStatus] = integration_http_json('/api/faculty/classes/update', $generatedFacultyAccessToken, [
+[$classUnitsStatus] = integration_http_json('/api/admin/classes/update', $superAccessToken, [
     'csId' => (string) $classEditOwnedId,
     'lectureUnits' => 2,
     'labUnits' => 1.5,
 ]);
-expect_same(200, $classUnitsStatus, 'Lecture and laboratory units can be set from Edit Class when the course has none recorded');
+expect_same(200, $classUnitsStatus, 'Lecture and laboratory units can be set from Associate Dean Edit Class when the course has none recorded');
 $classUnitsCourseStmt = $pdo->prepare('SELECT units, lecture_units, lab_units FROM courses WHERE course_id = ?');
 $classUnitsCourseStmt->execute([$classEditCourseId]);
 $classUnitsCourse = $classUnitsCourseStmt->fetch(PDO::FETCH_ASSOC);
 expect_same(['3.5', '2.0', '1.5'], [(string) ($classUnitsCourse['units'] ?? ''), (string) ($classUnitsCourse['lecture_units'] ?? ''), (string) ($classUnitsCourse['lab_units'] ?? '')], 'Edit Class stores the lecture/laboratory split and total units');
-[$classSemesterBadStatus] = integration_http_json('/api/faculty/classes/update', $generatedFacultyAccessToken, [
+[$classSemesterBadStatus] = integration_http_json('/api/admin/classes/update', $superAccessToken, [
     'csId' => (string) $classEditOwnedId,
     'semester' => 'Third Term',
 ]);
 expect_same(422, $classSemesterBadStatus, 'An unknown semester is rejected');
 
-// Course and term are locked once the class has scores or grades.
 $gradedClassStmt = $pdo->prepare(
     "SELECT cs.cs_id, cs.semester FROM class_sections cs
       WHERE cs.instructor_user_id = (SELECT user_id FROM user_accounts WHERE login_email = 'faculty@bicol-u.edu.ph')
@@ -4397,7 +4401,7 @@ $gradedClassStmt = $pdo->prepare(
 $gradedClassStmt->execute([academic_current_school_year($pdo)]);
 $gradedClass = $gradedClassStmt->fetch(PDO::FETCH_ASSOC);
 expect_true(is_array($gradedClass), 'Seeded Faculty has a current-year class with recorded scores');
-[$gradedTermStatus] = integration_http_json('/api/faculty/classes/update', $seedFacultyAccessToken, [
+[$gradedTermStatus] = integration_http_json('/api/admin/classes/update', $superAccessToken, [
     'csId' => (string) ($gradedClass['cs_id'] ?? 0),
     'semester' => stripos((string) ($gradedClass['semester'] ?? ''), '2') !== false ? '1st Semester' : '2nd Semester',
 ]);
@@ -4585,13 +4589,14 @@ foreach (['F', 'C', 'M', 'P'] as $archiveTag) {
         ->execute([$rosterStudentId, $archiveIds[$archiveTag]]);
 }
 $archiveClass = static fn(int $csId, string $reason): array => integration_http_json('/api/faculty/classes/archive', $generatedFacultyAccessToken, ['csId' => $csId, 'reason' => $reason]);
+$adminArchiveClass = static fn(int $csId, string $reason): array => integration_http_json('/api/admin/classes/archive', $superAccessToken, ['csId' => $csId, 'reason' => $reason]);
 $archiveStudentVisible = static fn(int $csId): bool => count(array_filter(
     student_academic_class_rows($pdo, $rosterStudentId),
     static fn(array $row): bool => (int) $row['classId'] === $csId
 )) === 1;
 $archiveNoticeCount = $pdo->prepare('SELECT COUNT(*) FROM notifications WHERE recipient_user_id = ? AND entity_id = ? AND title = ?');
 
-[$archiveBadStatus, $archiveBadBody] = $archiveClass($archiveIds['C'], 'bogus');
+[$archiveBadStatus, $archiveBadBody] = $adminArchiveClass($archiveIds['C'], 'bogus');
 expect_same([400, 'Choose Finished, Cancelled, or Created by mistake.'], [$archiveBadStatus, $archiveBadBody['message'] ?? null], 'Archive rejects an unknown reason');
 
 $pdo->prepare("INSERT INTO attendance_sessions (cs_id, secretary_user_id, owner_user_id, session_date, session_code, status) VALUES (?, ?, ?, CURRENT_DATE, ?, 'active')")
@@ -4603,7 +4608,7 @@ $pdo->prepare("INSERT INTO attendance_sessions (cs_id, secretary_user_id, owner_
     ->execute([$archiveIds['C'], $userId, $userId, 'ARCH-SCHED-' . $archiveFixture]);
 
 $pdo->prepare("UPDATE enrollments SET retention_state = 'remedial' WHERE student_id = ? AND cs_id = ?")->execute([$rosterStudentId, $archiveIds['C']]);
-[$archivePendingStatus, $archivePendingBody] = $archiveClass($archiveIds['C'], 'cancelled');
+[$archivePendingStatus, $archivePendingBody] = $adminArchiveClass($archiveIds['C'], 'cancelled');
 expect_same([409, 'A class with a pending remedial can only be archived as Finished.'], [$archivePendingStatus, $archivePendingBody['message'] ?? null], 'A pending remedial refuses Cancelled');
 $pdo->prepare("UPDATE enrollments SET retention_state = 'active' WHERE student_id = ? AND cs_id = ?")->execute([$rosterStudentId, $archiveIds['C']]);
 
@@ -4612,8 +4617,8 @@ $pdo->prepare('UPDATE class_sections SET secretary_user_id = ? WHERE cs_id = ?')
 $archivePreListed = array_values(array_filter($archivePreListBody['classes'] ?? [], static fn(array $row): bool => (int) $row['csId'] === $archiveIds['C']))[0] ?? [];
 expect_same([1, 'Roster Notice Fixture'], [$archivePreListed['scheduledSessionCount'] ?? null, $archivePreListed['secretaryName'] ?? null], 'Faculty class list returns the scheduled session count and Secretary name');
 $pdo->prepare('UPDATE class_sections SET secretary_user_id = NULL WHERE cs_id = ?')->execute([$archiveIds['C']]);
-[$archiveCancelStatus, $archiveCancelBody] = $archiveClass($archiveIds['C'], 'cancelled');
-expect_same(200, $archiveCancelStatus, 'Faculty can archive a class as Cancelled');
+[$archiveCancelStatus, $archiveCancelBody] = $adminArchiveClass($archiveIds['C'], 'cancelled');
+expect_same(200, $archiveCancelStatus, 'Associate Dean can archive a class as Cancelled');
 expect_same('cancelled', $archiveCancelBody['archiveReason'] ?? null, 'Archive returns the reason');
 expect_same(false, $archiveStudentVisible($archiveIds['C']), 'A cancelled class is hidden from the Student');
 $archiveNoticeCount->execute([$rosterNoticeUserId, (string) $archiveIds['C'], 'Class cancelled']);
@@ -4631,8 +4636,8 @@ expect_same(409, $archiveUnenrollStatus, 'An archived class refuses remove-stude
 $archiveListed = array_values(array_filter($archiveListBody['classes'] ?? [], static fn(array $row): bool => (int) $row['csId'] === $archiveIds['C']))[0] ?? [];
 expect_same(['cancelled', true, 0], [$archiveListed['archiveReason'] ?? null, $archiveListed['isArchived'] ?? null, $archiveListed['scheduledSessionCount'] ?? null], 'Faculty class list marks the archived class with no scheduled sessions');
 
-[$archiveRestoreStatus] = integration_http_json('/api/faculty/classes/restore', $generatedFacultyAccessToken, ['csId' => $archiveIds['C']]);
-expect_same(200, $archiveRestoreStatus, 'Faculty can restore an archived class');
+[$archiveRestoreStatus] = integration_http_json('/api/admin/classes/restore', $superAccessToken, ['csId' => $archiveIds['C']]);
+expect_same(200, $archiveRestoreStatus, 'Associate Dean can restore a cancelled class');
 expect_same(true, $archiveStudentVisible($archiveIds['C']), 'A restored class is visible to the Student again');
 $archiveNoticeCount->execute([$rosterNoticeUserId, (string) $archiveIds['C'], 'Class restored']);
 expect_same(1, (int) $archiveNoticeCount->fetchColumn(), 'Restoring a cancelled class notifies the Student');
@@ -4645,8 +4650,8 @@ expect_same(200, $archiveFinishStatus, 'Faculty can archive a class as Finished'
 expect_same(true, $archiveStudentVisible($archiveIds['F']), 'A finished class stays visible to the Student');
 $finishedStudentRow = array_values(array_filter(student_academic_class_rows($pdo, $rosterStudentId), static fn(array $row): bool => (int) $row['classId'] === $archiveIds['F']))[0] ?? [];
 expect_same('finished', $finishedStudentRow['archiveReason'] ?? null, 'Student class rows expose archiveReason for a finished class');
-[$archiveMistakeStatus] = $archiveClass($archiveIds['M'], 'mistake');
-expect_same(200, $archiveMistakeStatus, 'Faculty can archive a class as Created by mistake');
+[$archiveMistakeStatus] = $adminArchiveClass($archiveIds['M'], 'mistake');
+expect_same(200, $archiveMistakeStatus, 'Associate Dean can archive a class as Created by mistake');
 expect_same(false, $archiveStudentVisible($archiveIds['M']), 'A created-by-mistake class is hidden from the Student');
 $archiveNoticeCount->execute([$rosterNoticeUserId, (string) $archiveIds['M'], 'Class cancelled']);
 expect_same(0, (int) $archiveNoticeCount->fetchColumn(), 'Created by mistake does not notify Students');

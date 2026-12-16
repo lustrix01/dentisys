@@ -10,18 +10,7 @@ const onDemo = Boolean(process.env.E2E_FACULTY_EMAIL);
 const FACULTY_EMAIL = process.env.E2E_FACULTY_EMAIL ?? 'faculty@bicol-u.edu.ph';
 const FACULTY_PASSWORD = process.env.E2E_FACULTY_PASSWORD ?? 'Faculty123!';
 
-test('a Faculty account is refused on /superadmin/sign-in and still signs in on /login', async ({ page }) => {
-  await page.goto('/superadmin/sign-in');
-  await expect(page.getByRole('heading', { name: 'Associate Dean Sign In' })).toBeVisible();
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
-  await expect(page.getByLabel('Remember me for 7 days')).toHaveCount(0);
-  await page.locator('input[inputmode="email"]').fill(FACULTY_EMAIL);
-  await page.locator('input[type="password"]').fill(FACULTY_PASSWORD);
-  await page.locator('button[type="submit"]').click();
-  await expect(page.getByText('The university email or password is incorrect.')).toBeVisible();
-  await expect(page).toHaveURL('/superadmin/sign-in');
-
-  // The good sign-in clears the one counted failure.
+test('Faculty signs in on shared /login', async ({ page }) => {
   await page.goto('/login');
   await page.locator('input[inputmode="email"]').fill(FACULTY_EMAIL);
   await page.locator('input[type="password"]').fill(FACULTY_PASSWORD);
@@ -29,22 +18,14 @@ test('a Faculty account is refused on /superadmin/sign-in and still signs in on 
   await expect(page).not.toHaveURL(/\/login/);
 });
 
-test('the Superadmin is refused on /login and reaches 2FA on /superadmin/sign-in', async ({ page }) => {
-  test.skip(onDemo, 'demo.env holds no Superadmin login');
+test('Associate Dean signs in on shared /login, completes 2FA, and lands on /associate-dean/overview', async ({ page }) => {
+  test.skip(onDemo, 'demo.env holds no Associate Dean login');
   await page.goto('/login');
-  await page.locator('input[inputmode="email"]').fill(SUPERADMIN_EMAIL);
-  await page.locator('input[type="password"]').fill(SUPERADMIN_PASSWORD);
-  await page.locator('button[type="submit"]').click();
-  await expect(page.getByText('The university email or password is incorrect.')).toBeVisible();
-  await expect(page).toHaveURL('/login');
-
-  await page.goto('/superadmin/sign-in');
-  await expect(page.getByRole('heading', { name: 'Associate Dean Sign In' })).toBeVisible();
   await page.locator('input[inputmode="email"]').fill(SUPERADMIN_EMAIL);
   await page.locator('input[type="password"]').fill(SUPERADMIN_PASSWORD);
   await page.locator('button[type="submit"]').click();
   await expect(page).toHaveURL(/\/2fa\/verify/);
   await page.locator('input[inputmode="numeric"]').fill(await nextCode());
   await page.getByRole('button', { name: 'Verify', exact: true }).click();
-  await expect(page).toHaveURL('/superadmin/overview');
+  await expect(page).toHaveURL('/associate-dean/overview');
 });

@@ -38,12 +38,12 @@ async function signInRole(page: Page, role: Role) {
       body: JSON.stringify(mePayload),
     }),
   );
-  await page.goto(role === 'superadmin' ? '/superadmin/sign-in' : '/login');
+  await page.goto('/login');
   await page.fill('input[inputmode="email"]', `${role}@bicol-u.edu.ph`);
   await page.fill('input[type="password"]', 'Password123!');
   await page.click('button[type="submit"]');
   await expect(page).toHaveURL(
-    role === 'superadmin' ? '/superadmin/overview' : role === 'student' ? '/student/dashboard' : '/',
+    role === 'superadmin' ? '/associate-dean/overview' : role === 'student' ? '/student/dashboard' : '/',
   );
 }
 
@@ -133,17 +133,17 @@ test.describe('Item 9.27 breadcrumbs', () => {
   test('Superadmin routes render plain-text current crumb with aria-current="page" and Home link to /', async ({ page }) => {
     await signInRole(page, 'superadmin');
     const routes: Array<[string, CrumbExpectation[]]> = [
-      ['/superadmin/overview', [{ name: 'Home', href: '/' }, { name: 'Overview' }]],
-      ['/superadmin/people', [{ name: 'Home', href: '/' }, { name: 'People & Accounts' }]],
-      ['/superadmin/classes', [{ name: 'Home', href: '/' }, { name: 'Classes' }]],
-      ['/superadmin/grade-submissions', [{ name: 'Home', href: '/' }, { name: 'Grade Submissions' }]],
-      ['/superadmin/course-catalog', [{ name: 'Home', href: '/' }, { name: 'Course Catalog' }]],
-      ['/superadmin/terms', [{ name: 'Home', href: '/' }, { name: 'Academic Terms' }]],
-      ['/superadmin/rooms', [{ name: 'Home', href: '/' }, { name: 'Rooms' }]],
-      ['/superadmin/face-enrolments', [{ name: 'Home', href: '/' }, { name: 'Face Enrolments' }]],
-      ['/superadmin/audit-trail', [{ name: 'Home', href: '/' }, { name: 'Audit Trail' }]],
-      ['/superadmin/profile', [{ name: 'Home', href: '/' }, { name: 'Associate Dean Profile' }]],
-      ['/superadmin/settings', [{ name: 'Home', href: '/' }, { name: 'Associate Dean Settings' }]],
+      ['/associate-dean/overview', [{ name: 'Home', href: '/' }, { name: 'Overview' }]],
+      ['/associate-dean/people', [{ name: 'Home', href: '/' }, { name: 'People & Accounts' }]],
+      ['/associate-dean/classes', [{ name: 'Home', href: '/' }, { name: 'Classes' }]],
+      ['/associate-dean/grade-submissions', [{ name: 'Home', href: '/' }, { name: 'Grade Submissions' }]],
+      ['/associate-dean/course-catalog', [{ name: 'Home', href: '/' }, { name: 'Course Catalog' }]],
+      ['/associate-dean/terms', [{ name: 'Home', href: '/' }, { name: 'Academic Terms' }]],
+      ['/associate-dean/rooms', [{ name: 'Home', href: '/' }, { name: 'Rooms' }]],
+      ['/associate-dean/face-enrolments', [{ name: 'Home', href: '/' }, { name: 'Face Enrolments' }]],
+      ['/associate-dean/audit-trail', [{ name: 'Home', href: '/' }, { name: 'Audit Trail' }]],
+      ['/associate-dean/profile', [{ name: 'Home', href: '/' }, { name: 'Associate Dean Profile' }]],
+      ['/associate-dean/settings', [{ name: 'Home', href: '/' }, { name: 'Associate Dean Settings' }]],
     ];
     for (const [route, expected] of routes) {
       await assertBreadcrumbs(page, route, expected);

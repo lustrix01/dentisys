@@ -7,7 +7,7 @@ import { nextCode, SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD } from './superadminSig
 test.describe.configure({ timeout: 180_000 });
 
 async function passwordStep(page: Page): Promise<void> {
-  await page.goto('/superadmin/sign-in'); // 12.8
+  await page.goto('/login');
   await page.locator('input[inputmode="email"]').fill(SUPERADMIN_EMAIL);
   await page.locator('input[type="password"]').fill(SUPERADMIN_PASSWORD);
   await page.locator('button[type="submit"]').click();
@@ -42,7 +42,7 @@ test('a ticked device skips the code at the next sign-in until it is forgotten',
     await page.locator('input[inputmode="numeric"]').fill(await nextCode());
     await box.check();
     await page.getByRole('button', { name: 'Verify', exact: true }).click();
-    await expect(page).toHaveURL('/superadmin/overview');
+    await expect(page).toHaveURL('/associate-dean/overview');
 
     // The browser now holds the cookie (HttpOnly: only its presence in the cookie jar can be seen).
     const cookies = await page.context().cookies();
@@ -57,12 +57,12 @@ test('a ticked device skips the code at the next sign-in until it is forgotten',
     // 2. Normal sign-out keeps the device remembered.
     await page.locator('header button:has(.lucide-chevron-down)').click();
     await page.getByRole('button', { name: 'Sign out' }).click();
-    await expect(page).toHaveURL('/superadmin/sign-in');
+    await expect(page).toHaveURL('/login');
     expect((await page.context().cookies()).some(c => c.name === 'trusted_device')).toBe(true);
 
     // 3. Password only: no code step, straight to the Overview.
     await passwordStep(page);
-    await expect(page).toHaveURL('/superadmin/overview');
+    await expect(page).toHaveURL('/associate-dean/overview');
     await expect(page).not.toHaveURL(/\/2fa\/verify/);
 
     // 4. Forget (as the Profile button does), then the code step is back.

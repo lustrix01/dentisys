@@ -53,9 +53,9 @@ async function mockClasses(page: Page, seen: URLSearchParams[] = []) {
 test.describe('Superadmin Classes', () => {
   test.beforeEach(async ({ page }) => { await signInAs(page, 'superadmin'); });
 
-  test('lists the classes from the API as cards; shows Create class and Import class; no preview data, no Edit/Archive/Restore', async ({ page }) => {
+  test('lists the classes from the API as cards; shows Create class, Import class, Edit, and Archive; no preview data', async ({ page }) => {
     await mockClasses(page);
-    await page.goto('/superadmin/classes');
+    await page.goto('/associate-dean/classes');
     await expect(page.getByRole('heading', { name: 'Oral Pathology' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Dental Anatomy' })).toBeVisible();
     await expect(page.locator('article', { hasText: 'Dr. Reyes' })).toBeVisible();
@@ -65,12 +65,13 @@ test.describe('Superadmin Classes', () => {
     await expect(page.getByText(/Preview data/i)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Create class/i }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /Import class/i }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /^(Edit|Archive|Restore)/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Edit / }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Archive / }).first()).toBeVisible();
   });
 
   test('Create class and Import class modals open on Associate Dean Classes and list active Faculty only', async ({ page }) => {
     await mockClasses(page);
-    await page.goto('/superadmin/classes');
+    await page.goto('/associate-dean/classes');
     await page.getByRole('button', { name: /Create class/i }).first().click();
     const createDialog = page.getByRole('dialog');
     await expect(createDialog).toBeVisible();
@@ -87,7 +88,7 @@ test.describe('Superadmin Classes', () => {
   test('search and the Faculty filter go to the API; the Faculty filter marks a deactivated member; Clear filters resets', async ({ page }) => {
     const seen: URLSearchParams[] = [];
     await mockClasses(page, seen);
-    await page.goto('/superadmin/classes');
+    await page.goto('/associate-dean/classes');
     await expect(page.getByRole('heading', { name: 'Oral Pathology' })).toBeVisible();
     await page.getByPlaceholder(/Search course, section or Faculty/).fill('Oral');
     await expect(page.getByRole('heading', { name: 'Dental Anatomy' })).toHaveCount(0);
@@ -105,7 +106,7 @@ test.describe('Superadmin Classes', () => {
   test('?facultyId= from People & Accounts opens the page filtered to that Faculty member (D16)', async ({ page }) => {
     const seen: URLSearchParams[] = [];
     await mockClasses(page, seen);
-    await page.goto('/superadmin/classes?facultyId=12');
+    await page.goto('/associate-dean/classes?facultyId=12');
     await expect(page.getByRole('heading', { name: 'Oral Pathology' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Dental Anatomy' })).toHaveCount(0);
     expect(seen.some(p => p.get('facultyId') === '12')).toBe(true);
@@ -113,7 +114,7 @@ test.describe('Superadmin Classes', () => {
 
   test('Class Details shows the roster and the Class Secretary row, read-only', async ({ page }) => {
     await mockClasses(page);
-    await page.goto('/superadmin/classes');
+    await page.goto('/associate-dean/classes');
     await page.getByRole('button', { name: /View details for DENT 101/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Class Details' });
     await expect(dialog).toBeVisible();
@@ -127,7 +128,7 @@ test.describe('Superadmin Classes', () => {
 
   test('the Archived view lists Completed and Cancelled, and no card has a Change Faculty button (D17)', async ({ page }) => {
     await mockClasses(page);
-    await page.goto('/superadmin/classes');
+    await page.goto('/associate-dean/classes');
     await expect(page.getByRole('button', { name: /Change Faculty for/ })).toHaveCount(2); // the two active, current classes
     await page.getByRole('tab', { name: /Archived Classes/ }).click();
     await expect(page.locator('article', { hasText: 'CDM-OLD' })).toContainText('Completed');
@@ -142,7 +143,7 @@ test.describe('Superadmin Classes', () => {
       posted.push(route.request().postDataJSON());
       return route.fulfill({ json: { status: 'ok', message: 'DENT 101 (CDM-41A) now belongs to Dr. Ana Cruz.', class: classRow(41, { faculty: { userId: 77, name: 'Dr. Ana Cruz' } }) } });
     });
-    await page.goto('/superadmin/classes');
+    await page.goto('/associate-dean/classes');
     await page.getByRole('button', { name: /Change Faculty for DENT 101/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Change Faculty' });
     await expect(dialog).toBeVisible();
@@ -174,7 +175,7 @@ test.describe('Superadmin Classes', () => {
     await page.route('**/api/admin/classes/change-faculty', route => route.fulfill({
       status: 409, json: { status: 'error', code: 'session_open', message: 'End the open attendance session first, or wait until it ends at 10:00 AM.' },
     }));
-    await page.goto('/superadmin/classes');
+    await page.goto('/associate-dean/classes');
     await page.getByRole('button', { name: /Change Faculty for DENT 101/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Change Faculty' });
     await dialog.getByLabel('New Faculty').selectOption({ label: 'Dr. Ana Cruz' });
@@ -188,7 +189,7 @@ test.describe('Superadmin Classes', () => {
     await mockClasses(page);
     const message = 'Dr. Ana Cruz already has grade weights for DENT 101, 1st Semester 2026-2027. Choose another Faculty member.';
     await page.route('**/api/admin/classes/change-faculty', route => route.fulfill({ status: 409, json: { status: 'error', code: 'grading_weights_clash', message } }));
-    await page.goto('/superadmin/classes');
+    await page.goto('/associate-dean/classes');
     await page.getByRole('button', { name: /Change Faculty for DENT 101/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Change Faculty' });
     await dialog.getByLabel('New Faculty').selectOption({ label: 'Dr. Ana Cruz' });
@@ -204,7 +205,7 @@ test.describe('Superadmin Classes', () => {
       if (failing) return route.fulfill({ status: 500, json: { status: 'error', message: 'Unable to load or change classes.' } });
       return route.fulfill({ json: { status: 'ok', classes: ACTIVE, total: 2, page: 1, pageSize: 50, counts: { active: 2, archived: 0 } } });
     });
-    await page.goto('/superadmin/classes');
+    await page.goto('/associate-dean/classes');
     await expect(page.getByRole('alert')).toBeVisible();
     failing = false;
     await page.getByRole('button', { name: 'Retry' }).click();
@@ -213,12 +214,12 @@ test.describe('Superadmin Classes', () => {
 });
 
 test.describe('Other roles', () => {
-  test('the Dean has no Classes page (D4): /superadmin/classes and /admin/classes go to the Dashboard', async ({ page }) => {
+  test('the Dean has no Classes page (D4): /associate-dean/classes and /admin/classes go to the Dashboard', async ({ page }) => {
     await signInAs(page, 'admin');
-    for (const p of ['/superadmin/classes', '/admin/classes']) {
+    for (const p of ['/associate-dean/classes', '/admin/classes']) {
       await page.goto(p);
       await expect(page).toHaveURL('/');
     }
-    await expect(page.locator('a[href="/superadmin/classes"]')).toHaveCount(0);
+    await expect(page.locator('a[href="/associate-dean/classes"]')).toHaveCount(0);
   });
 });

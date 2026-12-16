@@ -50,7 +50,7 @@ Today the registered page says "To register again, revoke this registration firs
 
 ## 4. Face Enrolment Flags page (Associate Dean, internal `superadmin`)
 
-Sidebar item **Face Enrolment Flags** after People & Accounts, route `/superadmin/face-flags`. Copies the People & Accounts table, filters and phone cards.
+Sidebar item **Face Enrolments** (`/associate-dean/face-enrolments`; `/associate-dean/face-flags` redirects there). Copies the People & Accounts table, filters and phone cards.
 
 - Columns: Student (name, Student number), Flag (F1 "Re-enrolled after withdrawing" / F2 "New face does not match"), Details ("Withdrew Oct 2, enrolled again Oct 5" / "Re-enrolled Oct 5"), Classes (this school year), Status (Open / Dismissed), Flagged (date).
 - Filters: Open (default) / Dismissed / All; flag kind; search by name or Student number; course and class like People & Accounts.

@@ -25,13 +25,13 @@ $visible = "(cs.archive_reason IS NULL OR cs.archive_reason = 'finished')";
 
 $check(str_contains($migration, 'archive_reason TEXT NULL') && str_contains($migration, "'finished', 'cancelled', 'mistake'")
     && str_contains($migration, '(archive_reason IS NULL) = (archived_at IS NULL)'), 'migration 050 adds paired archive columns with CHECKs');
-$check(str_contains($routes, "'/api/faculty/classes/archive'") && str_contains($routes, "'handle_faculty_class_restore'"), 'archive and restore routes are registered');
+$check(str_contains($routes, "'/api/faculty/classes/archive'") && str_contains($routes, "'handle_faculty_class_restore'") && str_contains($routes, "'/api/admin/classes/archive'") && str_contains($routes, "'/api/admin/classes/restore'"), 'faculty and associate dean archive and restore routes are registered');
 
 $change = $fn($faculty, 'faculty_class_archive_change');
 foreach ([
-    'csId and reason are required.', 'Choose Finished, Cancelled, or Created by mistake.', 'Class is not assigned to this faculty member.',
+    'csId and reason are required.', 'Only the Associate Dean can cancel a class or mark it created by mistake.', 'Only the Associate Dean can restore a cancelled or mistake-archived class.', 'Class is not assigned to this faculty member.',
     'Past school-year classes are archived automatically.', 'This class is already archived.', 'End the open attendance session before archiving.',
-    'A class with a pending remedial can only be archived as Finished.', 'This class is not archived.',
+    'This class is not archived.',
 ] as $message) {
     $check(str_contains($change, $message), "archive handler keeps the message: {$message}");
 }

@@ -173,7 +173,7 @@ expect_same('GRADING_LABORATORY_ASSESSMENTS_EXIST', $loLabBlocked['code'] ?? nul
 // 5b. The class-edit guard refuses removing Laboratory units while a Laboratory assessment exists.
 $pdo->prepare('UPDATE courses SET lab_units = 1 WHERE course_id = ?')->execute([$loBoth['courseId']]);
 $loUnitsEdit = ['csId' => (string) $loBoth['classId'], 'lectureUnits' => 2, 'labUnits' => 0];
-[$loGuardStatus, $loGuardBody] = integration_http_json('/api/faculty/classes/update', $facultyAccessToken, $loUnitsEdit);
+[$loGuardStatus, $loGuardBody] = integration_http_json('/api/admin/classes/update', $superAccessToken, $loUnitsEdit);
 expect_same(409, $loGuardStatus, 'Removing Laboratory units is blocked by a Laboratory assessment');
 expect_same('COURSE_LABORATORY_ASSESSMENTS_EXIST', $loGuardBody['code'] ?? null, 'The unit guard code is stable');
 expect_true(
@@ -187,7 +187,7 @@ expect_same(1.0, (float) $loUnitsRow->fetchColumn(), 'A blocked unit change save
 
 // 5c. Once the Laboratory assessment is gone, the units change and the next save switches to lecture-only.
 $pdo->prepare('DELETE FROM assessments WHERE assessment_id = ?')->execute([$loLabAssessment]);
-[$loUnitsOkStatus] = integration_http_json('/api/faculty/classes/update', $facultyAccessToken, $loUnitsEdit);
+[$loUnitsOkStatus] = integration_http_json('/api/admin/classes/update', $superAccessToken, $loUnitsEdit);
 expect_same(200, $loUnitsOkStatus, 'Laboratory units can be removed once no Laboratory assessment remains');
 [$loSwitchStatus, $loSwitch] = integration_http_put_json('/api/faculty/grading-config', $facultyAccessToken, $loLectureSave($loBothIds, 1));
 expect_same(200, $loSwitchStatus, 'The next save switches the configuration to lecture-only');

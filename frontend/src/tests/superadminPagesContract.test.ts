@@ -46,24 +46,26 @@ test('Part C: People & Accounts deactivates and reactivates through the API and 
   assert.doesNotMatch(people, /Preview data|PREVIEW_ACCOUNTS|Deans/);
   assert.match(people, /faculty_has_current_classes/);
   assert.match(people, /Reassign or archive them first\./);
-  assert.match(people, /Link to=\{`\/superadmin\/classes\?facultyId=\$\{target\.userId\}`\}/); // D16: each blocking class links to the Superadmin Classes page filtered to that Faculty member
-  assert.doesNotMatch(people, /Link to="\/(admin|superadmin)\/classes"/); // never the unfiltered page
+  assert.match(people, /Link to=\{`\/associate-dean\/classes\?facultyId=\$\{target\.userId\}`\}/);
+  assert.doesNotMatch(people, /Link to="\/(admin|superadmin|associate-dean)\/classes"/);
   assert.match(people, /Reason \(optional\)/);
   assert.match(people, /Class Secretary, the Secretary sign-in is blocked too/);
 });
 
-test('Associate Dean Classes (superadmin-classes.md): live page with Create Class, Import Class, and Change Faculty; no Edit/Archive/Restore', () => {
+test('Associate Dean Classes (superadmin-classes.md): live page with Create Class, Import Class, Change Faculty, Edit, Archive, and Restore', () => {
   const classes = read('../pages/admin/Classes.tsx');
-  for (const call of ['getAdminClassesApi', 'getAdminClassFiltersApi', 'getAdminClassDetailApi', 'changeClassFacultyApi', 'createAdminClassApi']) assert.ok(classes.includes(`${call}(`), call);
-  for (const route of ['/admin/classes?', '/admin/classes/filters', '/admin/classes/detail?csId=', '/admin/classes/change-faculty']) assert.ok(api.includes(route), route);
+  for (const call of ['getAdminClassesApi', 'getAdminClassFiltersApi', 'getAdminClassDetailApi', 'changeClassFacultyApi', 'createAdminClassApi', 'updateAdminClassApi', 'archiveAdminClassApi', 'restoreAdminClassApi']) assert.ok(classes.includes(`${call}(`), call);
+  for (const route of ['/admin/classes?', '/admin/classes/filters', '/admin/classes/detail?csId=', '/admin/classes/change-faculty', '/admin/classes/update', '/admin/classes/archive', '/admin/classes/restore']) assert.ok(api.includes(route), route);
   assert.match(api, /export function createAdminClassApi/);
   assert.match(api, /'POST',\s*'\/admin\/classes'/);
   assert.doesNotMatch(api, /export function createFacultyClassApi|export function createClassApi/);
   assert.doesNotMatch(classes, /Preview data|PREVIEW_CLASSES|Preview roster only|Sample data/i);
-  assert.doesNotMatch(classes, /Edit Class|Archive Class|Restore/);
   assert.match(classes, /Create class/i);
   assert.match(classes, /Import class/i);
   assert.match(classes, /AdminClassImportModal/);
+  const importModal = read('../components/AdminClassImportModal.tsx');
+  assert.match(importModal, /newStudents/);
+  assert.match(importModal, /sendInvitations/);
   assert.match(classes, /Change Faculty/);
   assert.match(classes, /UserRoundCog/);
   assert.match(classes, /item\.canChangeFaculty &&/);
@@ -106,8 +108,12 @@ test('Section 8: user-visible wording names the Associate Dean where the Associa
   assert.doesNotMatch(read('../components/RoomSelector.tsx') + read('../components/AutoSessionsPanel.tsx'), /by the Dean|Ask the Dean|by the Superadmin|Ask the Superadmin/);
   assert.match(read('../components/AutoSessionsPanel.tsx'), /Ask the Associate Dean to set it in Rooms\./);
   assert.match(read('../pages/faculty/ClassesAndRosters.tsx'), /ask the Associate Dean to add them first/);
-  assert.match(read('../pages/auth/SsoLogin.tsx'), /Associate Dean Sign In/);
+  assert.doesNotMatch(read('../pages/auth/SsoLogin.tsx'), /\/superadmin\/sign-in/);
   assert.match(read('../pages/admin/Profile.tsx'), /Associate Dean access/);
+  assert.match(read('../pages/admin/Profile.tsx'), /Associate Dean Role/);
+  assert.match(read('../pages/admin/Profile.tsx'), /Hand over Associate Dean role/);
+  assert.ok(api.includes('/admin/associate-dean'));
+  assert.ok(api.includes('/admin/associate-dean/handover'));
   assert.match(read('../components/MfaSettingsCard.tsx'), /2FA is required for the Associate Dean and cannot be turned off\./);
   assert.match(read('../pages/admin/FaceEnrolmentFlags.tsx'), /Associate Dean review/);
   assert.match(read('../pages/student/FaceRegistration.tsx'), /Associate Dean review/);
@@ -118,7 +124,7 @@ test('DS5-DS6 the Dean Dashboard drops the audit widget; the Overview shows Late
   assert.doesNotMatch(dash, /Latest Audit Events|recentAuditEvents|academicTermReminder/);
   const overview = read('../pages/admin/SuperadminOverview.tsx');
   assert.match(overview, /Latest Audit Events/);
-  assert.match(overview, /\/superadmin\/audit-trail/);
-  assert.match(overview, /\/superadmin\/terms/);
+  assert.match(overview, /\/associate-dean\/audit-trail/);
+  assert.match(overview, /\/associate-dean\/terms/);
   assert.doesNotMatch(overview, /to: '\/admin\/(terms|rooms|course-catalog)'/);
 });

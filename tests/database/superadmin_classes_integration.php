@@ -600,3 +600,40 @@ expect_true(count($scCreateAudit) === 1 && ($scCreateAudit[0]['actor_role'] ?? '
 [, $scCreateTrail] = $scGet('/api/admin/audit-logs?q=' . rawurlencode("SC-NEW-{$scTag}"));
 $scCreateTrailRow = array_values(array_filter($scCreateTrail['entries'] ?? [], static fn(array $e): bool => ($e['details']['technical']['actionCode'] ?? '') === 'class_create'));
 expect_true(count($scCreateTrailRow) >= 1 && ($scCreateTrailRow[0]['who']['roleLabel'] ?? '') === 'Associate Dean', '15.1: Audit Trail labels superadmin actor as Associate Dean');
+
+$scOneShotNo = "2026-99-{$scTag}";
+$scOneShotEmail = "oneshot.{$scTag}@bicol-u.edu.ph";
+[$scOneShotStatus, $scOneShot] = $scPost('/api/admin/classes', [
+    'facultyUserId' => $scFa,
+    'csName' => "SC-ONESHOT-{$scTag}",
+    'courseId' => $scCourse1,
+    'academicTermId' => $scCreateTermId,
+    'yearLevel' => 2,
+    'block' => 'OS1',
+    'studentIds' => [$scCreateStudentId],
+    'newStudents' => [
+        ['studentNumber' => $scOneShotNo, 'firstName' => 'One', 'lastName' => 'Shot', 'email' => $scOneShotEmail, 'yearLevel' => 2],
+        ['studentNumber' => $scS1['number'], 'firstName' => 'Duplicate', 'lastName' => 'Existing', 'email' => "dup.{$scTag}@bicol-u.edu.ph", 'yearLevel' => 2],
+    ],
+    'sendInvitations' => true,
+]);
+$scOneShotCsId = (int) ($scOneShot['csId'] ?? 0);
+expect_true($scOneShotStatus === 201 && $scOneShotCsId > 0 && (int) ($scOneShot['createdStudentsCount'] ?? -1) === 1 && (int) ($scOneShot['enrolledCount'] ?? -1) === 3 && (int) ($scOneShot['invitedCount'] ?? -1) === 1, 'A1: one-shot POST /api/admin/classes creates missing student, reuses existing student, enrolls all, and sends activation invitation');
+$scOneShotStudentId = (int) $scOne('SELECT student_id FROM students WHERE student_number = ?', [$scOneShotNo]);
+expect_true($scOneShotStudentId > 0 && (int) $scOne("SELECT COUNT(*) FROM security_tokens WHERE purpose = 'student_activation' AND related_student_id = ? AND related_cs_id IS NULL AND revoked_at IS NULL", [$scOneShotStudentId]) === 1, 'A1: newly created student receives class-less student_activation token');
+
+[$scFacMetaStatus] = $scPost('/api/faculty/classes/update', ['csId' => $scNewCsId, 'block' => 'FAC-BLOCK'], $scTokenFa);
+expect_same(403, $scFacMetaStatus, 'A4: Faculty POST /api/faculty/classes/update refuses block change with 403');
+[$scFacCancelStatus] = $scPost('/api/faculty/classes/archive', ['csId' => $scNewCsId, 'reason' => 'cancelled'], $scTokenFa);
+expect_same(403, $scFacCancelStatus, 'A4: Faculty POST /api/faculty/classes/archive refuses cancelled with 403');
+[$scFacMistakeStatus] = $scPost('/api/faculty/classes/archive', ['csId' => $scNewCsId, 'reason' => 'mistake'], $scTokenFa);
+expect_same(403, $scFacMistakeStatus, 'A4: Faculty POST /api/faculty/classes/archive refuses mistake with 403');
+[$scAdminUpdateStatus] = $scPost('/api/admin/classes/update', ['csId' => $scNewCsId, 'block' => 'AD-UPDATED']);
+expect_same(200, $scAdminUpdateStatus, 'A4: Associate Dean POST /api/admin/classes/update updates class metadata');
+expect_same('AD-UPDATED', $scOne('SELECT block FROM class_sections WHERE cs_id = ?', [$scNewCsId]), 'A4: Associate Dean update persists block');
+[$scAdminArchiveStatus] = $scPost('/api/admin/classes/archive', ['csId' => $scNewCsId, 'reason' => 'cancelled']);
+expect_same(200, $scAdminArchiveStatus, 'A4: Associate Dean POST /api/admin/classes/archive cancels class');
+[$scFacRestoreCancelStatus] = $scPost('/api/faculty/classes/restore', ['csId' => $scNewCsId], $scTokenFa);
+expect_same(403, $scFacRestoreCancelStatus, 'A4: Faculty POST /api/faculty/classes/restore refuses restoring cancelled class with 403');
+[$scAdminRestoreStatus] = $scPost('/api/admin/classes/restore', ['csId' => $scNewCsId]);
+expect_same(200, $scAdminRestoreStatus, 'A4: Associate Dean POST /api/admin/classes/restore restores cancelled class');

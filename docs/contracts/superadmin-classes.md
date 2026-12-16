@@ -1,10 +1,10 @@
-# Associate Dean Classes: live records, Create/Import Class, and Change Faculty
+# Associate Dean Classes: live records, Create/Import Class, Edit/Archive/Restore, and Change Faculty
 
-Owner choices: "View + change Faculty" (2026-11-19, decisions D1-D20) and Backlog 15.1 (2026-12-16): user-facing Superadmin role relabeled to **Associate Dean** (internal `role = 'superadmin'`, `/superadmin/classes`, `/api/admin/classes`) and class creation (**Create class** and **Import class** from official BU Class List PDF) moved from Faculty (`POST /api/faculty/classes` removed) to Associate Dean.
+Owner choices: "View + change Faculty" (2026-11-19, decisions D1-D20) and Backlog 15.1 + post-defense polish batch A1–A4 (2026-12-16): user-facing Superadmin role relabeled to **Associate Dean** (internal `role = 'superadmin'`, `/associate-dean/classes`, `/api/admin/classes`) with one-shot class + missing-Student PDF import, full class Edit/Archive/Restore, and Faculty restricted to Schedules & Rooms edit and Finished-only archive/restore.
 
 ## Rule
 
-The Associate Dean sees every Faculty member's class sections and rosters, creates new current-year classes assigned to an active Faculty member (manually or from an official BU Class List PDF with optional initial Student enrollment), and may move an active class section of the current school year to another active Faculty member. Editing, archiving, restoring, and existing-class roster import stay with Faculty (CLS-001, CLS-003).
+The Associate Dean sees every Faculty member's class sections and rosters, creates new current-year classes assigned to an active Faculty member (manually or from an official BU Class List PDF with one-shot missing-Student registration, enrollment, and optional opt-in activation emails), edits class metadata/schedules/rooms, archives (`finished`, `cancelled`, `mistake`) and restores current-year classes, and moves an active class section of the current school year to another active Faculty member. Faculty retains Schedules & Rooms editing (`POST /api/faculty/classes/update` refuses course/section/year/units changes with `403`), `finished`-only archiving/restoring (`403` on `cancelled`/`mistake`), and existing-class roster import (CLS-001, CLS-003).
 
 ## Per role
 
@@ -24,10 +24,13 @@ No migration. The owner of a class is `class_sections.instructor_user_id`; Chang
 | Method | Path | Input | Output |
 |---|---|---|---|
 | GET | `/api/admin/classes` | `view=active\|archived` (default active), `schoolYear`, `semester=1ST\|2ND\|Summer`, `courseId`, `facultyId`, `q` (course code, title, section, Faculty name), `page` (50 per page). A malformed or unknown `view`/`semester`/`schoolYear`/`page`, or a malformed id: 422; a well-formed `courseId`/`facultyId` that matches nothing gives an empty list, like People & Accounts | `{classes:[ClassRow], total, page, pageSize, counts:{active, archived}}` |
-| POST | `/api/admin/classes` | `{facultyUserId, csName, academicTermId, courseId\|courseCode, courseName?, lectureUnits?, labUnits?, yearLevel, block?, lecRoom?, labRoom?, meetings?, confirmOverlap?\|confirmScheduleOverlap?, studentIds?}` | `201 {status:"ok", message:"Class section created successfully.", csId, enrolledCount, class: ClassRow}` |
+| POST | `/api/admin/classes` | `{facultyUserId, csName, academicTermId, courseId\|courseCode, courseName?, lectureUnits?, labUnits?, yearLevel, block?, lecRoom?, labRoom?, meetings?, confirmOverlap?\|confirmScheduleOverlap?, studentIds?, newStudents?, sendInvitations?}` | `201 {status:"ok", message:"Class section created successfully.", csId, enrolledCount, createdStudentsCount, invitedCount, class: ClassRow}` |
 | GET | `/api/admin/classes/filters` | none | `{schoolYears:[...], currentSchoolYear, courses:[{courseId, courseCode, title}], catalogCourses:[{courseId, courseCode, title, lectureUnits, labUnits, yearLevel, semester}], academicTerms:[...], faculty:[{userId, name, status}]}`; faculty includes deactivated members, shown "(deactivated)" (D15) |
 | GET | `/api/admin/classes/detail` | `csId` | `{class: ClassRow, roster:[{studentNo, name, email, yearLevel, status}]}` |
 | POST | `/api/admin/classes/change-faculty` | `{csId, toUserId, reason}` | `{status:"ok", message, class: ClassRow}` |
+| POST | `/api/admin/classes/update` | `{csId, csName?, courseId?, courseCode?, courseName?, block?, yearLevel?, lecRoom?, labRoom?, lectureUnits?, labUnits?, meetings?, confirmOverlap?, confirmAutoSessions?}` | `{status:"ok", message, csId, class: ClassRow}` |
+| POST | `/api/admin/classes/archive` | `{csId, reason: "finished"\|"cancelled"\|"mistake"}` | `{status:"ok", message, archiveReason, archivedAt, class: ClassRow}` |
+| POST | `/api/admin/classes/restore` | `{csId}` | `{status:"ok", message, class: ClassRow}` |
 
 ClassRow: `{csId, courseCode, courseTitle, section, schoolYear, semester, yearLevel, faculty:{userId, name}, schedule:[{day, start, end}], rooms:{lecture, laboratory}, studentCount, secretary:{name}|null, archiveReason:"finished"|"cancelled"|"mistake"|"completed"|null, archivedAt, current:boolean, canChangeFaculty:boolean}`.
 

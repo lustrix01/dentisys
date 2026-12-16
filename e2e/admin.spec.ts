@@ -419,7 +419,7 @@ test.describe('Superadmin setup pages', () => {
       else { saves++; terms = terms.map(term => term.schoolYear === data.schoolYear && term.semester === data.semester ? { ...term, id: 1, startDate: data.startDate, endDate: data.endDate } : term); body = { status: 'ok', confirmationRequired: false, id: 1 }; }
       await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
     });
-    await page.click('a[href="/superadmin/terms"]');
+    await page.click('a[href="/associate-dean/terms"]');
     const section = page.locator('#academic-terms');
     const row = section.getByTestId('2026-2027-1ST');
     await expect(row).toContainText('Dates not set');
@@ -476,7 +476,7 @@ test.describe('Superadmin setup pages', () => {
       { id: 4, schoolYear: '2026-2027', semester: '2ND', startDate: '2027-01-05', endDate: '2027-05-15', classCount: 0 },
     ];
     await page.route('**/api/admin/academic-terms**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', currentSchoolYear: '2026-2027', today: '2026-10-10', terms }) }));
-    await page.click('a[href="/superadmin/terms"]');
+    await page.click('a[href="/associate-dean/terms"]');
     const section = page.locator('#academic-terms');
     const pastYear = section.getByTestId('year-2025-2026');
     await expect(section.getByTestId('year-2024-2025')).toContainText('No dates set');
@@ -559,7 +559,7 @@ test.describe('Superadmin setup pages', () => {
 
   test('Rooms page: Retire and Delete ask first; Cancel sends nothing', async ({ page }) => {
     const posted = await mockRooms(page);
-    await page.click('a[href="/superadmin/rooms"]');
+    await page.click('a[href="/associate-dean/rooms"]');
     const used = page.getByTestId('room-Room 302');
     await expect(used).toContainText('Active');
     await expect(used).toContainText('Used by 3 classes · 1 session');
@@ -581,7 +581,7 @@ test.describe('Superadmin setup pages', () => {
 
   test('Rooms page: categories, Retired tab, Delete only for retired unused rooms, Restore returns to Rooms', async ({ page }) => {
     const posted = await mockRooms(page);
-    await page.goto('/superadmin/rooms');
+    await page.goto('/associate-dean/rooms');
     // Rooms tab: active categories only; a category with only retired rooms says so.
     await expect(page.getByTestId('group-Standard Classrooms')).toContainText('4 rooms');
     await expect(page.getByTestId('group-Laboratories')).toContainText('2 in Retired');
@@ -624,7 +624,7 @@ test.describe('Superadmin setup pages', () => {
 
   test('Rooms page: Restore a retired category asks first; Cancel sends nothing', async ({ page }) => {
     const posted = await mockRooms(page);
-    await page.goto('/superadmin/rooms');
+    await page.goto('/associate-dean/rooms');
     await page.getByRole('tab', { name: /^Retired/ }).click();
     await page.getByRole('button', { name: 'Restore category Old Wing' }).click();
     const dialog = page.getByRole('dialog');
@@ -648,7 +648,7 @@ test.describe('Superadmin setup pages', () => {
       course.status = 'active';
       return route.fulfill({ json: { status: 'ok', course } });
     });
-    await page.goto('/superadmin/course-catalog?tab=retired');
+    await page.goto('/associate-dean/course-catalog?tab=retired');
     await page.getByRole('button', { name: 'Restore DENT 101' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Review this action');
@@ -665,7 +665,7 @@ test.describe('Superadmin setup pages', () => {
 
   test('Rooms page: add, rename and retire a category', async ({ page }) => {
     const posted = await mockRooms(page);
-    await page.goto('/superadmin/rooms');
+    await page.goto('/associate-dean/rooms');
     await page.getByRole('button', { name: 'Add category' }).click();
     await page.getByLabel('Category Name').fill('Clinics');
     await page.getByRole('button', { name: 'Save category' }).click();
@@ -681,7 +681,7 @@ test.describe('Superadmin setup pages', () => {
 
   test('Rooms page: renaming a used room asks first, then resends with confirmRename', async ({ page }) => {
     const posted = await mockRooms(page);
-    await page.goto('/superadmin/rooms');
+    await page.goto('/associate-dean/rooms');
     await page.getByTestId('room-Room 302').getByRole('button', { name: 'Edit' }).click();
     await page.getByLabel('Room Name').fill('Room 302A');
     await page.getByRole('button', { name: 'Save room' }).click();
@@ -696,7 +696,7 @@ test.describe('Superadmin setup pages', () => {
 
   test('Rooms page: a meetings-only room names its class meetings; a rename that changes nothing goes through without asking', async ({ page }) => {
     const posted = await mockRooms(page);
-    await page.goto('/superadmin/rooms');
+    await page.goto('/associate-dean/rooms');
     await page.getByTestId('room-Annex').getByRole('button', { name: 'Edit' }).click();
     await page.getByLabel('Room Name').fill('Annex B');
     await page.getByRole('button', { name: 'Save room' }).click();
@@ -717,7 +717,7 @@ test.describe('Superadmin setup pages', () => {
 
   test('Rooms page: adds a room into a new category', async ({ page }) => {
     const posted = await mockRooms(page);
-    await page.goto('/superadmin/rooms');
+    await page.goto('/associate-dean/rooms');
     await page.getByRole('button', { name: 'Add room' }).click();
     await page.getByLabel('Room Name').fill('Skills Lab');
     await page.getByRole('dialog').locator('select').selectOption('New category…');

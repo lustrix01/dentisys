@@ -193,7 +193,7 @@ $gsScoreBefore = $gsOne('SELECT score FROM assessment_scores WHERE assessment_id
 expect_same(409, $gsLockScoreStatus, 'Lock: a score save is refused');
 expect_true(str_contains($gsMessage($gsLockScore), 'Grades for this class are submitted'), 'Lock: the score refusal says the grades are submitted (' . $gsMessage($gsLockScore) . ')');
 expect_same($gsScoreBefore, $gsOne('SELECT score FROM assessment_scores WHERE assessment_id = ? AND student_id = ?', [$gsAssessment, $gsS1['studentId']]), 'Lock: the refused score save changed nothing');
-[$gsLockEditStatus, $gsLockEdit] = integration_http_json('/api/faculty/classes/update', $gsTokenFa, ['csId' => $gsG1, 'block' => 'Locked']);
+[$gsLockEditStatus, $gsLockEdit] = integration_http_json('/api/faculty/classes/update', $gsTokenFa, ['csId' => $gsG1, 'lecRoom' => 'Locked Room']);
 expect_same(409, $gsLockEditStatus, 'Lock: a class edit is refused');
 expect_true(str_contains($gsMessage($gsLockEdit), 'Grades for this class are submitted'), 'Lock: the class edit refusal says the grades are submitted (' . $gsMessage($gsLockEdit) . ')');
 [$gsLockRosterStatus] = integration_http_json('/api/faculty/classes/unenroll', $gsTokenFa, ['csId' => (string) $gsG1, 'studentId' => (string) $gsS2['studentId']]);
@@ -257,7 +257,7 @@ $gsRestored = $gsColumns($gsG4);
 expect_true($gsRestored['grades_submitted_at'] !== null && $gsRestored['grades_submitted_at'] === $gsG4Columns['grades_submitted_at'], 'Restore: the class keeps its submission');
 // Cancelled and Created by mistake may be archived any time.
 $gsG6 = $gsMakeClass('G6');
-[$gsCancelStatus] = integration_http_json('/api/faculty/classes/archive', $gsTokenFa, ['csId' => $gsG6, 'reason' => 'cancelled']);
+[$gsCancelStatus] = integration_http_json('/api/admin/classes/archive', $superAccessToken, ['csId' => $gsG6, 'reason' => 'cancelled']);
 expect_same(200, $gsCancelStatus, 'Archive: Cancelled needs no submission');
 
 // ---- 10. Past school year (Q23) and the term deadline (ACA-002) ----
@@ -272,10 +272,10 @@ $gsL4 = $gsMakeClass('L4', null, $gsPastYear);  // created by mistake
 $pdo->prepare("UPDATE class_sections SET archive_reason = 'cancelled', archived_at = CURRENT_TIMESTAMP(6) WHERE cs_id = ?")->execute([$gsL3]);
 $pdo->prepare("UPDATE class_sections SET archive_reason = 'mistake', archived_at = CURRENT_TIMESTAMP(6) WHERE cs_id = ?")->execute([$gsL4]);
 // An unsubmitted past-year class stays editable; a submitted one is view-only.
-[$gsPastEditStatus] = integration_http_json('/api/faculty/classes/update', $gsTokenFa, ['csId' => $gsL1, 'block' => 'PastEdit']);
+[$gsPastEditStatus] = integration_http_json('/api/faculty/classes/update', $gsTokenFa, ['csId' => $gsL1, 'lecRoom' => 'PastEdit Room']);
 expect_same(200, $gsPastEditStatus, 'Past year: an unsubmitted class is still editable');
 expect_same(200, $gsSubmit($gsL2, $gsTokenFa)[0], 'Past year: an unsubmitted class can be submitted');
-[$gsPastLockStatus, $gsPastLock] = integration_http_json('/api/faculty/classes/update', $gsTokenFa, ['csId' => $gsL2, 'block' => 'PastLocked']);
+[$gsPastLockStatus, $gsPastLock] = integration_http_json('/api/faculty/classes/update', $gsTokenFa, ['csId' => $gsL2, 'lecRoom' => 'PastLocked Room']);
 expect_same(409, $gsPastLockStatus, 'Past year: a submitted class is view-only');
 expect_true(str_contains($gsMessage($gsPastLock), 'Grades for this class are submitted'), 'Past year: the view-only message (' . $gsMessage($gsPastLock) . ')');
 

@@ -13,8 +13,9 @@ const SUPERADMIN_CLASSES_PAGE_SIZE = 50;
 /** Selects one ClassRow's columns; the caller adds WHERE / ORDER BY. */
 function superadmin_class_select(): string
 {
-    return "SELECT cs.cs_id, cs.cs_name, cs.school_year, cs.semester, cs.year_level, cs.lec_room, cs.lab_room, cs.meetings_recorded,
+    return "SELECT cs.cs_id, cs.cs_name, cs.course_id, cs.block, cs.school_year, cs.semester, cs.year_level, cs.lec_room, cs.lab_room, cs.meetings_recorded,
             cs.archive_reason, cs.archived_at, cs.grades_submitted_at, cs.instructor_user_id, c.course_code, COALESCE(cs.course_title, c.name) AS course_title,
+            c.lecture_units, c.lab_units,
             u.display_name AS faculty_name, sec.display_name AS secretary_name,
             (SELECT COUNT(*) FROM enrollments e WHERE e.cs_id = cs.cs_id) AS student_count
         FROM class_sections cs
@@ -36,15 +37,19 @@ function superadmin_class_json(PDO $pdo, array $r, string $currentYear): array
         return $legacyRooms !== [] ? implode(' / ', $legacyRooms) : $legacy;
     };
     return [
-        'csId' => (int) $r['cs_id'], 'courseCode' => $r['course_code'] ?? 'DENT', 'courseTitle' => $r['course_title'] ?? $r['cs_name'],
-        'section' => $r['cs_name'], 'schoolYear' => $r['school_year'], 'semester' => $r['semester'], 'yearLevel' => (int) ($r['year_level'] ?? 1),
+        'csId' => (int) $r['cs_id'], 'courseId' => (int) ($r['course_id'] ?? 0), 'courseCode' => $r['course_code'] ?? 'DENT', 'courseTitle' => $r['course_title'] ?? $r['cs_name'],
+        'section' => $r['cs_name'], 'block' => $r['block'] ?? null, 'schoolYear' => $r['school_year'], 'semester' => $r['semester'], 'yearLevel' => (int) ($r['year_level'] ?? 1),
+        'lectureUnits' => isset($r['lecture_units']) ? (float) $r['lecture_units'] : null,
+        'labUnits' => isset($r['lab_units']) ? (float) $r['lab_units'] : null,
         'faculty' => ['userId' => (int) $r['instructor_user_id'], 'name' => $r['faculty_name'] ?? 'Faculty'],
         'schedule' => array_map(static fn(array $m): array => ['day' => $m['day'], 'start' => $m['startTime'], 'end' => $m['endTime']], $meetings),
+        'meetings' => $meetings,
         'rooms' => ['lecture' => $room('Lecture', (string) ($r['lec_room'] ?? '')), 'laboratory' => $room('Laboratory', (string) ($r['lab_room'] ?? ''))],
         'studentCount' => (int) $r['student_count'],
         'secretary' => $r['secretary_name'] === null ? null : ['name' => $r['secretary_name']],
         'archiveReason' => !$current && ($r['archive_reason'] !== null || $r['grades_submitted_at'] !== null) ? 'completed' : $r['archive_reason'],
         'archivedAt' => $r['archive_reason'] !== null && $r['archived_at'] !== null ? audit_manila_iso((string) $r['archived_at']) : null,
+        'gradesSubmitted' => $r['grades_submitted_at'] !== null,
         'current' => $current,
         'canChangeFaculty' => $current && $r['archive_reason'] === null,
     ];
@@ -375,11 +380,11 @@ function superadmin_class_create(PDO $pdo, array $config, array $actor, array $d
     }
 
     $studentIds = [];
+    $seenStudentIds = [];
     if (array_key_exists('studentIds', $data) && $data['studentIds'] !== null) {
         if (!is_array($data['studentIds']) || !array_is_list($data['studentIds'])) {
             throw new ValidationException(['studentIds' => 'studentIds must be a list of Student IDs.']);
         }
-        $seenStudentIds = [];
         foreach ($data['studentIds'] as $rawStudentId) {
             if (is_bool($rawStudentId) || !is_numeric($rawStudentId) || (string) (int) $rawStudentId !== trim((string) $rawStudentId) || (int) $rawStudentId <= 0) {
                 throw new ValidationException(['studentIds' => 'Each Student ID must be a positive integer.']);
@@ -390,6 +395,25 @@ function superadmin_class_create(PDO $pdo, array $config, array $actor, array $d
                 $studentIds[] = $sid;
             }
         }
+    }
+
+    $sendInvitations = false;
+    if (array_key_exists('sendInvitations', $data) && $data['sendInvitations'] !== null) {
+        if (!is_bool($data['sendInvitations'])) {
+            throw new ValidationException(['sendInvitations' => 'sendInvitations must be true or false.']);
+        }
+        $sendInvitations = $data['sendInvitations'];
+    }
+
+    $rawNewStudents = [];
+    if (array_key_exists('newStudents', $data) && $data['newStudents'] !== null) {
+        if (!is_array($data['newStudents']) || !array_is_list($data['newStudents'])) {
+            throw new ValidationException(['newStudents' => 'newStudents must be a list of student records.']);
+        }
+        if (count($data['newStudents']) > 500) {
+            throw new ValidationException(['newStudents' => 'At most 500 new Students can be registered at once.']);
+        }
+        $rawNewStudents = $data['newStudents'];
     }
 
     $courseTitle = null;
@@ -444,6 +468,128 @@ function superadmin_class_create(PDO $pdo, array $config, array $actor, array $d
     $newCsId = (int) $stmt->fetchColumn();
     if ($meetings !== null) {
         class_meetings_save($pdo, $newCsId, $meetings);
+    }
+
+    $createdStudentsCount = 0;
+    $newlyCreatedStudentIds = [];
+    if ($rawNewStudents !== []) {
+        $findStudentStmt = $pdo->prepare('SELECT student_id, status FROM students WHERE lower(student_number) = lower(?) LIMIT 1 FOR UPDATE');
+        $dupEmailStmt = $pdo->prepare('SELECT 1 FROM students WHERE lower(bu_email) = lower(?) UNION ALL SELECT 1 FROM user_accounts WHERE lower(login_email) = lower(?) LIMIT 1');
+        $insertStudentStmt = $pdo->prepare(
+            "INSERT INTO students (student_number, name_prefix, first_name, middle_name, last_name, name_suffix, bu_email, contact, sex, year_level, status, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', CURRENT_TIMESTAMP(6))
+             RETURNING student_id"
+        );
+        foreach ($rawNewStudents as $idx => $rawItem) {
+            $item = $rawItem instanceof stdClass ? (array) $rawItem : $rawItem;
+            if (!is_array($item)) {
+                throw new ValidationException(['newStudents' => 'Each entry in newStudents must be an object.']);
+            }
+            $studentNumber = trim((string) ($item['studentNumber'] ?? $item['studentId'] ?? ''));
+            $rowErrors = [];
+            if ($studentNumber === '') {
+                $rowErrors[] = ['field' => "newStudents.{$idx}.studentNumber", 'message' => 'Student Number is required.'];
+            } elseif (mb_strlen($studentNumber, 'UTF-8') < 3 || mb_strlen($studentNumber, 'UTF-8') > 50) {
+                $rowErrors[] = ['field' => "newStudents.{$idx}.studentNumber", 'message' => 'Student Number must be 3 to 50 characters.'];
+            } elseif (preg_match('/[\x00-\x1F\x7F]/', $studentNumber) === 1) {
+                $rowErrors[] = ['field' => "newStudents.{$idx}.studentNumber", 'message' => 'Student Number cannot contain control characters.'];
+            }
+            if ($rowErrors !== []) {
+                throw new ValidationException($rowErrors);
+            }
+            $findStudentStmt->execute([$studentNumber]);
+            $existingStudent = $findStudentStmt->fetch(PDO::FETCH_ASSOC);
+            if ($existingStudent !== false) {
+                if (strtolower((string) $existingStudent['status']) !== 'active') {
+                    throw new SuperadminConflict('student_not_active', "Student {$studentNumber} exists but is not active.");
+                }
+                $existingSid = (int) $existingStudent['student_id'];
+                if (!isset($seenStudentIds[$existingSid])) {
+                    $seenStudentIds[$existingSid] = true;
+                    $studentIds[] = $existingSid;
+                }
+                continue;
+            }
+
+            $prefix = null;
+            $suffix = null;
+            try {
+                $prefix = array_key_exists('prefix', $item) && $item['prefix'] !== null ? validate_optional_name_affix($item, 'prefix') : null;
+            } catch (ValidationException $e) {
+                $rowErrors[] = ['field' => "newStudents.{$idx}.prefix", 'message' => $e->getErrors()[0]['message'] ?? 'Invalid prefix.'];
+            }
+            try {
+                $suffix = array_key_exists('suffix', $item) && $item['suffix'] !== null ? validate_optional_name_affix($item, 'suffix') : null;
+            } catch (ValidationException $e) {
+                $rowErrors[] = ['field' => "newStudents.{$idx}.suffix", 'message' => $e->getErrors()[0]['message'] ?? 'Invalid suffix.'];
+            }
+            $firstName = '';
+            $middleName = null;
+            $lastName = '';
+            try {
+                $firstName = validate_person_name($item, 'firstName', 2, 100);
+            } catch (ValidationException $e) {
+                $rowErrors[] = ['field' => "newStudents.{$idx}.firstName", 'message' => $e->getErrors()[0]['message'] ?? 'Invalid first name.'];
+            }
+            try {
+                $middleName = validate_optional_person_name($item, 'middleName', 1, 100);
+            } catch (ValidationException $e) {
+                $rowErrors[] = ['field' => "newStudents.{$idx}.middleName", 'message' => $e->getErrors()[0]['message'] ?? 'Invalid middle name.'];
+            }
+            try {
+                $lastName = validate_person_name($item, 'lastName', 2, 100);
+            } catch (ValidationException $e) {
+                $rowErrors[] = ['field' => "newStudents.{$idx}.lastName", 'message' => $e->getErrors()[0]['message'] ?? 'Invalid last name.'];
+            }
+            $email = '';
+            try {
+                $email = validate_institutional_email((string) ($item['email'] ?? ''));
+                email_assert_not_retired($pdo, $email);
+            } catch (ValidationException $e) {
+                $rowErrors[] = ['field' => "newStudents.{$idx}.email", 'message' => $e->getErrors()[0]['message'] ?? 'Use a valid @bicol-u.edu.ph email address.'];
+            }
+            $rawYear = $item['yearLevel'] ?? $yearLevel;
+            $stYearLevel = is_int($rawYear) ? $rawYear : (is_string($rawYear) && ctype_digit(trim($rawYear)) ? (int) trim($rawYear) : 0);
+            if ($stYearLevel < 1 || $stYearLevel > 6) {
+                $rowErrors[] = ['field' => "newStudents.{$idx}.yearLevel", 'message' => 'Year level must be between 1 and 6.'];
+            }
+            $contact = null;
+            try {
+                $contact = validate_optional_ph_mobile($item, 'contact');
+            } catch (ValidationException $e) {
+                $rowErrors[] = ['field' => "newStudents.{$idx}.contact", 'message' => $e->getErrors()[0]['message'] ?? 'Invalid contact number.'];
+            }
+            $sex = null;
+            try {
+                $sex = validate_optional_sex($item, 'sex');
+            } catch (ValidationException $e) {
+                $rowErrors[] = ['field' => "newStudents.{$idx}.sex", 'message' => $e->getErrors()[0]['message'] ?? 'Invalid sex value.'];
+            }
+            if ($rowErrors !== []) {
+                throw new ValidationException($rowErrors);
+            }
+
+            $roleConflict = account_identity_email_role_conflict($pdo, $email, 'student');
+            if ($roleConflict !== null) {
+                throw new SuperadminConflict('email_role_conflict', $roleConflict);
+            }
+            $dupEmailStmt->execute([$email, $email]);
+            if ($dupEmailStmt->fetchColumn() !== false) {
+                throw new SuperadminConflict('email_taken', "Email {$email} is already used by another account.");
+            }
+
+            $insertStudentStmt->execute([$studentNumber, $prefix, $firstName, $middleName, $lastName, $suffix, $email, $contact, $sex, $stYearLevel]);
+            $newStudentId = (int) $insertStudentStmt->fetchColumn();
+            audit_record_action($pdo, $config, $actor, 'people', 'student_created', 'student', (string) $newStudentId,
+                'Added Student ' . audit_student_label($pdo, $newStudentId) . '.',
+                ['after' => ['studentNumber' => $studentNumber, 'email' => $email, 'yearLevel' => $stYearLevel]]);
+            $createdStudentsCount++;
+            $newlyCreatedStudentIds[] = $newStudentId;
+            if (!isset($seenStudentIds[$newStudentId])) {
+                $seenStudentIds[$newStudentId] = true;
+                $studentIds[] = $newStudentId;
+            }
+        }
     }
 
     $enrolledCount = 0;
@@ -536,12 +682,453 @@ function superadmin_class_create(PDO $pdo, array $config, array $actor, array $d
     );
     class_meetings_overlap_confirmed($pdo, $config, $actor, $context, $newCsId, $csName, $overlaps);
 
+    $invitedCount = 0;
+    $invitationMails = [];
+    if ($sendInvitations && $newlyCreatedStudentIds !== []) {
+        foreach ($newlyCreatedStudentIds as $newStudentId) {
+            $invitationMails[] = people_student_issue_invitation_in_tx($pdo, $config, $actor, $newStudentId);
+        }
+        $invitedCount = count($invitationMails);
+    }
+
+    $afterCommit = $invitationMails === [] ? null : static function () use ($pdo, $config, $invitationMails): void {
+        foreach ($invitationMails as $mail) {
+            try {
+                if (!student_invitation_outbox_send($pdo, $config, $mail['emailId'], $mail['email'], $mail['subject'], $mail['body'])) {
+                    error_log('Admin class import: a Student invitation email was not delivered.');
+                }
+            } catch (Throwable $e) {
+                error_log('Admin class import invitation mail error: ' . sanitize_for_log($e));
+            }
+        }
+    };
+
     return [
         'message' => 'Class section created successfully.',
         'csId' => $newCsId,
         'enrolledCount' => $enrolledCount,
+        'createdStudentsCount' => $createdStudentsCount,
+        'invitedCount' => $invitedCount,
         'class' => superadmin_class_json($pdo, superadmin_class_fetch($pdo, $newCsId), academic_current_school_year($pdo)),
+        'afterCommit' => $afterCommit,
     ];
+}
+
+function superadmin_class_update(PDO $pdo, array $config, array $actor, array $data): array
+{
+    $context = [
+        'request_id' => request_id(),
+        'ip_address' => request_ip(),
+        'user_agent' => request_user_agent(),
+        'http_method' => request_method(),
+        'endpoint' => request_path(),
+    ];
+    $rawCsId = $data['csId'] ?? null;
+    if (is_int($rawCsId)) {
+        $csId = $rawCsId;
+    } elseif (is_string($rawCsId) && ctype_digit(trim($rawCsId))) {
+        $csId = (int) trim($rawCsId);
+    } else {
+        throw new ValidationException(['csId' => 'Valid csId is required.']);
+    }
+    if ($csId <= 0) {
+        throw new ValidationException(['csId' => 'Valid csId is required.']);
+    }
+
+    $fieldErrors = [];
+    $protectedFields = [
+        'termCode' => 'Protected term identity is controlled and cannot be edited here.',
+        'termStartDate' => 'Protected term identity is controlled and cannot be edited here.',
+        'termEndDate' => 'Protected term identity is controlled and cannot be edited here.',
+        'instructorUserId' => 'Class-section ownership is controlled and cannot be edited here.',
+        'secretaryUserId' => 'Class-section assignment is controlled and cannot be edited here.',
+        'status' => 'Class-section status is controlled and cannot be edited here.',
+        'schedule' => 'Schedule is not a persisted class-section field; edit lecRoom or labRoom separately.',
+    ];
+    foreach ($protectedFields as $field => $message) {
+        if (array_key_exists($field, $data)) {
+            $fieldErrors[$field] = $message;
+        }
+    }
+    $allowedFields = ['csId', 'csName', 'block', 'yearLevel', 'courseId', 'courseCode', 'courseName', 'semester', 'schoolYear', 'lectureUnits', 'labUnits', 'lecRoom', 'labRoom', 'meetings', 'confirmOverlap', 'confirmScheduleOverlap', 'confirmAutoSessions'];
+    foreach (array_keys($data) as $field) {
+        if (!in_array($field, $allowedFields, true) && !array_key_exists($field, $protectedFields)) {
+            $fieldErrors[$field] = 'This field is not editable through the class-section contract.';
+        }
+    }
+    if ($fieldErrors !== []) {
+        throw new ValidationException($fieldErrors);
+    }
+
+    $meetings = array_key_exists('meetings', $data) ? class_meetings_validate($data['meetings']) : null;
+    $updates = [];
+    $params = [];
+    if (array_key_exists('csName', $data)) {
+        $updates[] = 'cs_name = ?';
+        $params[] = normalize_spaces(validate_required_string($data, 'csName', 2, 255));
+    }
+    if (array_key_exists('block', $data)) {
+        $updates[] = 'block = ?';
+        $params[] = normalize_spaces(validate_required_string($data, 'block', 1, 50), true);
+    }
+    $termFieldsRequested = [];
+    if (array_key_exists('semester', $data)) {
+        $termFieldsRequested['semester'] = faculty_class_semester_label(validate_required_string($data, 'semester', 1, 30));
+    }
+    if (array_key_exists('schoolYear', $data)) {
+        $sYear = validate_required_string($data, 'schoolYear', 4, 30);
+        academic_require_current_school_year($pdo, $sYear);
+        $termFieldsRequested['schoolYear'] = $sYear;
+    }
+    [$editLectureUnits, $editLabUnits] = faculty_parse_component_units($data);
+    if (array_key_exists('yearLevel', $data)) {
+        $rawYearLevel = $data['yearLevel'];
+        if (is_int($rawYearLevel)) {
+            $yearLevel = $rawYearLevel;
+        } elseif (is_string($rawYearLevel) && ctype_digit(trim($rawYearLevel))) {
+            $yearLevel = (int) trim($rawYearLevel);
+        } else {
+            throw new ValidationException(['yearLevel' => 'Year level must be an integer between 1 and 6.']);
+        }
+        if ($yearLevel < 1 || $yearLevel > 6) {
+            throw new ValidationException(['yearLevel' => 'Year level must be an integer between 1 and 6.']);
+        }
+        $updates[] = 'year_level = ?';
+        $params[] = $yearLevel;
+    }
+    if (array_key_exists('lecRoom', $data)) {
+        $updates[] = 'lec_room = ?';
+        $params[] = normalize_spaces(validate_optional_string($data, 'lecRoom', 1, 100));
+    }
+    if (array_key_exists('labRoom', $data)) {
+        $updates[] = 'lab_room = ?';
+        $params[] = normalize_spaces(validate_optional_string($data, 'labRoom', 1, 100));
+    }
+    $hasCourseUpdates = array_key_exists('courseId', $data) || array_key_exists('courseCode', $data) || array_key_exists('courseName', $data);
+    $hasUnitUpdates = array_key_exists('lectureUnits', $data) || array_key_exists('labUnits', $data);
+    if ($updates === [] && !$hasCourseUpdates && $termFieldsRequested === [] && !$hasUnitUpdates && $meetings === null) {
+        throw new ValidationException(['fields' => 'At least one editable class-section field is required.']);
+    }
+
+    $select = $pdo->prepare("
+        SELECT cs_id, cs_name, course_id, course_title, instructor_user_id, semester, school_year,
+               year_level, lab_room, lec_room, block, status, term_code,
+               term_start_date, term_end_date, meetings_recorded, archive_reason, grades_submitted_at
+        FROM class_sections
+        WHERE cs_id = ?
+        FOR UPDATE
+    ");
+    $select->execute([$csId]);
+    $before = $select->fetch(PDO::FETCH_ASSOC);
+    if (!$before) {
+        throw new SuperadminConflict('class_not_found', 'Class not found.', [], 404);
+    }
+    if (academic_class_section_is_closed($pdo, $csId)) {
+        throw new SuperadminConflict('class_closed', academic_view_only_message($pdo, $csId, 'Historical or archived class sections are view-only and cannot be edited.'), [], 409);
+    }
+
+    $currentCourseStmt = $pdo->prepare('SELECT course_id, course_code, name, lecture_units, lab_units FROM courses WHERE course_id = ?');
+    $currentCourseStmt->execute([(int) $before['course_id']]);
+    $currentCourse = $currentCourseStmt->fetch(PDO::FETCH_ASSOC) ?: ['course_id' => 0, 'course_code' => '', 'name' => '', 'lecture_units' => null, 'lab_units' => null];
+    $newCode = isset($data['courseCode']) ? normalize_spaces((string) $data['courseCode'], true) : '';
+    $requestedCourseId = isset($data['courseId']) && is_numeric($data['courseId']) ? (int) $data['courseId'] : 0;
+    $codeChanges = ($newCode !== '' && strcasecmp($newCode, (string) $currentCourse['course_code']) !== 0)
+        || ($requestedCourseId > 0 && $requestedCourseId !== (int) $before['course_id']);
+    $semesterChanges = isset($termFieldsRequested['semester'])
+        && strcasecmp($termFieldsRequested['semester'], (string) $before['semester']) !== 0;
+    $yearChanges = isset($termFieldsRequested['schoolYear'])
+        && strcasecmp($termFieldsRequested['schoolYear'], (string) $before['school_year']) !== 0;
+    if (($codeChanges || $semesterChanges || $yearChanges) && faculty_class_has_grades($pdo, $csId)) {
+        throw new SuperadminConflict('class_has_grades', 'Course, semester, and school year cannot be changed after scores or grades have been recorded for this class.');
+    }
+    if ($semesterChanges || $yearChanges) {
+        throw new SuperadminConflict('term_immutable', 'Semester and school year cannot be changed when editing a class.');
+    }
+
+    if ($hasUnitUpdates && !$codeChanges) {
+        if (faculty_class_has_grades($pdo, $csId)) {
+            throw new SuperadminConflict('class_has_grades', 'Lecture and laboratory units cannot change after scores or grades have been recorded for this class.');
+        }
+        if ($editLectureUnits === null && $editLabUnits === null) {
+            throw new ValidationException(['lectureUnits' => 'Choose lecture units, laboratory units, or both.']);
+        }
+        $unitsCourseStmt = $pdo->prepare('SELECT course_id, lecture_units, lab_units FROM courses WHERE course_id = ? FOR UPDATE');
+        $unitsCourseStmt->execute([(int) $before['course_id']]);
+        $unitsCourse = $unitsCourseStmt->fetch(PDO::FETCH_ASSOC);
+        if (is_array($unitsCourse) && (float) ($unitsCourse['lab_units'] ?? 0) > 0 && (float) ($editLabUnits ?? 0) == 0) {
+            $labOffering = $pdo->prepare(
+                "SELECT cs.cs_name, ua.display_name
+                   FROM assessments a
+                   JOIN class_sections cs ON cs.cs_id = a.cs_id
+                   JOIN user_accounts ua ON ua.user_id = cs.instructor_user_id
+                   JOIN grading_category_period_memberships gcp
+                     ON gcp.category_id = a.grading_category_id AND gcp.grading_period = a.grading_period
+                  WHERE gcp.component = 'Laboratory'
+                    AND cs.course_id = ?
+                    AND UPPER(cs.school_year) = UPPER(?)
+                  ORDER BY cs.cs_id, a.assessment_id
+                  LIMIT 1"
+            );
+            $labOffering->execute([(int) $before['course_id'], academic_current_school_year($pdo)]);
+            $labRow = $labOffering->fetch(PDO::FETCH_ASSOC);
+            if ($labRow) {
+                throw new SuperadminConflict(
+                    'COURSE_LABORATORY_ASSESSMENTS_EXIST',
+                    sprintf('%s (%s) has Laboratory assessments. Delete them in Grade Computation before removing Laboratory units.', $labRow['cs_name'], $labRow['display_name'])
+                );
+            }
+        }
+        $pdo->prepare('UPDATE courses SET lecture_units = ?, lab_units = ?, units = ? WHERE course_id = ?')->execute([
+            $editLectureUnits ?? 0,
+            $editLabUnits ?? 0,
+            ($editLectureUnits ?? 0) + ($editLabUnits ?? 0),
+            (int) $before['course_id'],
+        ]);
+    }
+
+    if ($hasCourseUpdates) {
+        $catalogName = (string) $currentCourse['name'];
+        if ($newCode !== '' && strcasecmp($newCode, (string) $currentCourse['course_code']) !== 0) {
+            $course = faculty_resolve_catalog_course(
+                $pdo,
+                $newCode,
+                isset($data['courseName']) ? normalize_spaces((string) $data['courseName']) : '',
+                $editLectureUnits,
+                $editLabUnits,
+                (int) ($data['yearLevel'] ?? $before['year_level'] ?? 1),
+                (string) $before['semester'],
+                (int) $actor['user_id']
+            );
+            $catalogName = $course['catalogName'];
+            $updates[] = 'course_id = ?';
+            $params[] = $course['courseId'];
+        } elseif ($requestedCourseId > 0 && $requestedCourseId !== (int) $before['course_id']) {
+            $catStmt = $pdo->prepare('SELECT course_id, name, status FROM courses WHERE course_id = ?');
+            $catStmt->execute([$requestedCourseId]);
+            $cat = $catStmt->fetch(PDO::FETCH_ASSOC);
+            if ($cat === false) {
+                throw new ValidationException(['courseId' => 'Selected course does not exist.']);
+            }
+            if ($cat['status'] === 'retired') {
+                throw new SuperadminConflict('course_retired', 'This course is retired. Restore it in Course Catalog first.');
+            }
+            $catalogName = (string) $cat['name'];
+            $updates[] = 'course_id = ?';
+            $params[] = (int) $cat['course_id'];
+        }
+        if (array_key_exists('courseName', $data) || $codeChanges) {
+            $updates[] = 'course_title = ?';
+            $params[] = faculty_class_course_title(normalize_spaces((string) ($data['courseName'] ?? '')), $catalogName);
+        }
+    }
+
+    $instructorUserId = (int) $before['instructor_user_id'];
+    $checkLec = array_key_exists('lecRoom', $data) ? $data['lecRoom'] : ($before['lec_room'] ?? null);
+    $checkLab = array_key_exists('labRoom', $data) ? $data['labRoom'] : ($before['lab_room'] ?? null);
+    $before['meetings'] = class_meetings_read($pdo, $before);
+    if ($meetings === null && (array_key_exists('lecRoom', $data) || array_key_exists('labRoom', $data))) {
+        if (filter_var($before['meetings_recorded'], FILTER_VALIDATE_BOOLEAN)) {
+            $meetings = $before['meetings'];
+            foreach (['lecRoom' => 'Lecture', 'labRoom' => 'Laboratory'] as $field => $component) {
+                if (!array_key_exists($field, $data)) continue;
+                $room = trim((string) ($data[$field] ?? ''));
+                $parsed = class_meetings_legacy($room, $component);
+                if ($parsed !== [] || $room === '') {
+                    $meetings = array_merge(array_values(array_filter($meetings, static fn(array $row): bool => $row['component'] !== $component)), $parsed);
+                } else {
+                    foreach ($meetings as &$row) {
+                        if ($row['component'] === $component) $row['room'] = $room;
+                    }
+                    unset($row);
+                }
+            }
+            $meetings = class_meetings_validate($meetings);
+        } else {
+            $meetings = array_merge(class_meetings_legacy($checkLec, 'Lecture'), class_meetings_legacy($checkLab, 'Laboratory'));
+        }
+    }
+    class_rooms_require_active($pdo, $checkLec, $checkLab, $meetings ?? $before['meetings']);
+    $conflictErr = faculty_check_schedule_conflict($pdo, (string) $before['school_year'], (string) $before['semester'], $instructorUserId, $checkLec, $checkLab, $csId, $meetings ?? $before['meetings']);
+    if ($conflictErr !== null) {
+        throw new ValidationException(['meetings' => $conflictErr]);
+    }
+    $overlaps = [];
+    $autoDiff = null;
+    if ($meetings !== null) {
+        if (!array_key_exists('confirmOverlap', $data) && ($data['confirmScheduleOverlap'] ?? null) === true) {
+            $data['confirmOverlap'] = true;
+        }
+        $termDates = academic_resolve_class_term_dates($before, academic_terms_read($pdo));
+        $overlaps = class_meetings_overlap_gate($pdo, $data, $termDates['startDate'], $termDates['endDate'], $instructorUserId, $meetings, $csId);
+        $autoDiff = auto_sessions_schedule_gate($pdo, $config, $data, auto_sessions_class_row($pdo, $csId), $meetings);
+    }
+
+    if ($updates !== []) {
+        $pdo->prepare('UPDATE class_sections SET ' . implode(', ', $updates) . ' WHERE cs_id = ?')
+            ->execute(array_merge($params, [$csId]));
+    }
+    if ($meetings !== null) {
+        class_meetings_save($pdo, $csId, $meetings);
+    }
+    if ($autoDiff !== null) {
+        $autoContext = $context + ['operation_uuid' => uuid_v4_string()];
+        auto_sessions_apply_diff($pdo, $config, $actor, $autoContext, $autoDiff);
+        auto_sessions_top_up($pdo, $config, $csId, $autoContext);
+    }
+
+    $select->execute([$csId]);
+    $after = $select->fetch(PDO::FETCH_ASSOC);
+    $after['meetings'] = class_meetings_read($pdo, $after);
+    $cmpBefore = $before;
+    $cmpAfter = $after;
+    unset($cmpBefore['meetings_recorded'], $cmpAfter['meetings_recorded'], $cmpBefore['archive_reason'], $cmpAfter['archive_reason'], $cmpBefore['grades_submitted_at'], $cmpAfter['grades_submitted_at']);
+    $changed = audit_changed_fields($cmpBefore, $cmpAfter);
+    if ($changed !== null) {
+        audit_record_action(
+            $pdo, $config, $actor, 'class_management', 'class_update', 'class_section', (string) $csId,
+            "Updated class section '{$after['cs_name']}'.",
+            ['scope_cs_id' => $csId, 'before' => $changed[0], 'after' => $changed[1], 'context' => $context]
+        );
+    }
+    class_meetings_overlap_confirmed($pdo, $config, $actor, $context, $csId, (string) $after['cs_name'], $overlaps);
+
+    return [
+        'message' => 'Class section updated successfully.',
+        'csId' => $csId,
+        'class' => superadmin_class_json($pdo, superadmin_class_fetch($pdo, $csId), academic_current_school_year($pdo)),
+    ];
+}
+
+function superadmin_class_archive_or_restore(PDO $pdo, array $config, array $actor, array $data, string $action): array
+{
+    $context = [
+        'request_id' => request_id(),
+        'ip_address' => request_ip(),
+        'user_agent' => request_user_agent(),
+        'http_method' => request_method(),
+        'endpoint' => request_path(),
+    ];
+    $labels = ['finished' => 'Finished', 'cancelled' => 'Cancelled', 'mistake' => 'Created by mistake'];
+    $csId = (int) ($data['csId'] ?? 0);
+    $reason = $action === 'archive' ? (is_string($data['reason'] ?? null) ? trim($data['reason']) : '') : null;
+    if ($csId <= 0 || ($action === 'archive' && $reason === '')) {
+        throw new ValidationException(['csId' => $action === 'archive' ? 'csId and reason are required.' : 'csId is required.']);
+    }
+    if ($action === 'archive' && !isset($labels[$reason])) {
+        throw new SuperadminConflict('validation', 'Choose Finished, Cancelled, or Created by mistake.', [], 400);
+    }
+
+    $classStmt = $pdo->prepare(
+        "SELECT cs.cs_name, cs.school_year, cs.archive_reason, cs.grades_submitted_at, c.course_code
+           FROM class_sections cs LEFT JOIN courses c ON c.course_id = cs.course_id
+          WHERE cs.cs_id = ? FOR UPDATE OF cs"
+    );
+    $classStmt->execute([$csId]);
+    $class = $classStmt->fetch(PDO::FETCH_ASSOC);
+    if (!$class) {
+        throw new SuperadminConflict('class_not_found', 'Class not found.', [], 404);
+    }
+    $label = ($class['course_code'] ?? 'Class') . ' (' . $class['cs_name'] . ')';
+    if (!academic_school_year_is_current($pdo, (string) $class['school_year'])) {
+        throw new SuperadminConflict('class_not_current', 'Past school-year classes are archived automatically.');
+    }
+    $now = attendance_session_now_utc();
+    $nowSql = $now->format('Y-m-d H:i:s.u');
+
+    if ($action === 'archive') {
+        if ($class['archive_reason'] !== null) {
+            throw new SuperadminConflict('already_archived', 'This class is already archived.');
+        }
+        $openStmt = $pdo->prepare("SELECT 1 FROM attendance_sessions WHERE cs_id = ? AND status = 'active' LIMIT 1");
+        $openStmt->execute([$csId]);
+        if ($openStmt->fetchColumn() !== false) {
+            throw new SuperadminConflict('session_open', 'End the open attendance session before archiving.');
+        }
+        if ($reason !== 'finished' && faculty_class_has_pending_remedial($pdo, $csId)) {
+            throw new SuperadminConflict('pending_remedial', 'A class with a pending remedial can only be archived as Finished.');
+        }
+        $openBatch = $pdo->prepare("SELECT 1 FROM grade_change_batches WHERE cs_id = ? AND status IN ('draft', 'pending')");
+        $openBatch->execute([$csId]);
+        if ($openBatch->fetchColumn() !== false) {
+            throw new SuperadminConflict('open_grade_change', 'Send or discard the grade change first.');
+        }
+        if ($reason === 'finished' && $class['grades_submitted_at'] === null) {
+            throw new SuperadminConflict('grades_not_submitted', 'Submit the grades first.');
+        }
+        $pdo->prepare('UPDATE class_sections SET archive_reason = ?, archived_at = ? WHERE cs_id = ?')
+            ->execute([$reason, $nowSql, $csId]);
+
+        $scheduledStmt = $pdo->prepare("SELECT session_id, session_date FROM attendance_sessions WHERE cs_id = ? AND status = 'scheduled' FOR UPDATE");
+        $scheduledStmt->execute([$csId]);
+        $revoke = $pdo->prepare(
+            "UPDATE attendance_sessions
+                SET status = 'revoked', revoked_at = ?, revoked_by_user_id = ?, revocation_reason = ?, updated_at = ?
+              WHERE session_id = ? AND status = 'scheduled'"
+        );
+        foreach ($scheduledStmt->fetchAll(PDO::FETCH_ASSOC) as $session) {
+            $revoke->execute([$nowSql, $actor['user_id'], 'Class archived', $nowSql, $session['session_id']]);
+            attendance_session_record_audit(
+                $pdo, $config, $actor, $context, 'attendance_session_revoked', (int) $session['session_id'], $csId,
+                "Revoked attendance session for {$class['cs_name']} on {$session['session_date']} because the class was archived.", 'Class archived',
+                ['session_id' => (int) $session['session_id'], 'status' => 'scheduled'],
+                ['session_id' => (int) $session['session_id'], 'status' => 'revoked', 'revoked_at' => $nowSql]
+            );
+        }
+
+        $secretaryStmt = $pdo->prepare(
+            "SELECT s.student_number, cs.secretary_user_id
+               FROM class_sections cs
+               LEFT JOIN students s ON COALESCE(s.student_account_user_id, s.user_id) = cs.secretary_user_id
+              WHERE cs.cs_id = ? AND cs.secretary_user_id IS NOT NULL"
+        );
+        $secretaryStmt->execute([$csId]);
+        $secretaryRow = $secretaryStmt->fetch(PDO::FETCH_ASSOC);
+        if ($secretaryRow !== false) {
+            $accountUserId = (int) $secretaryRow['secretary_user_id'];
+            $pdo->prepare('UPDATE class_sections SET secretary_user_id = NULL WHERE cs_id = ?')->execute([$csId]);
+            if (!secretary_has_current_appointment($pdo, $accountUserId)) {
+                secretary_end_appointment_role($pdo, $config, $actor, "Removed the Class Secretary appointment of student {$secretaryRow['student_number']} for {$class['cs_name']} because the class was archived.", $accountUserId);
+            }
+            notification_create_idempotent(
+                $pdo, $accountUserId, 'secretary_appointment', 'Class Secretary appointment removed',
+                "Your Class Secretary appointment for {$class['cs_name']} was removed because the class was archived. Your Student access is unchanged.",
+                'class_section', (string) $csId,
+                'secretary-removed:' . $csId . ':' . $accountUserId . ':' . $now->format('YmdHisu')
+            );
+        }
+    } else {
+        if ($class['archive_reason'] === null) {
+            throw new SuperadminConflict('not_archived', 'This class is not archived.');
+        }
+        $pdo->prepare('UPDATE class_sections SET archive_reason = NULL, archived_at = NULL WHERE cs_id = ?')->execute([$csId]);
+    }
+
+    if ($action === 'archive' ? $reason === 'cancelled' : $class['archive_reason'] === 'cancelled') {
+        $cancelled = $action === 'archive';
+        foreach (faculty_class_student_user_ids($pdo, $csId) as $userId) {
+            notification_create_idempotent(
+                $pdo, $userId, 'class_enrollment',
+                $cancelled ? 'Class cancelled' : 'Class restored',
+                $cancelled ? "{$label} was cancelled. It no longer appears in your classes." : "{$label} is back in your classes.",
+                'class_section', (string) $csId,
+                ($cancelled ? 'class-cancelled:' : 'class-restored:') . $csId . ':' . $userId . ':' . $now->format('YmdHisu')
+            );
+        }
+    }
+
+    faculty_class_archive_audit(
+        $pdo, $config, $actor, $context, $action === 'archive' ? 'class_archive' : 'class_restore', $csId,
+        $action === 'archive'
+            ? "Archived {$label} as {$labels[$reason]}."
+            : "Restored {$label} (was archived as " . $labels[(string) $class['archive_reason']] . ').',
+        ['archive_reason' => $class['archive_reason']],
+        ['archive_reason' => $reason]
+    );
+
+    $updatedClass = superadmin_class_json($pdo, superadmin_class_fetch($pdo, $csId), academic_current_school_year($pdo));
+    return $action === 'archive'
+        ? ['message' => "{$label} archived as {$labels[$reason]}.", 'archiveReason' => $reason, 'archivedAt' => $nowSql, 'class' => $updatedClass]
+        : ['message' => "{$label} restored.", 'class' => $updatedClass];
 }
 
 function handle_admin_classes(): void
@@ -569,7 +1156,26 @@ function handle_admin_classes(): void
             $pdo->beginTransaction();
             $result = superadmin_class_create($pdo, $config, $actor, $body['data']);
             $pdo->commit();
+            $afterCommit = $result['afterCommit'] ?? null;
+            unset($result['afterCommit']);
+            if ($afterCommit !== null) {
+                $afterCommit();
+            }
             json_response(['status' => 'ok'] + $result, 201);
+            return;
+        }
+        if ($name === 'update') {
+            $pdo->beginTransaction();
+            $result = superadmin_class_update($pdo, $config, $actor, $body['data']);
+            $pdo->commit();
+            json_response(['status' => 'ok'] + $result);
+            return;
+        }
+        if ($name === 'archive' || $name === 'restore') {
+            $pdo->beginTransaction();
+            $result = superadmin_class_archive_or_restore($pdo, $config, $actor, $body['data'], $name);
+            $pdo->commit();
+            json_response(['status' => 'ok'] + $result);
             return;
         }
         if ($name !== 'change-faculty') { safe_error_response('Not found.', 404); return; }

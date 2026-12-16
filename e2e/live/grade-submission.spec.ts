@@ -24,7 +24,8 @@ test.afterEach(async ({ request }) => {
   cleanup = null;
   // A submitted class refuses changes, so withdraw first (a no-op error when it is not submitted).
   await request.post('/api/faculty/classes/grade-submission/withdraw', { headers, data: { csId: Number(csId) } });
-  const archived = await request.post('/api/faculty/classes/archive', { headers, data: { csId: Number(csId), reason: 'cancelled' } });
+  const superHeaders = await superadminAuthHeaders(request);
+  const archived = await request.post('/api/admin/classes/archive', { headers: superHeaders, data: { csId: Number(csId), reason: 'cancelled' } });
   if (!archived.ok()) {
     // Classes with a pending remedial can only be archived as Finished (CLS-003), which requires submitted grades (GRD-004).
     await request.post('/api/faculty/classes/grade-submission', { headers, data: { csId: Number(csId), password: facultyPassword } });

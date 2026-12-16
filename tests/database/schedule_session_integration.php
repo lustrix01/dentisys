@@ -52,7 +52,7 @@ $pdo->prepare('UPDATE class_sections SET meetings_recorded = false, lec_room = ?
 [$legacyReadStatus, $legacyReadBody] = integration_http_get_json('/api/faculty/classes', $seedFacultyAccessToken);
 $legacyClass = array_values(array_filter($legacyReadBody['classes'] ?? [], static fn(array $class): bool => (int) $class['csId'] === $meetingClassId))[0];
 expect_same($mixedLegacyText, $legacyClass['lecRoom'], 'Class reads preserve recognized and unrecognized legacy schedule text together');
-[$legacyMetadataStatus] = integration_http_json('/api/faculty/classes/update', $seedFacultyAccessToken, ['csId' => $meetingClassId, 'block' => 'Metadata edit']);
+[$legacyMetadataStatus] = integration_http_json('/api/admin/classes/update', $superAccessToken, ['csId' => $meetingClassId, 'block' => 'Metadata edit']);
 expect_same(200, $legacyMetadataStatus, 'An unrelated metadata edit preserves a partially recognized legacy schedule');
 $legacyRaw = $pdo->prepare('SELECT lec_room FROM class_sections WHERE cs_id = ?');
 $legacyRaw->execute([$meetingClassId]);

@@ -73,7 +73,7 @@ const ProfileMenu: React.FC<{
   onClose: () => void;
   onLogout: () => void;
 }> = ({ email, viewRole, accountRole, onClose, onLogout }) => {
-  const profilePath = viewRole === 'superadmin' ? '/superadmin/profile'
+  const profilePath = viewRole === 'superadmin' ? '/associate-dean/profile'
     : viewRole === 'admin' ? '/admin/profile'
     : accountRole === 'secretary' ? '/secretary/profile'
     : viewRole === 'student' ? '/student/profile'
@@ -99,7 +99,7 @@ const ProfileMenu: React.FC<{
 
         {viewRole !== 'student' && (
           <Link
-            to={viewRole === 'superadmin' ? '/superadmin/settings' : viewRole === 'admin' ? '/admin/settings' : viewRole === 'secretary' ? '/secretary/settings' : '/faculty/settings'}
+            to={viewRole === 'superadmin' ? '/associate-dean/settings' : viewRole === 'admin' ? '/admin/settings' : viewRole === 'secretary' ? '/secretary/settings' : '/faculty/settings'}
             onClick={onClose}
             className={itemClass}
           >
@@ -302,15 +302,15 @@ const AppBackedLayout: React.FC<LayoutProps> = ({ children }) => {
   const getNavItems = (): NavItem[] => {
     if (superadminView) {
       return [
-        { name: 'Overview', path: '/superadmin/overview', icon: LayoutDashboard, short: 'Overview' },
-        { name: 'People & Accounts', path: '/superadmin/people', icon: Users, short: 'People' },
-        { name: 'Classes', path: '/superadmin/classes', icon: BookOpen },
-        { name: 'Grade Submissions', path: '/superadmin/grade-submissions', icon: ClipboardCheck, short: 'Grades' },
-        { name: 'Course Catalog', path: '/superadmin/course-catalog', icon: Library, short: 'Courses' },
-        { name: 'Academic Terms', path: '/superadmin/terms', icon: CalendarDays, short: 'Terms' },
-        { name: 'Rooms', path: '/superadmin/rooms', icon: DoorOpen },
-        { name: 'Face Enrolments', path: '/superadmin/face-enrolments', icon: ScanFace, short: 'Faces' },
-        { name: 'Audit Trail', path: '/superadmin/audit-trail', icon: ListChecks, short: 'Audit' },
+        { name: 'Overview', path: '/associate-dean/overview', icon: LayoutDashboard, short: 'Overview' },
+        { name: 'People & Accounts', path: '/associate-dean/people', icon: Users, short: 'People' },
+        { name: 'Classes', path: '/associate-dean/classes', icon: BookOpen },
+        { name: 'Grade Submissions', path: '/associate-dean/grade-submissions', icon: ClipboardCheck, short: 'Grades' },
+        { name: 'Course Catalog', path: '/associate-dean/course-catalog', icon: Library, short: 'Courses' },
+        { name: 'Academic Terms', path: '/associate-dean/terms', icon: CalendarDays, short: 'Terms' },
+        { name: 'Rooms', path: '/associate-dean/rooms', icon: DoorOpen },
+        { name: 'Face Enrolments', path: '/associate-dean/face-enrolments', icon: ScanFace, short: 'Faces' },
+        { name: 'Audit Trail', path: '/associate-dean/audit-trail', icon: ListChecks, short: 'Audit' },
       ];
     }
 
@@ -568,35 +568,35 @@ const AppBackedLayout: React.FC<LayoutProps> = ({ children }) => {
       crumbs.push({ name: 'Dean Profile', path: '/admin/profile' });
     } else if (path === '/admin/settings') {
       crumbs.push({ name: 'Dean Settings', path: '/admin/settings' });
-    } else if (path === '/superadmin/overview') {
-      crumbs.push({ name: 'Overview', path: '/superadmin/overview' });
-    } else if (path === '/superadmin/profile') {
-      crumbs.push({ name: 'Associate Dean Profile', path: '/superadmin/profile' });
-    } else if (path === '/superadmin/settings') {
-      crumbs.push({ name: 'Associate Dean Settings', path: '/superadmin/settings' });
-    } else if (path === '/admin/terms' || path === '/superadmin/terms') {
+    } else if (path === '/associate-dean/overview') {
+      crumbs.push({ name: 'Overview', path: '/associate-dean/overview' });
+    } else if (path === '/associate-dean/profile') {
+      crumbs.push({ name: 'Associate Dean Profile', path: '/associate-dean/profile' });
+    } else if (path === '/associate-dean/settings') {
+      crumbs.push({ name: 'Associate Dean Settings', path: '/associate-dean/settings' });
+    } else if (path === '/admin/terms' || path === '/associate-dean/terms') {
       crumbs.push({ name: 'Academic Terms', path });
-    } else if (path === '/admin/rooms' || path === '/superadmin/rooms') {
+    } else if (path === '/admin/rooms' || path === '/associate-dean/rooms') {
       crumbs.push({ name: 'Rooms', path });
     } else if (path === '/admin/faculty-invite') {
       crumbs.push({ name: 'Faculty Invitations', path: '/admin/faculty-invite' });
-    } else if (path === '/superadmin/audit-trail') {
-      crumbs.push({ name: 'Audit Trail', path: '/superadmin/audit-trail' });
+    } else if (path === '/associate-dean/audit-trail') {
+      crumbs.push({ name: 'Audit Trail', path: '/associate-dean/audit-trail' });
     } else if (path === '/admin/audit-trail') {
       crumbs.push({ name: 'My Activity', path: '/admin/audit-trail' });
-    } else if (path === '/admin/course-catalog' || path === '/superadmin/course-catalog') {
+    } else if (path === '/admin/course-catalog' || path === '/associate-dean/course-catalog') {
       crumbs.push({ name: 'Course Catalog', path });
-    } else if (path === '/superadmin/people') {
-      crumbs.push({ name: 'People & Accounts', path: '/superadmin/people' });
-    } else if (path === '/superadmin/face-enrolments' || path === '/superadmin/face-flags') {
-      crumbs.push({ name: 'Face Enrolments', path: '/superadmin/face-enrolments' });
-    } else if (path === '/admin/classes' || path === '/superadmin/classes') {
+    } else if (path === '/associate-dean/people') {
+      crumbs.push({ name: 'People & Accounts', path: '/associate-dean/people' });
+    } else if (path === '/associate-dean/face-enrolments' || path === '/associate-dean/face-flags') {
+      crumbs.push({ name: 'Face Enrolments', path: '/associate-dean/face-enrolments' });
+    } else if (path === '/admin/classes' || path === '/associate-dean/classes') {
       crumbs.push({ name: 'Classes', path });
     } else if (path === '/secretary/profile') {
       crumbs.push({ name: 'My Profile', path: '/secretary/profile' });
     } else if (path === '/secretary/settings') {
       crumbs.push({ name: 'Settings', path: '/secretary/settings' });
-    } else if (path === '/admin/grade-submissions' || path === '/superadmin/grade-submissions') {
+    } else if (path === '/admin/grade-submissions' || path === '/associate-dean/grade-submissions') {
       crumbs.push({ name: 'Grade Submissions', path });
     } else if (path === '/admin/reports') {
       crumbs.push({ name: 'Reports & Analytics', path: '/admin/reports' });

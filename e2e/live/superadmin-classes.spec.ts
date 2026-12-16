@@ -28,7 +28,7 @@ async function accessToken(page: Page): Promise<string> {
 
 test('the Superadmin moves a class to another Faculty member; the new Faculty member signs in and sees it', async ({ page }) => {
   await signInSuperadmin(page);
-  await page.goto('/superadmin/classes');
+  await page.goto('/associate-dean/classes');
   await expect(page.getByRole('heading', { level: 1, name: 'Classes' })).toBeVisible();
   await expect(page.getByText(/Preview data/i)).toHaveCount(0);
   await page.getByPlaceholder(/Search course, section or Faculty/).fill(SECTION);

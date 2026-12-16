@@ -779,7 +779,7 @@ test.describe('P03 Student identity and authentication', () => {
         }),
       });
     });
-    await page.goto('/superadmin/audit-trail');
+    await page.goto('/associate-dean/audit-trail');
     await expect(page.getByText('Student sign-in denied').first()).toBeVisible();
     await expect(page.getByText('Profile updated').first()).toBeVisible();
     await page.getByRole('button', { name: 'More filters' }).click();

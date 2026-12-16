@@ -17,7 +17,10 @@ async function json(response: Awaited<ReturnType<Page['request']['get']>>) {
 // Archive the test class afterwards, pass or fail, so later live specs see the class list as before.
 let cleanup: { csId: string; headers: Record<string, string> } | null = null;
 test.afterEach(async ({ request }) => {
-  if (cleanup) await request.post('/api/faculty/classes/archive', { headers: cleanup.headers, data: { csId: Number(cleanup.csId), reason: 'cancelled' } });
+  if (cleanup) {
+    const superHeaders = await superadminAuthHeaders(request);
+    await request.post('/api/admin/classes/archive', { headers: superHeaders, data: { csId: Number(cleanup.csId), reason: 'cancelled' } });
+  }
   cleanup = null;
 });
 

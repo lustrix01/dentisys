@@ -298,7 +298,7 @@ test.describe('Backlog 12.9 Face revocation approval, mismatch blocks, and repea
     );
   });
 
-  test('Superadmin Overview, /superadmin/face-flags redirect, Revoke Requests (Approve/Reject), and Flags (F2/F3)', async ({ page }) => {
+  test('Associate Dean Overview, Face Enrolments, Revoke Requests (Approve/Reject), and Flags (F2/F3)', async ({ page }) => {
     await signInAs(page, 'superadmin');
 
     const requests = [
@@ -408,15 +408,11 @@ test.describe('Backlog 12.9 Face revocation approval, mismatch blocks, and repea
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', flags, total: flags.length, page: 1, pageSize: 50, openCount: 2 }) }),
     );
 
-    await page.goto('/superadmin/overview');
+    await page.goto('/associate-dean/overview');
     await expect(page.getByRole('button', { name: /Face Enrolments: 4, 2 pending · 2 flags/ })).toBeVisible();
     await expect(page.getByText('Face revocation requests awaiting review')).toBeVisible();
     await page.getByText('Face revocation requests awaiting review').click();
-    await expect(page).toHaveURL('/superadmin/face-enrolments');
-
-    // Old /superadmin/face-flags redirects cleanly to /superadmin/face-enrolments.
-    await page.goto('/superadmin/face-flags');
-    await expect(page).toHaveURL('/superadmin/face-enrolments');
+    await expect(page).toHaveURL('/associate-dean/face-enrolments');
 
     // Revoke Requests is the default tab.
     await expect(page.getByRole('tab', { name: /Revoke Requests/ })).toHaveAttribute('aria-selected', 'true');
@@ -455,7 +451,7 @@ test.describe('Backlog 12.9 Face revocation approval, mismatch blocks, and repea
 
     // Flags tab renders F2 & F3 labels and details, and Status filter includes Revoked.
     await page.getByRole('tab', { name: /Flags/ }).click();
-    await expect(page).toHaveURL('/superadmin/face-enrolments?tab=flags');
+    await expect(page).toHaveURL('/associate-dean/face-enrolments?tab=flags');
     await expect(page.locator('tr', { hasText: 'Carlo Mendoza' })).toContainText('Blocked mismatched face update');
     await expect(page.locator('tr', { hasText: 'Carlo Mendoza' })).toContainText('Blocked mismatched update on Oct 12');
     await expect(page.locator('tr', { hasText: 'Liza Aquino' })).toContainText('Repeated approved revocations');

@@ -1,13 +1,22 @@
 import { emptyNameParts, type PersonNameParts } from '../../components/PersonNameFields';
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Mail, ShieldCheck, UserRound } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, CheckCircle2, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/Card';
+import { Modal } from '../../components/Modal';
+import { showFeedback } from '../../components/FeedbackCenter';
 import { MfaSettingsCard } from '../../components/MfaSettingsCard';
 import { ChangeNameDialog, type NameChangeResponse } from '../../components/ChangeNameDialog';
 import { GoogleLinkCard } from '../../components/GoogleLinkCard';
 import { PasswordChangeCard } from '../../components/PasswordChangeCard';
 import { useAuth } from '../../context/AuthContext';
-import { getAdminProfileApi, updateAdminProfileApi } from '../../services/apiClient';
+import {
+  getAdminProfileApi,
+  getAssociateDeanHandoverStateApi,
+  transferAssociateDeanApi,
+  updateAdminProfileApi,
+  type AssociateDeanHandoverState,
+} from '../../services/apiClient';
+import { sheetName } from '../../utils/officialGradeSheetExport';
 export const Profile: React.FC = () => {
   const [nameParts, setNameParts] = useState(emptyNameParts);
   const { user, setUser } = useAuth();
@@ -15,6 +24,24 @@ export const Profile: React.FC = () => {
   const [name, setName] = useState(user?.display_name || 'Academic Dean');
   const [email, setEmail] = useState(user?.login_email || '');
   const [authenticatorEnabled, setAuthenticatorEnabled] = useState(false);
+  const [handoverState, setHandoverState] = useState<AssociateDeanHandoverState | null>(null);
+  const [handoverLoading, setHandoverLoading] = useState(false);
+  const [handoverOpen, setHandoverOpen] = useState(false);
+  const [toUserId, setToUserId] = useState('');
+  const [oldAssociateDean, setOldAssociateDean] = useState<'faculty' | 'deactivate' | ''>('');
+  const [handoverReason, setHandoverReason] = useState('');
+  const [handoverSubmitting, setHandoverSubmitting] = useState(false);
+  const [handoverError, setHandoverError] = useState('');
+  const [blockingClasses, setBlockingClasses] = useState<Array<{ csId: number; label: string }>>([]);
+
+  const loadHandoverState = () => {
+    if (user?.role !== 'admin') return;
+    setHandoverLoading(true);
+    getAssociateDeanHandoverStateApi()
+      .then((res) => setHandoverState(res))
+      .catch(() => {})
+      .finally(() => setHandoverLoading(false));
+  };
 
   useEffect(() => {
     getAdminProfileApi()
@@ -26,7 +53,45 @@ export const Profile: React.FC = () => {
         }
       })
       .catch(() => {});
-  }, []);
+    if (user?.role === 'admin') {
+      loadHandoverState();
+    }
+  }, [user?.role]);
+
+  const openHandoverModal = () => {
+    setToUserId('');
+    setOldAssociateDean('');
+    setHandoverReason('');
+    setHandoverError('');
+    setBlockingClasses([]);
+    setHandoverOpen(true);
+  };
+
+  const submitHandover = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!toUserId || !oldAssociateDean) return;
+    const trimmedReason = handoverReason.trim();
+    if (trimmedReason.length < 8 || trimmedReason.length > 240) {
+      setHandoverError('Enter a reason of 8 to 240 characters.');
+      return;
+    }
+    setHandoverSubmitting(true);
+    setHandoverError('');
+    setBlockingClasses([]);
+    try {
+      const res = await transferAssociateDeanApi(Number(toUserId), oldAssociateDean, trimmedReason);
+      showFeedback(res.message || 'Associate Dean role handed over.', 'success');
+      setHandoverOpen(false);
+      loadHandoverState();
+    } catch (err: any) {
+      setHandoverError(err?.message || 'Unable to hand over the Associate Dean role.');
+      if (Array.isArray(err?.data?.classes)) {
+        setBlockingClasses(err.data.classes);
+      }
+    } finally {
+      setHandoverSubmitting(false);
+    }
+  };
 
   const initials = name.replace(/^(Dr\.|Mr\.|Mrs\.|Ms\.|Miss)\s+/i, '').split(' ').filter(Boolean).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase() || 'D';
   const saveName = (parts: PersonNameParts, code?: string) => updateAdminProfileApi({ ...parts, ...(code ? { code } : {}) });
@@ -83,8 +148,152 @@ export const Profile: React.FC = () => {
           <MfaSettingsCard userEmail={email || 'dean@bicol-u.edu.ph'} roleName={sa ? 'Associate Dean' : 'Dean'} required={sa} onAuthenticatorStatusChange={setAuthenticatorEnabled} />
           <GoogleLinkCard />
           <PasswordChangeCard />
+          {!sa && user?.role === 'admin' && (
+            <Card className="p-0 overflow-hidden">
+              <CardHeader className="border-b border-slate-100 dark:border-slate-800/80">
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <ArrowRightLeft className="w-4.5 h-4.5 text-accent-500" />
+                  Associate Dean Role
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-3 sm:p-5 space-y-4">
+                {handoverLoading && !handoverState ? (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Loading Associate Dean details...</p>
+                ) : handoverState?.associateDean ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Current Associate Dean</p>
+                      <p className="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">{handoverState.associateDean.name}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 break-all">{handoverState.associateDean.email}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openHandoverModal}
+                      disabled={handoverState.termInProgress || handoverState.associateDean.status !== 'active' || handoverState.candidates.length === 0}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-accent-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                    >
+                      <ArrowRightLeft className="w-3.5 h-3.5" />
+                      Hand over Associate Dean role
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">No Associate Dean account is currently assigned.</p>
+                )}
+                {handoverState?.termInProgress && (
+                  <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>A term is in progress ({handoverState.activeTermLabel}). Hand over the Associate Dean role between terms.</span>
+                  </div>
+                )}
+                {!handoverState?.termInProgress && handoverState && handoverState.candidates.length === 0 && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">No active Faculty accounts are available to receive the Associate Dean role.</p>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
+      <Modal
+        isOpen={handoverOpen}
+        onClose={() => { if (!handoverSubmitting) setHandoverOpen(false); }}
+        title="Hand Over Associate Dean Role"
+        size="md"
+      >
+        <form onSubmit={submitHandover} className="space-y-4 text-sm">
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-5">
+            Move the Associate Dean role from <strong>{handoverState?.associateDean?.name}</strong> to an active Faculty member who has no active current-term classes. Both accounts will be signed out everywhere and notified by email.
+          </p>
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+            New Associate Dean (Active Faculty) *
+            <select
+              value={toUserId}
+              onChange={(e) => setToUserId(e.target.value)}
+              required
+              disabled={handoverSubmitting}
+              className="mt-1.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-accent-500"
+            >
+              <option value="">Choose an active Faculty member</option>
+              {(handoverState?.candidates ?? []).map((candidate) => (
+                <option key={candidate.userId} value={String(candidate.userId)}>
+                  {sheetName(candidate)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <fieldset className="space-y-2">
+            <legend className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              Outgoing Associate Dean ({handoverState?.associateDean?.name}) *
+            </legend>
+            <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+              <input
+                type="radio"
+                name="oldAssociateDean"
+                value="faculty"
+                checked={oldAssociateDean === 'faculty'}
+                onChange={() => setOldAssociateDean('faculty')}
+                disabled={handoverSubmitting}
+                className="accent-accent-600"
+              />
+              Return to Faculty
+            </label>
+            <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+              <input
+                type="radio"
+                name="oldAssociateDean"
+                value="deactivate"
+                checked={oldAssociateDean === 'deactivate'}
+                onChange={() => setOldAssociateDean('deactivate')}
+                disabled={handoverSubmitting}
+                className="accent-accent-600"
+              />
+              Deactivate account
+            </label>
+          </fieldset>
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+            Reason (8 to 240 characters) *
+            <textarea
+              rows={3}
+              minLength={8}
+              maxLength={240}
+              required
+              value={handoverReason}
+              onChange={(e) => setHandoverReason(e.target.value)}
+              disabled={handoverSubmitting}
+              placeholder="e.g., End of Associate Dean term and appointment of successor"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-accent-500"
+            />
+          </label>
+          {handoverError && (
+            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200 space-y-1.5">
+              <p className="font-semibold">{handoverError}</p>
+              {blockingClasses.length > 0 && (
+                <ul className="list-disc pl-5 space-y-0.5">
+                  {blockingClasses.map((cls) => (
+                    <li key={cls.csId}>{cls.label}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setHandoverOpen(false)}
+              disabled={handoverSubmitting}
+              className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={handoverSubmitting || !toUserId || !oldAssociateDean || handoverReason.trim().length < 8}
+              className="rounded-xl bg-accent-600 px-4 py-2 text-xs font-bold text-white hover:bg-accent-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {handoverSubmitting ? 'Handing over...' : 'Confirm handover'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

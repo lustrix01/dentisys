@@ -442,8 +442,8 @@ async function request<T>(
   return responseData as T;
 }
 
-export function login(email: string, password: string, remember = false, superadminPage = false): Promise<LoginResponse> {
-  return request<LoginResponse>('POST', '/auth/login', { email, password, remember, ...(superadminPage ? { sign_in_page: 'superadmin' } : {}) });
+export function login(email: string, password: string, remember = false): Promise<LoginResponse> {
+  return request<LoginResponse>('POST', '/auth/login', { email, password, remember });
 }
 
 export interface GoogleLoginResponse extends LoginResponse {
@@ -454,8 +454,8 @@ export interface GoogleLoginResponse extends LoginResponse {
   linked?: boolean;
 }
 
-export function loginWithGoogle(credential: string, remember = false, superadminPage = false): Promise<GoogleLoginResponse> {
-  return request<GoogleLoginResponse>('POST', '/auth/google', { credential, remember, ...(superadminPage ? { sign_in_page: 'superadmin' } : {}) });
+export function loginWithGoogle(credential: string, remember = false): Promise<GoogleLoginResponse> {
+  return request<GoogleLoginResponse>('POST', '/auth/google', { credential, remember });
 }
 
 export function linkGoogleAccount(linkChallengeToken: string, password: string): Promise<GoogleLoginResponse> {
@@ -2832,6 +2832,18 @@ export type AdminPeopleFilters = {
 export function transferDeanApi(toUserId: number, oldDean: 'faculty' | 'deactivate', reason: string): Promise<{ status: string }> {
   return request('POST', '/admin/people/transfer-dean', { toUserId, oldDean, reason });
 }
+export type AssociateDeanHandoverState = {
+  associateDean: { userId: number; name: string; email: string; status: 'active' | 'deactivated' | 'invited' } | null;
+  candidates: Array<{ userId: number; name: string; firstName: string | null; middleName: string | null; lastName: string | null; suffix: string | null }>;
+  termInProgress: boolean;
+  activeTermLabel: string | null;
+};
+export function getAssociateDeanHandoverStateApi(): Promise<AssociateDeanHandoverState> {
+  return request('GET', '/admin/associate-dean');
+}
+export function transferAssociateDeanApi(toUserId: number, oldAssociateDean: 'faculty' | 'deactivate', reason: string): Promise<{ status: string; message: string; associateDean: { userId: number; name: string; email: string; status: string } }> {
+  return request('POST', '/admin/associate-dean/handover', { toUserId, oldAssociateDean, reason });
+}
 
 export function getAdminPeopleApi(params: { kind: 'faculty' | 'student'; status?: 'active' | 'deactivated' | 'invited' | 'not_invited' | 'all'; q?: string; page?: number } & AdminPeopleFilters): Promise<{ status: string; people: AdminPerson[]; total: number; page: number; pageSize: number }> {
   const search = new URLSearchParams({ kind: params.kind, status: params.status ?? 'all', page: String(params.page ?? 1) });
@@ -2854,9 +2866,11 @@ export function getAdminPeopleFiltersApi(): Promise<PeopleFilterOptions> {
 }
 // Superadmin Classes (docs/contracts/superadmin-classes.md): every Faculty member's classes, read-only, plus Change Faculty.
 export type AdminClassRow = {
-  csId: number; courseCode: string; courseTitle: string; section: string; schoolYear: string; semester: string; yearLevel: number;
-  faculty: { userId: number; name: string }; schedule: Array<{ day: string; start: string; end: string }>; rooms: { lecture: string | null; laboratory: string | null };
+  csId: number; courseId?: number; courseCode: string; courseTitle: string; section: string; block?: string | null; schoolYear: string; semester: string; yearLevel: number;
+  lectureUnits?: number | null; labUnits?: number | null;
+  faculty: { userId: number; name: string }; schedule: Array<{ day: string; start: string; end: string }>; meetings?: ClassMeeting[]; rooms: { lecture: string | null; laboratory: string | null };
   studentCount: number; secretary: { name: string } | null; archiveReason: 'finished' | 'cancelled' | 'mistake' | 'completed' | null; archivedAt: string | null;
+  gradesSubmitted?: boolean;
   current: boolean; canChangeFaculty: boolean;
 };
 export type AdminClassRosterStudent = { studentNo: string; name: string; firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null; email: string; yearLevel: number; status: string };
@@ -2885,6 +2899,18 @@ export function getAdminClassesApi(params: { view?: 'active' | 'archived'; schoo
 export function getAdminClassFiltersApi(): Promise<AdminClassFilters> {
   return request('GET', '/admin/classes/filters');
 }
+export type AdminClassNewStudentInput = {
+  studentNumber: string;
+  prefix?: string;
+  firstName: string;
+  middleName?: string;
+  lastName: string;
+  suffix?: string;
+  email: string;
+  yearLevel: number;
+  contact?: string;
+  sex?: 'M' | 'F' | 'Other';
+};
 export function createAdminClassApi(data: {
   facultyUserId: number;
   csName: string;
@@ -2900,9 +2926,11 @@ export function createAdminClassApi(data: {
   labUnits?: number | null;
   meetings?: ClassMeeting[];
   studentIds?: number[];
+  newStudents?: AdminClassNewStudentInput[];
+  sendInvitations?: boolean;
   confirmOverlap?: boolean;
   confirmScheduleOverlap?: boolean;
-}): Promise<{ status: string; message: string; csId: number; enrolledCount: number; class: AdminClassRow }> {
+}): Promise<{ status: string; message: string; csId: number; enrolledCount: number; createdStudentsCount: number; invitedCount: number; class: AdminClassRow }> {
   return request('POST', '/admin/classes', data);
 }
 export function getAdminClassDetailApi(csId: number): Promise<{ class: AdminClassRow; roster: AdminClassRosterStudent[] }> {
@@ -2910,6 +2938,30 @@ export function getAdminClassDetailApi(csId: number): Promise<{ class: AdminClas
 }
 export function changeClassFacultyApi(csId: number, toUserId: number, reason: string): Promise<{ status: string; message: string; class: AdminClassRow }> {
   return request('POST', '/admin/classes/change-faculty', { csId, toUserId, reason });
+}
+export function updateAdminClassApi(data: {
+  csId: number;
+  csName?: string;
+  courseId?: number;
+  courseCode?: string;
+  courseName?: string;
+  block?: string;
+  yearLevel?: number;
+  lecRoom?: string;
+  labRoom?: string;
+  lectureUnits?: number | null;
+  labUnits?: number | null;
+  meetings?: ClassMeeting[];
+  confirmOverlap?: boolean;
+  confirmAutoSessions?: boolean;
+}): Promise<{ status: string; message: string; csId: number; class: AdminClassRow }> {
+  return request('POST', '/admin/classes/update', data);
+}
+export function archiveAdminClassApi(csId: number, reason: 'finished' | 'cancelled' | 'mistake'): Promise<{ status: string; message: string; archiveReason: string; archivedAt: string; class: AdminClassRow }> {
+  return request('POST', '/admin/classes/archive', { csId, reason });
+}
+export function restoreAdminClassApi(csId: number): Promise<{ status: string; message: string; class: AdminClassRow }> {
+  return request('POST', '/admin/classes/restore', { csId });
 }
 export type FaceFlag = {
   flagId: number; kind: 'F1' | 'F2' | 'F3'; status: 'open' | 'dismissed' | 'revoked';

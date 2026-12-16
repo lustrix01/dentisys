@@ -279,7 +279,7 @@ test.describe('Faculty Module E2E Tests', () => {
     await page.click('a[href="/classes"]');
     const warning = page.getByTestId('retired-room-warning');
     await expect(warning).toHaveText('Simulation Lab was retired. Pick another room.');
-    await page.getByTitle('Edit class section details').first().click();
+    await page.getByTitle('Edit schedule and rooms').first().click();
     const lab = page.getByLabel('Laboratory Room Venue');
     await expect(lab.locator('option:checked')).toHaveText('Simulation Lab (retired)');
     await expect(lab.locator('option', { hasText: 'Simulation Lab' })).toHaveCount(1);
@@ -420,7 +420,7 @@ test.describe('Faculty Module E2E Tests', () => {
     expect(calls[3]).toEqual({ path: settings, body: { csId: 91, autoApprove: false } });
   });
 
-  test('Edit Class offers the same lecture/lab component choices and sends changed units', async ({ page }) => {
+  test('Edit Schedule & Rooms shows course details read-only and never sends metadata or unit fields', async ({ page }) => {
     const editableClass = { id: '91', csId: 91, csName: 'NEW601-A', courseId: 9, courseCode: 'NEW601', courseName: 'Advanced Clinic', units: 3, lectureUnits: 2, labUnits: 1, courseUnitsEditable: true, hasGrades: false, schoolYear: '2026-2027', isCurrentSchoolYear: true, isHistorical: false, semester: '1ST', yearLevel: 6, block: 'A', schedule: null, lecRoom: 'Lecture Hall A (Mon 08:00 AM - 09:00 AM)', labRoom: 'Simulation Lab (Wed 10:00 AM - 01:00 PM)', enrolledCount: 0, instructorName: 'Prof. Jane Doe', status: 'Active' };
     const updates: Array<Record<string, unknown>> = [];
     await page.route('**/api/faculty/classes', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', currentSchoolYear: '2026-2027', classes: [editableClass] }) }));
@@ -432,41 +432,32 @@ test.describe('Faculty Module E2E Tests', () => {
     await page.route('**/api/faculty/students', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }));
 
     await page.click('a[href="/classes"]');
-    await page.getByTitle('Edit class section details').first().click();
-    await expect(page.getByRole('radio', { name: 'Lecture & Lab' })).toHaveAttribute('aria-checked', 'true');
-    await page.getByRole('radio', { name: 'Lab only' }).click();
-    await expect(page.getByText('Lecture Venue & Schedule')).toHaveCount(0);
-    await page.getByLabel('Laboratory Units *').fill('3');
+    await page.getByTitle('Edit schedule and rooms').first().click();
+    await expect(page.getByRole('heading', { name: 'Edit Schedule & Rooms' })).toBeVisible();
+    await expect(page.getByText('Course, section, year level, and units are managed by the Associate Dean.')).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Lab only' })).toHaveCount(0);
+    await expect(page.getByLabel('Laboratory Units *')).toHaveCount(0);
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect.poll(() => updates.length).toBe(1);
-    expect(updates[0]).toMatchObject({ csId: 91, lectureUnits: null, labUnits: 3, lecRoom: '' });
+    for (const forbidden of ['courseId', 'courseCode', 'courseName', 'csName', 'block', 'yearLevel', 'lectureUnits', 'labUnits']) {
+      expect(updates[0]).not.toHaveProperty(forbidden);
+    }
   });
 
-  test('Edit Class keeps the stored class name unless the course code or block changes', async ({ page }) => {
-    const cls = { id: '92', csId: 92, csName: 'CLINIC-4B', courseId: 9, courseCode: 'CLIN401', courseName: 'Clinical Dentistry', units: 3, lectureUnits: 3, labUnits: 0, courseUnitsEditable: true, hasGrades: false, schoolYear: '2026-2027', isCurrentSchoolYear: true, isHistorical: false, semester: '1ST', yearLevel: 4, block: 'B', schedule: null, lecRoom: '', labRoom: '', enrolledCount: 0, instructorName: 'Prof. Jane Doe', status: 'Active' };
-    const updates: Array<Record<string, unknown>> = [];
+  test('Archive Class dialog on Faculty offers Finished only and notes Associate Dean handles cancellations', async ({ page }) => {
+    const cls = { id: '92', csId: 92, csName: 'CLIN401-B', courseId: 9, courseCode: 'CLIN401', courseName: 'Clinical Dentistry', units: 3, lectureUnits: 3, labUnits: 0, courseUnitsEditable: true, hasGrades: false, schoolYear: '2026-2027', isCurrentSchoolYear: true, isHistorical: false, semester: '1ST', yearLevel: 4, block: 'B', schedule: null, lecRoom: '', labRoom: '', enrolledCount: 0, instructorName: 'Prof. Jane Doe', status: 'Active' };
     await page.route('**/api/faculty/classes', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', currentSchoolYear: '2026-2027', classes: [cls] }) }));
-    await page.route('**/api/faculty/classes/update', async route => {
-      updates.push(route.request().postDataJSON());
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', message: 'Class section updated successfully.', csId: 92 }) });
-    });
     await page.route('**/api/faculty/courses', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', courses: [] }) }));
     await page.route('**/api/faculty/students', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }));
 
     await page.click('a[href="/classes"]');
-    await page.getByTitle('Edit class section details').first().click();
-    await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect.poll(() => updates.length).toBe(1);
-    expect(updates[0]).not.toHaveProperty('csName');
-
-    await page.getByTitle('Edit class section details').first().click();
-    await page.getByPlaceholder('Section 4-A').fill('C');
-    await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect.poll(() => updates.length).toBe(2);
-    expect(updates[1]).toMatchObject({ csName: 'CLIN401-C', block: 'C' });
+    await page.getByRole('button', { name: 'Archive', exact: true }).first().click();
+    await expect(page.getByText('Finished', { exact: true })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Cancelled/i })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: /Created by mistake/i })).toHaveCount(0);
   });
 
-  test('class editing preserves legacy text on metadata changes and keeps two Monday meetings separate', async ({ page }) => {
+  test('schedule editing keeps two Monday meetings separate and updates meeting 2 cleanly', async ({ page }) => {
     const meetings = [
       { component: 'Lecture', day: 'Mon', room: 'Room 101', startTime: '08:00', endTime: '10:00' },
       { component: 'Lecture', day: 'Mon', room: 'Room 102', startTime: '15:00', endTime: '17:00' },
@@ -479,18 +470,15 @@ test.describe('Faculty Module E2E Tests', () => {
     await page.route('**/api/faculty/students', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
     await page.goto('/classes');
     await expect(page.getByText(/Unfinished/).first()).toBeVisible();
-    await page.getByTitle('Edit class section details').first().click();
+    await page.getByTitle('Edit schedule and rooms').first().click();
     await expect(page.getByLabel('Lecture Mon start time', { exact: true })).toHaveValue('8:00 AM');
     await expect(page.getByLabel('Lecture Mon meeting 2 start time')).toHaveValue('3:00 PM');
-    await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect.poll(() => updates.length).toBe(1);
-    expect(updates[0]).not.toHaveProperty('meetings');
-    expect(updates[0]).not.toHaveProperty('lecRoom');
-    await page.getByTitle('Edit class section details').first().click();
     await page.getByLabel('Lecture Mon meeting 2 end time').selectOption('06:00 PM');
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect.poll(() => updates.length).toBe(2);
-    expect(updates[1].meetings).toEqual([meetings[0], { ...meetings[1], endTime: '18:00' }]);
+    await expect.poll(() => updates.length).toBe(1);
+    expect(updates[0].meetings).toEqual([meetings[0], { ...meetings[1], endTime: '18:00' }]);
+    expect(updates[0]).not.toHaveProperty('block');
+    expect(updates[0]).not.toHaveProperty('courseCode');
   });
 
   test('Classes and Rosters surfaces the backend eligibility conflict for an active Student', async ({ page }) => {
