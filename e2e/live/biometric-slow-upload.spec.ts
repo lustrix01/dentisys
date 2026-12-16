@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { superadminAuthHeaders } from './superadminSignIn';
+import { isolatedApiAuthHeaders, superadminAuthHeaders } from './superadminSignIn';
 
 const facultyEmail = process.env.E2E_FACULTY_EMAIL ?? 'faculty@bicol-u.edu.ph';
 const facultyPassword = process.env.E2E_FACULTY_PASSWORD ?? 'Faculty123!';
@@ -19,8 +19,7 @@ test('Student enrolment upload over a slow uplink is not aborted by the client',
   test.setTimeout(150_000);
 
   // Create and activate a fresh Student (same path as live.spec.ts).
-  const faculty = await login(page, facultyEmail, facultyPassword);
-  const auth = { Authorization: `Bearer ${faculty.access_token}` };
+  const auth = await isolatedApiAuthHeaders(facultyEmail, facultyPassword);
   const classes = await (await page.request.get('/api/faculty/classes', { headers: auth })).json();
   const currentYear = String(classes.currentSchoolYear ?? '').trim().toLowerCase();
   const targetClass = (classes.classes ?? []).find((c: Record<string, unknown>) =>

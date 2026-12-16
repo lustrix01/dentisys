@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, request as playwrightRequest, type Page } from '@playwright/test';
 import { nextCode, SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD } from './superadminSignIn';
 
 // Backlog 9.24 / AUTH-006 "Remember this device" against the real backend and the dev seed: tick the box, sign out, sign in again
@@ -16,20 +16,26 @@ async function passwordStep(page: Page): Promise<void> {
 /** Leaves the account with no remembered device, so later runs and scripts that expect the code step still get it. */
 async function forgetTrustedDevices(page: Page): Promise<void> {
   await page.goto('about:blank');
-  const login = await page.request.post('/api/auth/login', { data: { email: SUPERADMIN_EMAIL, password: SUPERADMIN_PASSWORD, sign_in_page: 'superadmin' } });
-  let body = await login.json();
-  if (body.two_factor_required) {
-    const verify = await page.request.post('/api/auth/mfa/verify', {
-      headers: { Authorization: `Bearer ${body.two_factor_challenge_token}` },
-      data: { code: await nextCode() },
-    });
-    body = await verify.json();
+  const baseURL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:15173';
+  const ctx = await playwrightRequest.newContext({ baseURL });
+  try {
+    const login = await ctx.post('/api/auth/login', { data: { email: SUPERADMIN_EMAIL, password: SUPERADMIN_PASSWORD } });
+    let body = await login.json();
+    if (body.two_factor_required) {
+      const verify = await ctx.post('/api/auth/mfa/verify', {
+        headers: { Authorization: `Bearer ${body.two_factor_challenge_token}` },
+        data: { code: await nextCode() },
+      });
+      body = await verify.json();
+    }
+    const token = body.access_token as string;
+    expect(token, 'cleanup could not sign in').toBeTruthy();
+    const forget = await ctx.post('/api/auth/mfa/trusted-devices/forget', { headers: { Authorization: `Bearer ${token}` } });
+    expect(forget.status()).toBe(200);
+    await ctx.post('/api/auth/logout', { headers: { Authorization: `Bearer ${token}` } });
+  } finally {
+    await ctx.dispose();
   }
-  const token = body.access_token as string;
-  expect(token, 'cleanup could not sign in').toBeTruthy();
-  const forget = await page.request.post('/api/auth/mfa/trusted-devices/forget', { headers: { Authorization: `Bearer ${token}` } });
-  expect(forget.status()).toBe(200);
-  await page.request.post('/api/auth/logout', { headers: { Authorization: `Bearer ${token}` } });
 }
 
 test('a ticked device skips the code at the next sign-in until it is forgotten', async ({ page }) => {

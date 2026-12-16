@@ -31,6 +31,49 @@ function Show-File([string] $Path) {
     return @($text)
 }
 
+function Get-ReleaseItemIds([string] $Subject) {
+    if ($Subject -notmatch '^(feat|fix|perf)(\([^)]*\))?!?:(.*)$') { return @() }
+    $body = $Matches[3]
+    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    $found = [System.Collections.Generic.List[string]]::new()
+    $idPattern = '(?<![\d.])(\d{1,2}\.\d{1,2})(?!\.?\d)'
+    if ($body -match '^\s*([0-9.,\s]+(?:and\s+[0-9.]+)?)(?=\s|$)') {
+        foreach ($m in [regex]::Matches($Matches[1], $idPattern)) {
+            if ($seen.Add($m.Groups[1].Value)) { $found.Add($m.Groups[1].Value) }
+        }
+    }
+    foreach ($group in [regex]::Matches($body, '\(([^()]*)\)')) {
+        foreach ($m in [regex]::Matches($group.Groups[1].Value, $idPattern)) {
+            if ($seen.Add($m.Groups[1].Value)) { $found.Add($m.Groups[1].Value) }
+        }
+    }
+    foreach ($kw in [regex]::Matches($body, '(?i)\b(?:backlog|user\s+reports?|panel\s+items?|items?|reports?)\s+([0-9.,\s]+(?:and\s+[0-9.]+)?)')) {
+        foreach ($m in [regex]::Matches($kw.Groups[1].Value, $idPattern)) {
+            if ($seen.Add($m.Groups[1].Value)) { $found.Add($m.Groups[1].Value) }
+        }
+    }
+    return @($found)
+}
+
+function Get-PaperUpdatesPlaceholderProblems([string[]] $Lines) {
+    $issues = [System.Collections.Generic.List[string]]::new()
+    $lineNumber = 0
+    foreach ($line in @($Lines)) {
+        $lineNumber++
+        if ($line -notmatch '^\|') { continue }
+        $cells = @($line.Trim().Trim('|') -split '\|' | ForEach-Object { $_.Trim() })
+        if ($cells.Count -lt 3) { continue }
+        if ($cells[0] -eq 'Item' -or $cells[0] -match '^-+$') { continue }
+        if ($cells[1] -match '(?i)\b(pending commit|tbd)\b') {
+            $issues.Add("docs/paper-updates.md:${lineNumber} Commits column has placeholder '$($cells[1])'")
+        }
+        if ($cells[2] -match '(?i)\bin progress\b') {
+            $issues.Add("docs/paper-updates.md:${lineNumber} Status column is still '$($cells[2])'")
+        }
+    }
+    return @($issues)
+}
+
 $backlog = Show-File "docs/PRODUCT_BACKLOG.md"
 $features = (Show-File "docs/features.md") -join "`n"
 
@@ -48,9 +91,7 @@ $items = [ordered]@{}
 foreach ($line in @($log)) {
     if (-not $line) { continue }
     $sha, $subject = $line -split "`t", 2
-    if ($subject -notmatch '^(feat|fix|perf)(\([^)]*\))?!?:') { continue }
-    foreach ($m in [regex]::Matches($subject, '(?<![\d.])(\d{1,2}\.\d{1,2})(?!\.?\d)')) {
-        $id = $m.Groups[1].Value
+    foreach ($id in (Get-ReleaseItemIds $subject)) {
         if (-not $items.Contains($id)) { $items[$id] = [System.Collections.Generic.List[string]]::new() }
         $items[$id].Add("$sha $subject")
     }
@@ -79,6 +120,14 @@ foreach ($id in $items.Keys) {
     if ($flags.Count) { $problems++ }
     $mark = if ($flags.Count) { "CHECK" } else { "ok" }
     Write-Host ("{0,-6} {1,-6} {2} | features.md: {3}{4}" -f $mark, $id, $sec, $(if ($inFeatures) { "yes" } else { "no" }), $(if ($flags.Count) { "  <- " + ($flags -join ", ") } else { "" }))
+}
+
+$paperUpdatesText = git show "${Until}:docs/paper-updates.md" 2>$null
+if ($LASTEXITCODE -eq 0 -and $paperUpdatesText) {
+    foreach ($issue in (Get-PaperUpdatesPlaceholderProblems @($paperUpdatesText))) {
+        $problems++
+        Write-Host ("CHECK  paper  {0}" -f $issue)
+    }
 }
 
 if ($Changelog) {

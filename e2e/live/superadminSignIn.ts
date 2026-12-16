@@ -86,3 +86,19 @@ export async function superadminAuthHeaders(_request?: APIRequestContext): Promi
     await ctx.dispose();
   }
 }
+
+export async function isolatedApiAuthHeaders(email: string, password: string): Promise<{ Authorization: string }> {
+  const baseURL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:15173';
+  const ctx = await playwrightRequest.newContext({ baseURL });
+  try {
+    const response = await ctx.post('/api/auth/login', { data: { email, password } });
+    const raw = await response.text();
+    expect(response.status(), raw).toBeLessThan(500);
+    const payload = JSON.parse(raw) as { access_token?: unknown };
+    expect(response.ok(), raw).toBeTruthy();
+    expect(payload.access_token, raw).toEqual(expect.any(String));
+    return { Authorization: `Bearer ${String(payload.access_token)}` };
+  } finally {
+    await ctx.dispose();
+  }
+}

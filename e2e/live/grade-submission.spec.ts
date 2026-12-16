@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { superadminAuthHeaders } from './superadminSignIn';
+import { isolatedApiAuthHeaders, superadminAuthHeaders } from './superadminSignIn';
 import { showStudentNames } from './showStudentNames';
 
 // Live check for grade submission, 13.8 (docs/contracts/grade-submission.md): submit, view-only, withdraw.
@@ -35,9 +35,7 @@ test.afterEach(async ({ request }) => {
 
 test('Faculty submit a class, see it view-only, and withdraw it', async ({ page }) => {
   test.setTimeout(180_000);
-  const login = await json(await page.request.post('/api/auth/login', { data: { email: facultyEmail, password: facultyPassword } }));
-  expect(login.access_token).toEqual(expect.any(String));
-  const headers = { Authorization: `Bearer ${login.access_token}` };
+  const headers = await isolatedApiAuthHeaders(facultyEmail, facultyPassword);
   const suffix = Date.now().toString(36).toUpperCase();
 
   // Fixture: one class in the current school year, two students, one assessment scored for the first student only.
@@ -170,9 +168,7 @@ test('Faculty submit a class, see it view-only, and withdraw it', async ({ page 
 
 test('Faculty publish Midterm advisory, update after score edits, and submit with retention impact', async ({ page }) => {
   test.setTimeout(180_000);
-  const login = await json(await page.request.post('/api/auth/login', { data: { email: facultyEmail, password: facultyPassword } }));
-  expect(login.access_token).toEqual(expect.any(String));
-  const headers = { Authorization: `Bearer ${login.access_token}` };
+  const headers = await isolatedApiAuthHeaders(facultyEmail, facultyPassword);
   const suffix = `${Date.now().toString(36).toUpperCase()}M`;
 
   const facultyMe2 = await json(await page.request.get('/api/auth/me', { headers }));

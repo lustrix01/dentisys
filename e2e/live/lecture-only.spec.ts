@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { superadminAuthHeaders } from './superadminSignIn';
+import { isolatedApiAuthHeaders, superadminAuthHeaders } from './superadminSignIn';
 
 // Live check for lecture-only courses (docs/contracts/lecture-only-grading.md).
 // Creates one lecture-only class with one made-up student; it stays as test data (Owner, Q11).
@@ -26,9 +26,7 @@ test.afterEach(async ({ request }) => {
 
 test('a lecture-only course is graded as Lecture only, end to end', async ({ page }) => {
   test.setTimeout(180_000);
-  const login = await json(await page.request.post('/api/auth/login', { data: { email: facultyEmail, password: facultyPassword } }));
-  expect(login.access_token).toEqual(expect.any(String));
-  const headers = { Authorization: `Bearer ${login.access_token}` };
+  const headers = await isolatedApiAuthHeaders(facultyEmail, facultyPassword);
   const suffix = Date.now().toString(36).toUpperCase();
 
   // 1. Create the class through the app's own endpoint: Lecture 3 units, Laboratory 0.

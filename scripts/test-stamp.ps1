@@ -55,7 +55,7 @@ $ServerPaths = @('backend', 'database', 'biometric-sidecar', 'docker', 'Dockerfi
 $CheckDocPaths = @('docs', 'spec.md', 'README.md', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md')
 
 # Paths not exercised by scripts/check.ps1 (covered by scripts/check-postgres.ps1 instead).
-$CheckIgnoredPaths = @('e2e/live')
+$CheckIgnoredPaths = @('e2e/live', '.aw', '.agents')
 
 function Test-PathUnderPrefix([string]$RelPath, [string[]]$Prefixes) {
     $p = $RelPath.Replace('\', '/')

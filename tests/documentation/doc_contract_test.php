@@ -317,6 +317,23 @@ foreach (preg_split('/\R/', (string) file_get_contents($root . '/docs/PRODUCT_BA
     }
 }
 
+$paperUpdatesPath = $root . '/docs/paper-updates.md';
+if (is_file($paperUpdatesPath)) {
+    foreach (preg_split('/\R/', (string) file_get_contents($paperUpdatesPath)) ?: [] as $i => $line) {
+        if (!str_starts_with($line, '|')) {
+            continue;
+        }
+        $cells = array_map('trim', explode('|', trim(trim($line), '|')));
+        if (count($cells) < 3 || $cells[0] === 'Item' || preg_match('/^-+$/', $cells[0])) {
+            continue;
+        }
+        if (preg_match('/\bin progress\b/i', $cells[2])) {
+            contract_fail('docs/paper-updates.md:' . ($i + 1) . ' still has Status "' . $cells[2] . '": set a finalized status before committing.');
+            $problems++;
+        }
+    }
+}
+
 if ($problems > 0) {
     fwrite(STDERR, "FAIL: {$problems} documentation contract problem(s).\n");
     exit(1);

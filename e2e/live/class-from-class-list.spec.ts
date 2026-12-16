@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { makeClassListPdf } from '../officialClassListPdf';
-import { signInSuperadmin, superadminAuthHeaders } from './superadminSignIn';
+import { isolatedApiAuthHeaders, signInSuperadmin, superadminAuthHeaders } from './superadminSignIn';
 
 let cleanup: { code: string; auth: Record<string, string>; superAuth: Record<string, string> } | null = null;
 test.afterEach(async ({ request }) => {
@@ -15,15 +15,10 @@ test.afterEach(async ({ request }) => {
 
 test('Associate Dean imports an official class list PDF to create a class and enroll registered students', async ({ page }) => {
   test.setTimeout(150_000);
-  const facultyLogin = await page.request.post('/api/auth/login', {
-    data: {
-      email: process.env.E2E_FACULTY_EMAIL ?? 'faculty@bicol-u.edu.ph',
-      password: process.env.E2E_FACULTY_PASSWORD ?? 'Faculty123!',
-    },
-  });
-  expect(facultyLogin.ok(), await facultyLogin.text()).toBeTruthy();
-  const facultyCreds = await facultyLogin.json();
-  const auth = { Authorization: `Bearer ${facultyCreds.access_token}` };
+  const auth = await isolatedApiAuthHeaders(
+    process.env.E2E_FACULTY_EMAIL ?? 'faculty@bicol-u.edu.ph',
+    process.env.E2E_FACULTY_PASSWORD ?? 'Faculty123!'
+  );
   const facultyMe = await (await page.request.get('/api/auth/me', { headers: auth })).json();
   const facultyUserId = Number(facultyMe.user_id ?? facultyMe.id);
   expect(facultyUserId).toBeGreaterThan(0);

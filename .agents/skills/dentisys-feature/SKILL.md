@@ -39,7 +39,7 @@ description: Contract-first feature and behavior change workflow for DentiSys in
 
 ## 4. Validation gates
 1. Run the full fast sweep first (UTF-8 no-BOM check, `php -l`, **all** `tests/backend/*_test.php` in Docker `web` using the 4 `:ro` mounts from `scripts/check.ps1` — native Windows PHP lacks `intl`, and reads outside those mounts must guard with `file_exists(...)` — `doc_contract_test.php`, `npx tsc -b`, `npm test`, and any new/edited mocked E2E spec via `scripts/test-e2e.ps1`) before launching `check-postgres.ps1`.
-2. Before running stamping gates, remove any stray untracked files and set final doc wording (e.g. `docs/features.md` `implemented, tests passing`) so both stamps record the exact commit tree in one pass:
+2. Before running stamping gates, remove stray untracked files, set final doc wording (`docs/features.md` `implemented, tests passing`; `docs/paper-updates.md` `Committed, not on production`), and when renaming/removing a route, role label, or CLI command run `git grep -i` across `README.md`, `docs/` (excluding `docs/archive/`), and `scripts/` so both stamps record the exact tree in one pass:
    - `pwsh -ExecutionPolicy Bypass -File scripts/check-postgres.ps1` first (required whenever backend, database, migrations, Docker, or `e2e/live` changed). Before that, iterate on a `tests/database/<name>_integration.php` check with `scripts/check-postgres.ps1 -Only <name>` (about 1–2 min, no stamp); it never replaces this full run.
    - `pwsh -ExecutionPolicy Bypass -File scripts/check.ps1` second.
 3. Commit those exact tested files with author `Light505 <181879156+Light505@users.noreply.github.com>`, backlog ID in subject `(X.Y)`, and no AI trailers.

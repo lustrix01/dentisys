@@ -11,6 +11,8 @@ Owner ruling (2026-11-30): Neon never directly edits Claude's rule/skill files (
 
 ## Pending
 
+- **N-15.1 (2026-12-17, `.agents/skills/dentisys-feature/SKILL.md` §4 item 2):** When renaming or removing a route, role label, or CLI command, run `git grep -i` across `README.md`, `docs/` (excluding `docs/archive/`), and `scripts/` before stamping gates. Evidence: `15.1` (`735a4f44`) left `/superadmin/sign-in` in `README.md` until publish step 2 and 9 additional stale `Superadmin` references in `scripts/deploy-vps.sh`, `scripts/provision-vps.*`, `docs/release-guide.md`, `docs/deploy-from-scratch.md`, `docs/demo-biometrics.md`, `docs/frontend.md`, and `docs/PRODUCT_BACKLOG.md` caught post-promote (`b592a61f`). Caveat: internal `role = 'superadmin'`, `SUPERADMIN_*` env keys, `docs/archive/`, and historical Done records stay intact.
+
 ## Verified rejects (do not re-propose)
 
 | ID | Date | Lesson | Verification proof |
