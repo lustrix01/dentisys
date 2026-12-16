@@ -20,10 +20,10 @@ Two people work at once, in two lanes that never edit the same screen or backend
 12. Names surname-first in people lists (15.8): on production (2026-12-06).
 13. Student name privacy (15.2): on production (2026-12-06).
 14. Face enrolment and check-in speed (13.4) and the UI formality pass (12.6): removed from the backlog (Owner, 2026-12-06; [cleanup record](archive/backlog-cleanup-2026-12-06.md)).
-15. Failing inline grade label, Failed retention / Re-enroll, plain rating-number hover steps, and per-student privacy reveal (15.9): on the demo, awaiting promotion (2026-12-16).
-16. Associate Dean Student ownership and Faculty restrictions (15.10): on the demo, awaiting promotion (2026-12-16).
-17. Grade Computation Excel import & round-trip (15.11): on the demo, awaiting promotion (2026-12-16).
-18. Associate Dean role relabel, shared `/login` + `/associate-dean/*` routes, handover, and class ownership/lifecycle split (15.1 + A1–A4): on the demo, awaiting promotion (2026-12-16).
+15. Failing inline grade label, Failed retention / Re-enroll, plain rating-number hover steps, and per-student privacy reveal (15.9): on production (2026-12-17).
+16. Associate Dean Student ownership and Faculty restrictions (15.10): on production (2026-12-17).
+17. Grade Computation Excel import & round-trip (15.11): on production (2026-12-17).
+18. Associate Dean role relabel, shared `/login` + `/associate-dean/*` routes, handover, and class ownership/lifecycle split (15.1 + A1–A4): on production (2026-12-17).
 
 ## Colleague lane (screens only, no new system rules)
 
