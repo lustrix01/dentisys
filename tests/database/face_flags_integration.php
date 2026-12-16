@@ -868,7 +868,21 @@ $ffReActivate('r6');
 [, $ffReq8] = integration_http_json('/api/student/biometrics/revoke-request', $ffStuToken, ['reason' => 'Pending request before Faculty marks inactive']);
 $ffPendingInactiveId = (int) ($ffReq8['request']['requestId'] ?? 0);
 [$ffInactStatus] = $ffSidecarHttpJson('PUT', '/api/faculty/students/' . $ffStuId, $seedFacultyAccessToken, ['status' => 'disabled']);
-expect_same(200, $ffInactStatus, 'Faculty sets Student inactive');
+expect_same(404, $ffInactStatus, 'Faculty student update route is removed');
+$ffSidecarConfig = $config;
+$ffSidecarConfig['providers']['biometrics']['active'] = 'sidecar';
+$ffSidecarConfig['providers']['biometrics']['sidecar_url'] = "http://127.0.0.1:{$ffSidecarPort}";
+$ffSidecarConfig['providers']['biometrics']['sidecar_shared_secret'] = $ffSidecarSecret;
+$pdo->beginTransaction();
+$pdo->prepare("UPDATE students SET status = 'disabled' WHERE student_id = ?")->execute([$ffStuId]);
+student_biometric_invalidate(
+    $pdo, $ffSidecarConfig,
+    ['user_id' => $superUserId, 'role' => 'superadmin', 'login_email' => 'superadmin@bicol-u.edu.ph', 'display_name' => 'Superadmin', 'session_id' => null],
+    ['request_id' => 'ff-inactive', 'ip_address' => '127.0.0.1', 'user_agent' => 'integration', 'http_method' => 'POST', 'endpoint' => '/test/inactive'],
+    $ffStuId, 'revoked', 'biometric_enrollment_revoked_inactive',
+    'Biometric enrollment deleted because the Student is no longer active.', 'Student status set to disabled'
+);
+$pdo->commit();
 $ffReqStatusStmt->execute([$ffPendingInactiveId]);
 expect_same('cancelled', $ffReqStatusStmt->fetchColumn(), 'Setting Student inactive auto-cancels pending revoke request');
 

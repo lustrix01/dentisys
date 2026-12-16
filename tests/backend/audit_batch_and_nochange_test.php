@@ -42,7 +42,7 @@ foreach (['backend/bin/expire-biometrics.php', 'backend/bin/expire-lbph-biometri
 
 foreach ([
     'backend/controllers/StudentBiometricController.php' => "\$before['consent_status'] !== \$row['consent_status']",
-    'backend/controllers/FacultyController.php' => 'audit_changed_fields($before, $after)',
+    'backend/controllers/SuperadminController.php' => 'audit_changed_fields(',
     'backend/controllers/AdminController.php' => 'audit_changed_fields(',
     'backend/app/academic_year.php' => 'audit_changed_fields(',
     'backend/app/attendance_sessions.php' => 'audit_changed_fields($before, $after)',

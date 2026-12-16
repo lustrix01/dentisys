@@ -63,7 +63,7 @@ Nothing is sent to the old address.
 
 ## 5. Edit name (in the app)
 
-Where: People & Accounts → a Faculty or Student row → **Edit name**. Dialog title **Edit Name**: the five name fields (same fields, rules and messages as Change Name), plus **Reason** (required). Not on the Dean's own row (the Dean uses Change Name on their Profile). Invited people keep today's correction paths (Faculty Invitations for Faculty; Faculty for Student records).
+Where: People & Accounts → a Faculty or Student row → **Edit name**. Dialog title **Edit Name**: the five name fields (same fields, rules and messages as Change Name), plus **Reason** (required). Not on the Dean's own row (the Dean uses Change Name on their Profile). Pre-activation people use Faculty Invitations (Dean) for Faculty and **Edit student** (Superadmin on People & Accounts) for `Not invited` / `Invited` Students; Faculty cannot create or edit Student records.
 
 `POST /api/admin/people/name` `{userId, name: {prefix, firstName, middleName, lastName, suffix}, reason}` → `{status:"ok", person}`. Nothing changed: 422 `name_unchanged`, no audit row. It recomposes `display_name` the same way Change Name does. Nobody is signed out.
 

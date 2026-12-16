@@ -571,8 +571,10 @@ $mvTokensBefore = (int) $pdo->query("SELECT COUNT(*) FROM security_tokens WHERE 
 expect_true($mvStatus === 200 && ($mvBody['message'] ?? '') === ($mvUnknown['message'] ?? 'x') && (int) $pdo->query("SELECT COUNT(*) FROM security_tokens WHERE purpose = 'password_reset'")->fetchColumn() === $mvTokensBefore, 'Password reset for a retired address gets the neutral answer and issues nothing');
 [$mvStatus, $mvBody] = integration_http_json('/api/admin/faculty-invitations', $adminAccessToken, ['firstName' => 'Retired', 'lastName' => 'Address', 'email' => $mvOldEmail]);
 expect_true($mvStatus === 422 && $mvField($mvBody, 'email'), 'A Faculty invitation to a retired address is refused');
-[$mvStatus, $mvBody] = integration_http_json('/api/faculty/students', $seedFacultyAccessToken, ['studentNumber' => "RT-{$saTag}", 'firstName' => 'Retired', 'lastName' => 'Address', 'email' => $mvOldEmail]);
-expect_true(in_array($mvStatus, [400, 422], true) && str_contains(json_encode($mvBody), 'retired'), 'A Student record with a retired address is refused');
+[$mvFacStuStatus] = integration_http_json('/api/faculty/students', $seedFacultyAccessToken, ['studentNumber' => "RT-{$saTag}", 'firstName' => 'Retired', 'lastName' => 'Address', 'email' => $mvOldEmail]);
+expect_same(405, $mvFacStuStatus, 'Faculty POST /api/faculty/students is removed (405)');
+[$mvStatus, $mvBody] = $saPost('/api/admin/people/students', ['studentNumber' => "RT-{$saTag}", 'firstName' => 'Retired', 'lastName' => 'Address', 'email' => $mvOldEmail, 'yearLevel' => 1]);
+expect_true(in_array($mvStatus, [400, 409, 422], true) && str_contains(json_encode($mvBody), 'retired'), 'A Student record with a retired address is refused');
 
 // A Class Secretary is the same account; a deactivated person can be moved and stays deactivated.
 $saPost('/api/admin/people/deactivate', ['userId' => $mvSec]);
@@ -645,3 +647,109 @@ expect_true($saStudentLookupStatus === 200 && ($saLookup['students'][0]['id'] ??
 expect_same(422, $saScopeStatus, 'An unknown scope is a validation error');
 [, $saFacultyScope] = integration_http_get_json('/api/faculty/activity?scope=class_work&q=' . rawurlencode($saTag), $seedFacultyAccessToken);
 expect_true(!array_key_exists('classOptions', $saFacultyScope), 'Faculty cannot ask for the Dean class-work scope');
+
+[$p5FacCreateStatus] = integration_http_json('/api/faculty/students', $seedFacultyAccessToken, ['studentNumber' => "P5F-{$saTag}", 'firstName' => 'Blocked', 'lastName' => 'Student', 'email' => "p5f-{$saTag}@bicol-u.edu.ph", 'yearLevel' => 1]);
+expect_same(405, $p5FacCreateStatus, 'Panel 5: Faculty POST /api/faculty/students returns 405');
+[$p5FacUpdateStatus] = integration_http_put_json('/api/faculty/students/1', $seedFacultyAccessToken, ['firstName' => 'Blocked']);
+expect_same(404, $p5FacUpdateStatus, 'Panel 5: Faculty PUT /api/faculty/students/{id} returns 404');
+
+$p5Email1 = "p5-stu-{$saTag}@bicol-u.edu.ph";
+$p5Email2 = "p5-stu-edited-{$saTag}@bicol-u.edu.ph";
+$p5StuNo1 = "P5-{$saTag}-A";
+$p5StuNo2 = "P5-{$saTag}-B";
+[$p5CreateStatus, $p5CreateBody] = $saPost('/api/admin/people/students', [
+    'studentNumber' => $p5StuNo1,
+    'firstName' => 'PanelFive',
+    'middleName' => 'Initial',
+    'lastName' => 'Student',
+    'email' => $p5Email1,
+    'yearLevel' => 2,
+    'sendInvitation' => false,
+]);
+expect_same(201, $p5CreateStatus, 'Panel 5: Superadmin creates a not_invited Student');
+$p5StudentId = (int) ($p5CreateBody['person']['studentId'] ?? 0);
+expect_true($p5StudentId > 0 && ($p5CreateBody['person']['status'] ?? '') === 'not_invited', 'Panel 5: created Student has status not_invited');
+
+[$p5ListStatus, $p5ListBody] = integration_http_get_json('/api/admin/people?kind=student&status=not_invited&q=' . rawurlencode($p5StuNo1), $superAccessToken);
+expect_same(200, $p5ListStatus, 'Panel 5: GET /api/admin/people?kind=student&status=not_invited succeeds');
+expect_true(count(array_filter($p5ListBody['people'] ?? [], static fn(array $p): bool => (int) ($p['studentId'] ?? 0) === $p5StudentId)) === 1, 'Panel 5: created Student appears under not_invited filter');
+
+[$p5EditPreStatus, $p5EditPreBody] = $saPost('/api/admin/people/students/update', [
+    'studentId' => $p5StudentId,
+    'studentNumber' => $p5StuNo2,
+    'firstName' => 'PanelFiveEdited',
+    'middleName' => 'Updated',
+    'lastName' => 'Student',
+    'email' => $p5Email1,
+    'yearLevel' => 3,
+]);
+expect_same(200, $p5EditPreStatus, 'Panel 5: Superadmin edits pre-activation Student fields including studentNumber');
+expect_same($p5StuNo2, $p5EditPreBody['person']['studentNo'] ?? null, 'Panel 5: pre-activation studentNumber update persists');
+expect_same(3, $p5EditPreBody['person']['yearLevel'] ?? null, 'Panel 5: pre-activation yearLevel update persists');
+
+[$p5InviteStatus, $p5InviteBody] = $saPost('/api/admin/people/students/invite', ['studentIds' => [$p5StudentId]]);
+expect_same(200, $p5InviteStatus, 'Panel 5: Superadmin sends class-less Student invitation');
+$p5InvitedUserId = (int) $pdo->query("SELECT student_account_user_id FROM students WHERE student_id = {$p5StudentId}")->fetchColumn();
+expect_true($p5InvitedUserId > 0, 'Panel 5: class-less invitation creates pending user account');
+$p5TokenRow = $pdo->query("SELECT token_id, related_cs_id FROM security_tokens WHERE user_id = {$p5InvitedUserId} AND purpose = 'student_activation' AND used_at IS NULL AND revoked_at IS NULL ORDER BY token_id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+expect_true(is_array($p5TokenRow) && $p5TokenRow['related_cs_id'] === null, 'Panel 5: Superadmin invitation token has related_cs_id IS NULL');
+
+[$p5EditEmailStatus] = $saPost('/api/admin/people/students/update', [
+    'studentId' => $p5StudentId,
+    'studentNumber' => $p5StuNo2,
+    'firstName' => 'PanelFiveEdited',
+    'middleName' => 'Updated',
+    'lastName' => 'Student',
+    'email' => $p5Email2,
+    'yearLevel' => 3,
+]);
+expect_same(200, $p5EditEmailStatus, 'Panel 5: Superadmin updates invited Student email');
+$p5OldTokenRevoked = $pdo->query("SELECT revoked_at FROM security_tokens WHERE token_id = " . (int) $p5TokenRow['token_id'])->fetchColumn();
+expect_true($p5OldTokenRevoked !== false && $p5OldTokenRevoked !== null, 'Panel 5: changing invited Student email revokes old live activation token');
+
+$p5Issued = student_invitation_issue_token($pdo, $p5InvitedUserId, $p5StudentId, null, 'Panel 5 activation test');
+$p5RawToken = (string) $p5Issued['rawToken'];
+
+[$p5InspectStatus, $p5InspectBody] = integration_http_get_json('/api/auth/student/invitation?token=' . rawurlencode($p5RawToken), '');
+expect_same(200, $p5InspectStatus, 'Panel 5: class-less student invitation inspects cleanly');
+expect_true(array_key_exists('className', $p5InspectBody['invitation'] ?? []) && $p5InspectBody['invitation']['className'] === null, 'Panel 5: class-less invitation returns className null');
+
+[$p5ActivateStatus] = integration_http_json('/api/auth/student/activate', '', ['token' => $p5RawToken, 'password' => 'PanelFivePass123!']);
+expect_same(200, $p5ActivateStatus, 'Panel 5: class-less invited Student activates account');
+
+[$p5LockNoStatus] = $saPost('/api/admin/people/students/update', [
+    'studentId' => $p5StudentId,
+    'studentNumber' => "P5-{$saTag}-LOCKED",
+    'yearLevel' => 4,
+    'reason' => 'Attempting to change student number after activation',
+]);
+expect_true(in_array($p5LockNoStatus, [409, 422], true), 'Panel 5: post-activation studentNumber change is refused');
+
+[$p5YearStatus, $p5YearBody] = $saPost('/api/admin/people/students/update', [
+    'studentId' => $p5StudentId,
+    'yearLevel' => 4,
+    'reason' => 'Promoted to 4th year level',
+]);
+expect_same(200, $p5YearStatus, 'Panel 5: post-activation Superadmin yearLevel update with reason succeeds');
+expect_same(4, $p5YearBody['person']['yearLevel'] ?? null, 'Panel 5: post-activation yearLevel persists');
+
+$p4FacUid = (int) $pdo->query("SELECT user_id FROM user_accounts WHERE login_email = 'faculty@bicol-u.edu.ph' LIMIT 1")->fetchColumn();
+$p4SubmittedCsId = $p4FacUid > 0 ? (int) $pdo->query("SELECT cs_id FROM class_sections WHERE instructor_user_id = {$p4FacUid} AND grades_submitted_at IS NOT NULL LIMIT 1")->fetchColumn() : 0;
+if ($p4SubmittedCsId > 0) {
+    [$p4ImportStatus] = integration_http_json('/api/faculty/grade-sheet-import', $seedFacultyAccessToken, [
+        'classId' => (string) $p4SubmittedCsId,
+        'items' => [[
+            'key' => 'locked-1',
+            'period' => 'Midterm',
+            'component' => 'Lecture',
+            'categoryId' => 1,
+            'title' => 'Locked Quiz',
+            'maxScore' => 10,
+            'transmutationEnabled' => true,
+            'action' => 'create',
+        ]],
+        'removeAssessmentIds' => [],
+        'scores' => [],
+    ]);
+    expect_same(409, $p4ImportStatus, 'Panel 4: grade-sheet-import on a submitted class returns 409');
+}

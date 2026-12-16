@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { superadminAuthHeaders } from './superadminSignIn';
 
 // Live check for lecture-only courses (docs/contracts/lecture-only-grading.md).
 // Creates one lecture-only class with one made-up student; it stays as test data (Owner, Q11).
@@ -74,11 +75,17 @@ test('a lecture-only course is graded as Lecture only, end to end', async ({ pag
   expect(config.componentWeights).toBeUndefined();
 
   // 4. One made-up student, one assessment per category, Midterm 84 and Final 92.
-  const student = await json(await page.request.post('/api/faculty/students', {
-    headers,
-    data: { studentNumber: `LO-${suffix}`, firstName: 'Live', lastName: 'Lectureonly', email: `live.lo.${suffix.toLowerCase()}@bicol-u.edu.ph`, yearLevel: 1, classId: csId },
+  const superHeaders = await superadminAuthHeaders(page.request);
+  const student = await json(await page.request.post('/api/admin/people/students', {
+    headers: superHeaders,
+    data: { studentNumber: `LO-${suffix}`, firstName: 'Live', lastName: 'Lectureonly', email: `live.lo.${suffix.toLowerCase()}@bicol-u.edu.ph`, yearLevel: 1, sendInvitation: false },
   }));
-  const studentId = String(student.student.id);
+  const studentId = String(student.person.studentId);
+  const enrolled = await page.request.post('/api/faculty/classes/enroll', {
+    headers,
+    data: { csId: Number(csId), studentIds: [Number(studentId)] },
+  });
+  expect(enrolled.ok(), await enrolled.text()).toBeTruthy();
   const categories = [...config.midtermCategories, ...config.finalCategories];
   expect(categories.every((c: JsonRecord) => c.component === undefined || c.component === 'Lecture')).toBeTruthy();
   const assessments = await json(await page.request.post('/api/faculty/assessments', {

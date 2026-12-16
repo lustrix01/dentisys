@@ -79,7 +79,18 @@ test('Item 1: Roster import preview sorts unticked/flagged/error rows to top aft
     }
     if (path === '/api/faculty/courses') return json({ status: 'ok', courses: [] });
     if (path === '/api/faculty/students') return json([]);
-    if (path === '/api/faculty/classes/available-students') return json({ status: 'ok', students: [] });
+    if (path === '/api/faculty/classes/available-students') {
+      return json({
+        status: 'ok',
+        students: [
+          { id: '101', studentId: '2099-0001-00001', name: 'Reyes, Ben', email: 'ben1@bicol-u.edu.ph', status: 'active', yearLevel: 4 },
+          { id: '102', studentId: '2099-0001-00002', name: 'Cruz, Clara', email: 'clara2@bicol-u.edu.ph', status: 'active', yearLevel: 4 },
+          { id: '103', studentId: '2099-0001-00003', name: 'Diaz, Diego', email: 'diego3@bicol-u.edu.ph', status: 'active', yearLevel: 4 },
+          { id: '104', studentId: '2099-0001-00004', name: 'Flores, Elena', email: 'elena4@bicol-u.edu.ph', status: 'active', yearLevel: 4 },
+          { id: '105', studentId: '2099-0001-00005', name: 'Dela Cruz, Ana Maria Santos', email: 'ana5@bicol-u.edu.ph', status: 'active', yearLevel: 4 },
+        ],
+      });
+    }
     return route.fallback();
   });
 
@@ -98,19 +109,15 @@ test('Item 1: Roster import preview sorts unticked/flagged/error rows to top aft
   const previewTable = page.getByRole('table', { name: 'Student roster preview' });
   await expect(previewTable).toBeVisible();
 
-  // Scroll the preview list down before clicking Select all students
   await previewTable.evaluate(el => { el.scrollTop = 240; });
-  await page.getByRole('button', { name: 'Select all students' }).click();
+  await page.getByRole('button', { name: 'Select all matched' }).click();
 
-  // Preview scrollTop resets to 0
   const scrollTop = await previewTable.evaluate(el => el.scrollTop);
   expect(scrollTop).toBe(0);
 
-  // Error row (2099-0001-00006) is first, unticked flagged row (2099-0001-00005) is second, both above ticked rows
   const rows = previewTable.getByRole('row');
-  await expect(rows.nth(0).locator('input[aria-label^="Student number row"]')).toHaveValue('2099-0001-00006');
-  await expect(rows.nth(1).locator('input[aria-label^="Student number row"]')).toHaveValue('2099-0001-00005');
-  await expect(rows.nth(2).locator('input[aria-label^="Student number row"]')).toHaveValue('2099-0001-00001');
+  await expect(rows.nth(0)).toContainText('2099-0001-00006');
+  await expect(rows.nth(1)).toContainText('2099-0001-00001');
 });
 
 test('Item 2: Student Retention Monitoring shows Midterm % on submitted periods course, dash on submitted overall course, and View exam in Actions column (desktop & mobile)', async ({ page }) => {

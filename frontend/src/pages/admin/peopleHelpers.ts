@@ -14,16 +14,17 @@ export const emailParts = (email: string): string[] => {
 /** Dialog bullets of Revoke face enrollment; also used by Face Enrolment Flags. */
 export const REVOKE_FACE_BULLETS = ['Their face check-in enrollment is deleted; they must re-enroll to use face check-in.', 'Manual attendance stays available.', 'They get a notification with your reason.'];
 
-export type PersonAction = 'edit-name' | 'move-email' | 'sign-out' | 'reset-2fa' | 'revoke-face' | 'deactivate' | 'reactivate' | 'resend' | 'revoke-invite' | 'handover';
+export type PersonAction = 'edit-name' | 'move-email' | 'edit-student' | 'send-invite' | 'edit-year-level' | 'sign-out' | 'reset-2fa' | 'revoke-face' | 'deactivate' | 'reactivate' | 'resend' | 'revoke-invite' | 'handover';
 
-/** Row menu items by account state (9.16). */
-export function personActions(person: AdminPerson, selfUserId?: number): PersonAction[] {
-  if (person.status === 'invited') return ['resend', 'revoke-invite'];
+export function personActions(person: AdminPerson, selfUserId?: number | null): PersonAction[] {
+  if (person.status === 'not_invited') return ['edit-student', 'send-invite'];
+  if (person.status === 'invited') return person.kind === 'student' ? ['edit-student', 'resend', 'revoke-invite'] : ['resend', 'revoke-invite'];
   const own: PersonAction[] = person.userId === selfUserId ? [] : ['edit-name', 'move-email'];
-  if (person.status === 'deactivated') return [...own, 'reactivate'];
-  const items: PersonAction[] = [...own, 'sign-out'];
+  const studentYear: PersonAction[] = person.kind === 'student' ? ['edit-year-level'] : [];
+  if (person.status === 'deactivated') return [...own, ...studentYear, 'reactivate'];
+  const items: PersonAction[] = [...own, ...studentYear, 'sign-out'];
   if (person.twoFactor) items.push('reset-2fa');
-  if (person.isDean) return [...items, 'handover']; // 13.9 D14: the Dean is never deactivated, only handed over
+  if (person.isDean) return [...items, 'handover'];
   if (person.kind === 'student' && person.faceEnrolled && person.studentId) items.push('revoke-face');
   items.push('deactivate');
   return items;
@@ -32,12 +33,20 @@ export function personActions(person: AdminPerson, selfUserId?: number): PersonA
 export const classesOf = (person: AdminPerson): PersonClass[] => (person.kind === 'faculty' ? person.classes : person.enrolledClasses) ?? [];
 
 export const statusLabel = (person: AdminPerson): string =>
-  person.status === 'invited' ? (person.invitation?.expired ? 'Invitation expired' : 'Invited') : person.status === 'active' ? 'Active' : 'Deactivated';
+  person.status === 'not_invited'
+    ? 'Not invited'
+    : person.status === 'invited'
+      ? (person.invitation?.expired ? 'Invitation expired' : 'Invited')
+      : person.status === 'active'
+        ? 'Active'
+        : 'Deactivated';
 
 export const lastActivityText = (person: AdminPerson, when: (iso: string) => string): string =>
-  person.status === 'invited'
-    ? (person.invitation?.sentAt ? `Invited ${when(person.invitation.sentAt)}` : '—')
-    : person.lastActivityAt ? when(person.lastActivityAt) : '—';
+  person.status === 'not_invited'
+    ? '—'
+    : person.status === 'invited'
+      ? (person.invitation?.sentAt ? `Invited ${when(person.invitation.sentAt)}` : '—')
+      : person.lastActivityAt ? when(person.lastActivityAt) : '—';
 
 export const PEOPLE_EXPORT_HEADERS = (kind: 'faculty' | 'student'): string[] =>
   ['Name', 'Email', ...(kind === 'student' ? ['Student No.'] : []), 'Classes', 'Status', '2FA', 'Last Activity'];
@@ -49,7 +58,7 @@ export const personListName = (person: AdminPerson): string => sheetName({ ...pe
 export const peopleExportRow = (person: AdminPerson, when: (iso: string) => string): string[] => [
   personListName(person), person.email, ...(person.kind === 'student' ? [person.studentNo ?? ''] : []),
   classesOf(person).map(c => c.label).join(', '), statusLabel(person),
-  person.status === 'invited' ? '—' : person.twoFactor ? 'On' : 'Off', lastActivityText(person, when),
+  person.status === 'invited' || person.status === 'not_invited' ? '—' : person.twoFactor ? 'On' : 'Off', lastActivityText(person, when),
 ];
 
 // "Needs attention" is one select that maps to the existing API params (the separate 2FA, Activity and Face selects are gone).

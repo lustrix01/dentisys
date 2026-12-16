@@ -121,7 +121,10 @@ Example update: `{"id":12,"courseCode":"DENT 101","name":"Dental Anatomy","lectu
 
 | Method | Path | Body / query | Success |
 |---|---|---|---|
-| GET | `/api/admin/people` | `?kind=faculty\|student&status=active\|deactivated\|all&q=&page=` (50 per page); optional filters combined with AND: `twoFactor=on\|off`, `activity=never\|inactive30` (no session ever / last seen over 30 days ago), `classes=current\|none` (Faculty only), `secretary=1` and `face=enrolled\|not_enrolled` (Students only); an unknown value or a filter for the other kind is a 422 | `data.people[]` |
+| GET | `/api/admin/people` | `?kind=faculty\|student&status=active\|deactivated\|invited\|not_invited\|all&q=&page=` (50 per page); optional filters combined with AND: `twoFactor=on\|off`, `activity=never\|inactive30` (no session ever / last seen over 30 days ago), `classes=current\|none` (Faculty only), `secretary=1`, `yearLevel=1..6`, and `face=enrolled\|not_enrolled` (Students only); an unknown value or a filter for the other kind is a 422 | `data.people[]` |
+| POST | `/api/admin/people/students` | `{studentNumber, prefix?, firstName, middleName?, lastName, suffix?, email, yearLevel, contact?, sex?, sendInvitation?}` (`X-Audit-Batch-Id` supported) | `person` (201) |
+| POST | `/api/admin/people/students/update` | Pre-activation (`not_invited`/`invited`): `{studentId, studentNumber?, prefix?, firstName?, middleName?, lastName?, suffix?, email?, yearLevel?, resendInvitation?}`. Post-activation (`active`/`deactivated`): `{studentId, yearLevel, reason}` (other fields rejected 409) | `person` |
+| POST | `/api/admin/people/students/invite` | `{studentIds: number[]}` (issues 7-day class-less activation invitations with `related_cs_id = NULL`) | `{people, invited, sent, failed, delivery}` |
 | POST | `/api/admin/people/deactivate` | `{userId, reason?}` | updated person |
 | POST | `/api/admin/people/reactivate` | `{userId}` | updated person |
 

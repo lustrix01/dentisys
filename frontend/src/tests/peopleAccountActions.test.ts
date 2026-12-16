@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { emailParts, peopleExportRow, personActions, PEOPLE_EXPORT_HEADERS } from '../pages/admin/peopleHelpers.ts';
+import { emailParts, lastActivityText, peopleExportRow, personActions, PEOPLE_EXPORT_HEADERS, statusLabel } from '../pages/admin/peopleHelpers.ts';
 import type { AdminPerson } from '../services/apiClient.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -21,10 +21,13 @@ test('email wraps only before "@" and after "."', () => {
 test('row menu items by account state', () => {
   assert.deepEqual(personActions(base), ['edit-name', 'move-email', 'sign-out', 'reset-2fa', 'deactivate']);
   assert.deepEqual(personActions({ ...base, twoFactor: false }), ['edit-name', 'move-email', 'sign-out', 'deactivate']);
-  assert.deepEqual(personActions({ ...base, kind: 'student', faceEnrolled: true, studentId: 7 }), ['edit-name', 'move-email', 'sign-out', 'reset-2fa', 'revoke-face', 'deactivate']);
-  assert.deepEqual(personActions({ ...base, kind: 'student', faceEnrolled: false, studentId: 7 }), ['edit-name', 'move-email', 'sign-out', 'reset-2fa', 'deactivate']);
+  assert.deepEqual(personActions({ ...base, kind: 'student', faceEnrolled: true, studentId: 7 }), ['edit-name', 'move-email', 'edit-year-level', 'sign-out', 'reset-2fa', 'revoke-face', 'deactivate']);
+  assert.deepEqual(personActions({ ...base, kind: 'student', faceEnrolled: false, studentId: 7 }), ['edit-name', 'move-email', 'edit-year-level', 'sign-out', 'reset-2fa', 'deactivate']);
   assert.deepEqual(personActions({ ...base, status: 'deactivated' }), ['edit-name', 'move-email', 'reactivate']);
+  assert.deepEqual(personActions({ ...base, kind: 'student', status: 'deactivated', studentId: 7 }), ['edit-name', 'move-email', 'edit-year-level', 'reactivate']);
   assert.deepEqual(personActions({ ...base, status: 'invited', twoFactor: false }), ['resend', 'revoke-invite']);
+  assert.deepEqual(personActions({ ...base, kind: 'student', status: 'invited', twoFactor: false, studentId: 7 }), ['edit-student', 'resend', 'revoke-invite']);
+  assert.deepEqual(personActions({ ...base, kind: 'student', status: 'not_invited', twoFactor: false, studentId: 7 }), ['edit-student', 'send-invite']);
 });
 
 test('Edit name and Move to new email: shown for active and deactivated rows, never invited or own row', () => {
@@ -52,12 +55,16 @@ test('export rows match the table columns, with the full class list and the show
   const invited: AdminPerson = { ...base, kind: 'student', studentNo: '2024-1', enrolledClasses: [], status: 'invited', invitation: { sentAt: '2026-11-01', expiresAt: null, expired: true } };
   assert.equal(PEOPLE_EXPORT_HEADERS('student').length, peopleExportRow(invited, when).length);
   assert.deepEqual(peopleExportRow(invited, when).slice(3), ['', 'Invitation expired', '—', 'Invited at 2026-11-01']);
+  const notInvited: AdminPerson = { ...base, userId: null, kind: 'student', studentId: 8, studentNo: '2026-8', enrolledClasses: [], status: 'not_invited', twoFactor: false };
+  assert.equal(statusLabel(notInvited), 'Not invited');
+  assert.equal(lastActivityText(notInvited, when), '—');
+  assert.deepEqual(peopleExportRow(notInvited, when).slice(3), ['', 'Not invited', '—', '—']);
 });
 
 test('course, class, invited and year-level filters reach the API', () => {
   const api = read('../services/apiClient.ts');
   assert.match(api, /for \(const key of \['courseId', 'classId', 'yearLevel'\] as const\)/);
-  assert.match(api, /'active' \| 'deactivated' \| 'invited' \| 'all'/);
+  assert.match(api, /'active' \| 'deactivated' \| 'invited' \| 'not_invited' \| 'all'/);
   assert.match(api, /'\/admin\/people\/filters'/);
   const page = read('../pages/admin/PeopleAndAccounts.tsx');
   assert.match(page, /classId: kind === 'student' \? classId \|\| undefined : undefined/);

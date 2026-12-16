@@ -23,16 +23,24 @@ $migration = file_get_contents($root . '/database/migrations/016_academic_notifi
 $contract = file_exists($root . '/docs/contracts/demo-academics.md')
     ? (string) file_get_contents($root . '/docs/contracts/demo-academics.md')
     : '';
+$superadmin = file_get_contents($root . '/backend/controllers/SuperadminController.php');
 $routes = file_get_contents($root . '/backend/routes/api.php');
 
-foreach ([$faculty, $secretary, $admin, $student, $invitation, $notifications, $helper, $migration, $contract, $routes] as $source) {
+foreach ([$faculty, $secretary, $admin, $student, $invitation, $notifications, $helper, $migration, $contract, $superadmin, $routes] as $source) {
     academic_contract_assert(is_string($source), 'Academic contract sources are readable');
 }
 
-academic_contract_assert(str_contains($faculty, 'validate_institutional_email'), 'Faculty Student email uses configured institutional validation');
+academic_contract_assert(str_contains($superadmin, 'validate_institutional_email'), 'Superadmin Student email uses configured institutional validation');
 academic_contract_assert(!preg_match('/DELETE\s+FROM\s+enrollments/i', $faculty), 'Faculty roster does not delete enrollment history');
 academic_contract_assert(str_contains($faculty, "status = 'Archived'") && str_contains(strtolower($faculty), 'historical grades and attendance'), 'Faculty unenroll archives membership and describes preserved history');
-academic_contract_assert(str_contains($faculty, 'handle_faculty_student_update') && str_contains($faculty, 'instructor_user_id'), 'Faculty Student update has an ownership-scoped handler');
+academic_contract_assert(!str_contains($faculty, 'handle_faculty_student_create') && !str_contains($faculty, 'handle_faculty_student_update'), 'Faculty Student create and update handlers are removed');
+academic_contract_assert(!str_contains($routes, "'method' => 'POST', 'path' => '/api/faculty/students'") && !str_contains($routes, "'method' => 'PUT', 'path' => '/api/faculty/students/{student_id}'"), 'Faculty Student create and update routes are removed');
+academic_contract_assert(
+    str_contains($routes, "'path' => '/api/admin/people/students'")
+    && str_contains($routes, "'path' => '/api/admin/people/students/update'")
+    && str_contains($routes, "'path' => '/api/admin/people/students/invite'"),
+    'Superadmin Student management routes are registered'
+);
 academic_contract_assert(str_contains($faculty, 'notification_create_idempotent'), 'Remedial updates use the persistent notification helper');
 
 academic_contract_assert(str_contains($secretary, 'assignedClasses'), 'Secretary dashboard returns every assigned class');

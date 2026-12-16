@@ -252,7 +252,7 @@ test.describe('Faculty Module E2E Tests', () => {
     await expect(card('OLD-C').getByText('Past term', { exact: true })).toBeVisible();
   });
 
-  test('Add Student fills in an existing student by ID number and enrolls them instead of registering a duplicate', async ({ page }) => {
+  test('Add student picker searches existing registered Students and enrolls them without creating duplicates', async ({ page }) => {
     const currentClass = { id: '77', csId: 77, csName: 'CLIN401-A', courseId: 1, courseCode: 'CLIN401', courseName: 'Clinical Dentistry I', units: 3, schoolYear: '2026-2027', isCurrentSchoolYear: true, isHistorical: false, semester: '1st Semester', yearLevel: 5, block: 'A', schedule: null, lecRoom: '', labRoom: '', enrolledCount: 0, instructorName: 'Prof. Jane Doe', status: 'Active' };
     await page.route('**/api/faculty/classes', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', currentSchoolYear: '2026-2027', classes: [currentClass] }) }));
     await page.route('**/api/faculty/courses', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', courses: [] }) }));
@@ -271,13 +271,12 @@ test.describe('Faculty Module E2E Tests', () => {
     });
 
     await page.click('a[href="/classes"]');
-    await page.getByRole('button', { name: 'Add Student' }).first().click();
-    await page.getByPlaceholder('e.g. 2024-DENT-0012').fill('2021-dent-0501');
-    await expect(page.getByText(/Existing student found: Returning Student/)).toBeVisible();
-    await expect(page.getByPlaceholder('e.g. Juan')).toHaveValue('Returning');
-    await expect(page.getByPlaceholder('e.g. Dela Cruz')).toHaveValue('Student');
-    await expect(page.getByPlaceholder('e.g. Juan')).toHaveAttribute('readonly', '');
-    await page.getByRole('button', { name: 'Enroll existing Student' }).click();
+    await page.getByRole('button', { name: 'Add student' }).first().click();
+    await expect(page.getByText(/Students are registered by the Superadmin/)).toBeVisible();
+    await page.getByPlaceholder('Search by Student Number or full name...').fill('2021-dent-0501');
+    await expect(page.getByText('2021-DENT-0501')).toBeVisible();
+    await page.locator('input[type="checkbox"]').first().check();
+    await page.getByRole('button', { name: 'Enroll selected (1)' }).click();
     await expect(page.getByText('Enrolled 1 student.')).toBeVisible();
     expect(enrollPayloads).toEqual([{ csId: 77, studentIds: [501] }]);
     expect(createCalled).toBe(false);
@@ -6303,6 +6302,7 @@ test.describe('Personal Faculty Assessment Presets (GRD-005 / 12.16)', () => {
     await expect(tablist.getByRole('tab', { name: 'Student Scores Entry' })).toBeVisible();
     await expect(tablist.getByRole('tab', { name: 'Assessments Manager' })).toBeVisible();
     await expect(tablist.getByRole('tab', { name: 'Grade Weights Editor' })).toBeVisible();
-    await expect(tablist.getByRole('tab', { name: 'Grade Sheet' })).toBeVisible();
+    await expect(tablist.getByRole('tab', { name: 'Grade Sheet', exact: true })).toBeVisible();
+    await expect(tablist.getByRole('tab', { name: 'Import Grade Sheet', exact: true })).toBeVisible();
   });
 });

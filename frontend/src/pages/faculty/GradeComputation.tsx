@@ -33,7 +33,8 @@ import {
   Inbox,
   Info,
   Lock,
-  Bookmark
+  Bookmark,
+  Upload
 } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { PrintStyle, PrintHeader, PrintCaption, PrintLegend, PrintSignatures, formatPrintedAt, printCellClass } from '../../components/PrintSheet';
@@ -51,6 +52,7 @@ import { GradebookMatrix } from '../../components/GradebookMatrix';
 import { Modal } from '../../components/Modal';
 import { AssessmentPresetsModal } from '../../components/AssessmentPresetsModal';
 import { GradeSubmissionBanner, MidtermAdvisoryButton, SubmitGradesButton } from '../../components/GradeSubmissionBanner';
+import { GradeSheetImportPanel } from '../../components/GradeSheetImportPanel';
 import Tabs from '../../components/Tabs';
 import { requestConfirmation, showFeedback } from '../../components/FeedbackCenter';
 import { recordAudit } from '../../services/auditService';
@@ -69,6 +71,7 @@ import {
   type FacultyAttendanceSessionOption,
   type FacultyScoreEntry,
   saveFacultyAssessmentsApi,
+  importGradeSheet,
   getFacultyGradingConfigApi,
   saveFacultyGradingConfigApi,
   parseWeightUnits,
@@ -532,7 +535,7 @@ export const GradeComputation: React.FC = () => {
     if (tab === 'summary' || tab === 'summaries') {
       return 'summaries';
     }
-    if (tab === 'assessments' || tab === 'scores' || tab === 'components') {
+    if (tab === 'assessments' || tab === 'scores' || tab === 'components' || tab === 'import') {
       return tab;
     }
     return 'scores';
@@ -3815,6 +3818,7 @@ export const GradeComputation: React.FC = () => {
             { id: 'assessments' as const, label: 'Assessments Manager', shortLabel: 'Assessments', icon: <FileText className="w-4 h-4" /> },
             { id: 'components' as const, label: 'Grade Weights Editor', shortLabel: 'Weights', icon: <Settings className="w-4 h-4" /> },
             { id: 'summaries' as const, label: 'Grade Sheet', shortLabel: 'Grade Sheet', icon: <Printer className="w-4 h-4" /> },
+            { id: 'import' as const, label: 'Import Grade Sheet', shortLabel: 'Import', icon: <Upload className="w-4 h-4" /> },
           ]}
         />
       )}
@@ -6236,6 +6240,37 @@ export const GradeComputation: React.FC = () => {
       </div>
         );
       })()}
+
+      {activeSubTab === 'import' && !selectedClassIsHistorical && selectedClass && (
+        <GradeSheetImportPanel
+          classId={selectedClass.id}
+          classLabel={`${selectedClass.courseCode} - ${selectedClass.block}`}
+          cls={{
+            courseName: selectedClass.courseName,
+            semester: selectedClass.semester,
+            schoolYear: selectedClass.schoolYear,
+          }}
+          config={loadedConfig}
+          configStatus={configLoading ? 'loading' : configError ? 'error' : loadedConfig ? 'configured' : 'unconfigured'}
+          configError={configError ?? undefined}
+          onRetryConfig={() => { if (currentOffering) void loadGradingConfig(currentOffering); }}
+          onOpenWeights={() => setActiveSubTab('components')}
+          assessments={assessments.filter(a => a.classId === selectedClass.id && a.status !== 'Archived')}
+          scores={assessmentScores}
+          students={activeStudents}
+          onImport={async (plan) => {
+            try {
+              const res = await importGradeSheet(plan);
+              await refreshAssessments();
+              reloadClasses();
+              showFeedback(`Imported ${res.scoresSaved} score(s).`, 'success');
+            } catch (err: any) {
+              showFeedback(err?.message || 'Could not import grade sheet scores.', 'error');
+              throw err;
+            }
+          }}
+        />
+      )}
 
       <Modal
         isOpen={maxScoreToConfirm !== null}

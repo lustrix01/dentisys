@@ -34,6 +34,7 @@ check_limit(validate_required_string(['reason' => 'ñañ'], 'reason', 3, 10) ===
 $faculty = (string) file_get_contents(__DIR__ . '/../../backend/controllers/FacultyController.php');
 check_limit(substr_count($faculty, "mb_strlen(\$title, 'UTF-8') > 255") === 2, 'Assessment title is limited to 255 characters at both save sites');
 check_limit(substr_count($faculty, "'title' => \$message") === 1 && substr_count($faculty, "validation_error_response(['title' =>") === 1, 'Both title limits answer with a "title" field error');
-check_limit(str_contains($faculty, "mb_strlen(\$studentNumber, 'UTF-8') < 3") && str_contains($faculty, "mb_strlen(\$studentNumber, 'UTF-8') > 50"), 'Student Number is limited to 3-50 characters');
+$superadmin = (string) file_get_contents(__DIR__ . '/../../backend/controllers/SuperadminController.php');
+check_limit(str_contains($superadmin, "mb_strlen(\$studentNumber, 'UTF-8') < 3") && str_contains($superadmin, "mb_strlen(\$studentNumber, 'UTF-8') > 50"), 'Student Number is limited to 3-50 characters');
 
 echo "\n=== ALL VALIDATION LIMIT TESTS PASSED ===\n";

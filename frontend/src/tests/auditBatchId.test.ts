@@ -2,7 +2,7 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createStudentApi,
+  createAdminStudentApi,
   enrollStudentsInClassApi,
   createStudentInvitation,
   inviteSecretaryApi,
@@ -26,7 +26,7 @@ function stub(): Array<Record<string, string>> {
 test('X-Audit-Batch-Id is sent only when an id is given', async () => {
   const seen = stub();
   const id = 'b1b1b1b1-0000-4000-8000-000000000001';
-  await createStudentApi({ studentId: 'a', firstName: 'a', lastName: 'a' }, id);
+  await createAdminStudentApi({ studentNumber: '2026-0001', firstName: 'a', lastName: 'a', email: 'a@bicol-u.edu.ph', yearLevel: 1 }, id);
   await enrollStudentsInClassApi({ csId: 1, studentIds: [1] }, id);
   await recordFacultyInitialAttendanceApi({} as never, id);
   await createStudentInvitation({ studentId: '1', classId: '1', emailActionId: id });
@@ -35,7 +35,7 @@ test('X-Audit-Batch-Id is sent only when an id is given', async () => {
   for (const h of seen) assert.equal(h['X-Audit-Batch-Id'], id);
 
   const none = stub();
-  await createStudentApi({ studentId: 'a', firstName: 'a', lastName: 'a' });
+  await createAdminStudentApi({ studentNumber: '2026-0001', firstName: 'a', lastName: 'a', email: 'a@bicol-u.edu.ph', yearLevel: 1 });
   await enrollStudentsInClassApi({ csId: 1, studentIds: [1] });
   await recordFacultyInitialAttendanceApi({} as never);
   await createStudentInvitation({ studentId: '1', classId: '1' });
@@ -47,7 +47,11 @@ const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'ut
 test('bulk loops create one id per click and pass it to every request', () => {
   const roster = src('components/RosterImportModal.tsx');
   assert.equal(roster.match(/crypto\.randomUUID\(\)/g)?.length, 1);
-  assert.equal(roster.match(/\}, auditBatchId\)/g)?.length, 3);
+  assert.equal(roster.match(/\}, auditBatchId\)/g)?.length, 1);
+
+  const adminImport = src('components/AdminStudentImportModal.tsx');
+  assert.equal(adminImport.match(/crypto\.randomUUID\(\)/g)?.length, 1);
+  assert.equal(adminImport.match(/\}, auditBatchId\)/g)?.length, 1);
 
   const attendance = src('pages/faculty/AttendanceMonitoring.tsx');
   const bulk = attendance.slice(attendance.indexOf('const handleBulkMarkPresent'), attendance.indexOf('const handleCorrectionSubmit'));

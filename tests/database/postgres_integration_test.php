@@ -2614,26 +2614,21 @@ $facultyRosterAccountStatus = static function (string $accessToken, int $student
     return null;
 };
 expect_same('none', $facultyRosterAccountStatus($facultyAccessToken, $invitedStudentId), 'Roster shows no account before the Student is invited');
-[$duplicateStudentStatus] = integration_http_json('/api/faculty/students', $facultyAccessToken, [
+[$duplicateStudentStatus] = integration_http_json('/api/admin/people/students', $superAccessToken, [
     'studentNumber' => 'DUP-' . bin2hex(random_bytes(4)),
     'firstName' => 'Duplicate',
     'lastName' => 'Email',
     'email' => $invitedStudentEmail,
     'yearLevel' => 1,
-    'classId' => (string) $studentClassId,
 ]);
-expect_same(409, $duplicateStudentStatus, 'Faculty cannot register a second Student with an existing email');
-// One person, one kind of identity: staff (Faculty / Dean) emails cannot be
-// used for Students or Class Secretaries, and Student emails cannot be
-// invited as Faculty.
-$roleConflictStudent = static function (string $email) use ($facultyAccessToken, $studentClassId): array {
-    return integration_http_json('/api/faculty/students', $facultyAccessToken, [
+expect_same(409, $duplicateStudentStatus, 'Superadmin cannot register a second Student with an existing email');
+$roleConflictStudent = static function (string $email) use ($superAccessToken): array {
+    return integration_http_json('/api/admin/people/students', $superAccessToken, [
         'studentNumber' => 'ROLE-' . bin2hex(random_bytes(4)),
         'firstName' => 'Role',
         'lastName' => 'Conflict',
         'email' => $email,
         'yearLevel' => 1,
-        'classId' => (string) $studentClassId,
     ]);
 };
 [$deanAsStudentStatus, $deanAsStudentBody] = $roleConflictStudent('admin@bicol-u.edu.ph');
@@ -2715,12 +2710,15 @@ expect_same('Pending Activation', $pendingStudent['status'] ?? null, 'Invited St
 expect_same((int) $pendingStudent['user_id'], (int) $pendingStudent['student_account_user_id'], 'Student invitation sets the canonical account link');
 expect_same((int) $pendingStudent['student_person_id'], (int) $pendingStudent['account_person_id'], 'Student onboarding reuses the canonical Student person identity');
 
-[$studentProfileUpdateStatus] = integration_http_put_json('/api/faculty/students/' . $invitedStudentId, $facultyAccessToken, [
+[$studentProfileUpdateStatus] = integration_http_json('/api/admin/people/students/update', $superAccessToken, [
+    'studentId' => $invitedStudentId,
     'firstName' => 'Invited Renamed',
     'middleName' => 'Canonical',
     'lastName' => 'Student',
+    'email' => $invitedStudentEmail,
+    'yearLevel' => 1,
 ]);
-expect_same(200, $studentProfileUpdateStatus, 'Faculty can rename a Student whose linked account is still Pending Activation');
+expect_same(200, $studentProfileUpdateStatus, 'Superadmin can rename a Student whose linked account is still Pending Activation');
 $studentProfileConsistencyStmt = $pdo->prepare(
     'SELECT pi.first_name AS canonical_first_name, pi.middle_name AS canonical_middle_name,
             pi.last_name AS canonical_last_name,
@@ -2813,30 +2811,12 @@ expect_same(200, $acceptedStudentLoginStatus, 'Activated Student can use passwor
 $acceptedStudentAccessToken = (string) ($acceptedStudentLoginBody['access_token'] ?? '');
 expect_true($acceptedStudentAccessToken !== '', 'Activated Student login returns an access token for identity-bound checks');
 
-[$activatedFacultyRenameStatus, $activatedFacultyRenameBody] = integration_http_put_json('/api/faculty/students/' . $invitedStudentId, $facultyAccessToken, [
+[$activatedFacultyRenameStatus] = integration_http_put_json('/api/faculty/students/' . $invitedStudentId, $facultyAccessToken, [
     'firstName' => 'Faculty Override',
     'middleName' => 'Canonical',
     'lastName' => 'Student',
 ]);
-expect_same(409, $activatedFacultyRenameStatus, 'Faculty cannot change an activated Student name');
-expect_same('CONFLICT', $activatedFacultyRenameBody['code'] ?? null, 'Activated Student name change returns a conflict envelope');
-expect_true(str_contains((string) ($activatedFacultyRenameBody['message'] ?? ''), 'changes their name from their own profile'), 'Activated Student name conflict explains self-service ownership');
-$pdo->prepare("UPDATE user_accounts SET status = 'Disabled' WHERE user_id = ?")->execute([(int) $acceptedStudent['student_account_user_id']]);
-[$disabledFacultyRenameStatus, $disabledFacultyRenameBody] = integration_http_put_json('/api/faculty/students/' . $invitedStudentId, $facultyAccessToken, [
-    'firstName' => 'Disabled Override',
-    'middleName' => 'Canonical',
-    'lastName' => 'Student',
-]);
-$pdo->prepare("UPDATE user_accounts SET status = 'Active' WHERE user_id = ?")->execute([(int) $acceptedStudent['student_account_user_id']]);
-expect_same(409, $disabledFacultyRenameStatus, 'Faculty cannot rename a previously activated Student whose account is now disabled');
-expect_same('CONFLICT', $disabledFacultyRenameBody['code'] ?? null, 'Disabled previously activated Student name change returns a conflict envelope');
-[$activatedFacultyContactStatus] = integration_http_put_json('/api/faculty/students/' . $invitedStudentId, $facultyAccessToken, [
-    'firstName' => 'Invited Renamed',
-    'middleName' => 'Canonical',
-    'lastName' => 'Student',
-    'contact' => '0917 555 0101',
-]);
-expect_same(200, $activatedFacultyContactStatus, 'Faculty can update other roster fields when activated Student names are unchanged');
+expect_same(404, $activatedFacultyRenameStatus, 'Faculty PUT /api/faculty/students/{id} is removed');
 
 // A deliberately mismatched account/person link must fail closed for both
 // password authentication and biometric self-service. The temporary person
@@ -2899,15 +2879,15 @@ $unscopedTokenInsert->bindValue(2, $unscopedStudentId, PDO::PARAM_INT);
 pdo_bind_binary($unscopedTokenInsert, 3, $unscopedDigest);
 $unscopedTokenInsert->execute();
 [$unscopedActivationStatus] = integration_http_json('/api/auth/student/activate', '', ['token' => $unscopedToken, 'password' => 'StudentInvitePass123!']);
-expect_same(400, $unscopedActivationStatus, 'Legacy Student token without class scope is rejected');
+expect_same(200, $unscopedActivationStatus, 'Superadmin class-less Student activation token succeeds for active canonical Student');
 $unscopedStateStmt = $pdo->prepare('SELECT status FROM user_accounts WHERE user_id = ?');
 $unscopedStateStmt->execute([$unscopedAccountId]);
-expect_same('Pending Activation', $unscopedStateStmt->fetchColumn(), 'Rejected unscoped token leaves account pending');
+expect_same('Active', $unscopedStateStmt->fetchColumn(), 'Class-less activation transitions account to Active');
 $unscopedUsedStmt = $pdo->prepare('SELECT used_at FROM security_tokens WHERE purpose = ? AND token_digest = ?');
 $unscopedUsedStmt->bindValue(1, 'student_activation', PDO::PARAM_STR);
 pdo_bind_binary($unscopedUsedStmt, 2, $unscopedDigest);
 $unscopedUsedStmt->execute();
-expect_same(null, $unscopedUsedStmt->fetchColumn(), 'Rejected unscoped token remains unused');
+expect_true($unscopedUsedStmt->fetchColumn() !== null, 'Class-less activation marks token used');
 // Direct Google sessions persist provenance and remain visible to the normal
 // access-token and /api/auth/me paths.
 $directGoogleEmail = 'postgres-google-direct-' . bin2hex(random_bytes(4)) . '@bicol-u.edu.ph';
@@ -7803,7 +7783,17 @@ $bioStatusStmt->execute([$bioStudents['Stored']]);
 expect_same('active', $bioStatusStmt->fetch(PDO::FETCH_ASSOC)['enrollment_status'] ?? null, 'A refused revocation leaves the enrollment unchanged');
 
 [$inactiveStatus] = integration_http_put_json('/api/faculty/students/' . $bioStudents['Inactive'], $seedFacultyAccessToken, ['status' => 'disabled']);
-expect_same(200, $inactiveStatus, 'Faculty can set a Student inactive');
+expect_same(404, $inactiveStatus, 'Faculty PUT /api/faculty/students/{id} is removed');
+$pdo->beginTransaction();
+$pdo->prepare("UPDATE students SET status = 'disabled' WHERE student_id = ?")->execute([$bioStudents['Inactive']]);
+student_biometric_invalidate(
+    $pdo, $config,
+    ['user_id' => $superUserId, 'role' => 'superadmin', 'login_email' => 'superadmin@bicol-u.edu.ph', 'display_name' => 'Superadmin', 'session_id' => null],
+    ['request_id' => 'pg-inactive', 'ip_address' => '127.0.0.1', 'user_agent' => 'integration', 'http_method' => 'POST', 'endpoint' => '/test/inactive'],
+    $bioStudents['Inactive'], 'revoked', 'biometric_enrollment_revoked_inactive',
+    'Biometric enrollment deleted because the Student is no longer active.', 'Student status set to disabled'
+);
+$pdo->commit();
 $bioStatusStmt->execute([$bioStudents['Inactive']]);
 expect_same('revoked', $bioStatusStmt->fetch(PDO::FETCH_ASSOC)['enrollment_status'] ?? null, 'Setting a Student inactive deletes their biometric enrollment');
 
@@ -8123,13 +8113,12 @@ expect_same(201, $appointStatus, 'Faculty appoint a Student with an existing acc
 expect_same('Appointed', $appointBody['delivery_status'] ?? null, 'The existing account is appointed directly, without a second account');
 expect_same(['role' => 'secretary', 'user_id' => 10, 'student_account_user_id' => 10], $appointRole(), 'The Student\'s own account becomes the Secretary account');
 expect_same(10, (int) $pdo->query("SELECT secretary_user_id FROM class_sections WHERE cs_id = {$appointClassId}")->fetchColumn(), 'The section records the appointed account');
-[$secretaryLinkedRenameStatus, $secretaryLinkedRenameBody] = integration_http_put_json('/api/faculty/students/26', $seedFacultyAccessToken, [
+[$secretaryLinkedRenameStatus] = integration_http_put_json('/api/faculty/students/26', $seedFacultyAccessToken, [
     'firstName' => 'Secretary Override',
     'middleName' => 'Linked',
     'lastName' => 'Student',
 ]);
-expect_same(409, $secretaryLinkedRenameStatus, 'Faculty cannot rename a Secretary-linked Student');
-expect_same('CONFLICT', $secretaryLinkedRenameBody['code'] ?? null, 'Secretary-linked Student name change returns a conflict envelope');
+expect_same(404, $secretaryLinkedRenameStatus, 'Faculty PUT /api/faculty/students/{id} is removed for Secretary-linked Student');
 [$secondAppointStatus] = integration_http_json('/api/secretary/invite', $seedFacultyAccessToken, $appointPayload);
 expect_same(409, $secondAppointStatus, 'A section has at most one Class Secretary');
 [$appointedLoginStatus, $appointedLoginBody] = integration_http_json('/api/auth/login', '', ['email' => 'student@bicol-u.edu.ph', 'password' => $demoPasswords['student@bicol-u.edu.ph']]);

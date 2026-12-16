@@ -214,16 +214,18 @@ function people_fetch(PDO $pdo, int $userId, bool $lock = false): array
 
 function people_json(array $r, array $classes): array
 {
-    $json = ['userId' => (int) $r['user_id'], 'name' => $r['display_name'], 'email' => $r['login_email'], 'kind' => $r['kind'],
-        'status' => $r['status'] === 'Active' ? 'active' : ($r['status'] === 'Disabled' ? 'deactivated' : 'invited'), 'disabledAt' => $r['disabled_at'] === null ? null : audit_manila_iso((string) $r['disabled_at']),
+    $isInvited = !empty($r['is_invited']);
+    $status = $r['status'] === 'Active' ? 'active' : ($r['status'] === 'Disabled' ? 'deactivated' : ($isInvited ? 'invited' : 'not_invited'));
+    $json = ['userId' => $r['user_id'] !== null ? (int) $r['user_id'] : null, 'name' => $r['display_name'], 'email' => $r['login_email'], 'kind' => $r['kind'],
+        'status' => $status, 'disabledAt' => $r['disabled_at'] === null ? null : audit_manila_iso((string) $r['disabled_at']),
         'twoFactor' => (bool) $r['two_factor'], 'lastActivityAt' => $r['last_activity_at'] === null ? null : audit_manila_iso((string) $r['last_activity_at'])];
-    if (!in_array($r['status'], ['Active', 'Disabled'], true)) {
+    if ($status === 'invited') {
         $expires = (string) ($r['invitation_expires_at'] ?? '');
         $json['invitation'] = ['sentAt' => empty($r['invited_at']) ? null : audit_manila_iso((string) $r['invited_at']),
             'expiresAt' => $expires === '' ? null : audit_manila_iso($expires),
             'expired' => $expires !== '' && new DateTimeImmutable($expires, new DateTimeZone('UTC')) <= new DateTimeImmutable('now', new DateTimeZone('UTC'))];
     }
-    $parts = isset($r['name_parts']) ? (json_decode((string) $r['name_parts'], true) ?: []) : []; // the Edit Name dialog's current values
+    $parts = isset($r['name_parts']) ? (json_decode((string) $r['name_parts'], true) ?: []) : [];
     $json['nameParts'] = ['prefix' => $parts['prefix'] ?? null, 'firstName' => $parts['firstName'] ?? null, 'middleName' => $parts['middleName'] ?? null,
         'lastName' => $parts['lastName'] ?? null, 'suffix' => $parts['suffix'] ?? null];
     if ($r['kind'] === 'faculty') {
@@ -232,39 +234,46 @@ function people_json(array $r, array $classes): array
     } else {
         $json['studentId'] = (int) ($r['student_id'] ?? 0);
         $json['studentNo'] = $r['student_number'];
+        $json['yearLevel'] = $r['year_level'] !== null ? (int) $r['year_level'] : null;
         $json['faceEnrolled'] = (bool) ($r['face_enrolled'] ?? false);
         $json['enrolledClasses'] = $classes;
     }
     return $json;
 }
 
-/** FROM/WHERE of the People list and the Overview counts, and the SQL test for "invited" (a pending account whose latest invitation is live). */
 function people_base_sql(string $kind): array
 {
-    // The newest invitation token of the account (Faculty: faculty_invitation, Student: student_activation, issued to the Student's own account).
     $latest = " LEFT JOIN LATERAL (SELECT issued_at, expires_at, used_at, revoked_at FROM security_tokens WHERE purpose = '"
         . ($kind === 'faculty' ? 'faculty_invitation' : 'student_activation') . "' AND user_id = ua.user_id ORDER BY issued_at DESC, token_id DESC LIMIT 1) inv ON TRUE";
-    $identity = ' LEFT JOIN person_identities pi ON pi.person_id = ua.person_id';
-    $from = $kind === 'faculty'
-        ? "FROM user_accounts ua{$identity}{$latest} WHERE ua.role IN ('faculty', 'admin')" // the Dean is listed as Faculty (DS9)
-        : "FROM user_accounts ua JOIN students s ON s.student_account_user_id = ua.user_id{$identity}{$latest} WHERE ua.role IN ('student', 'secretary')";
-    return [$from, "(ua.status = 'Pending Activation' AND inv.issued_at IS NOT NULL AND inv.used_at IS NULL AND inv.revoked_at IS NULL)"];
+    if ($kind === 'faculty') {
+        $from = "FROM user_accounts ua LEFT JOIN person_identities pi ON pi.person_id = ua.person_id{$latest} WHERE ua.role IN ('faculty', 'admin')";
+        return [$from, "(ua.status = 'Pending Activation' AND inv.issued_at IS NOT NULL AND inv.used_at IS NULL AND inv.revoked_at IS NULL)"];
+    }
+    $from = "FROM students s LEFT JOIN user_accounts ua ON ua.user_id = s.student_account_user_id AND ua.role IN ('student', 'secretary') LEFT JOIN person_identities pi ON pi.person_id = COALESCE(ua.person_id, s.person_id){$latest} WHERE (LOWER(s.status) = 'active' OR ua.user_id IS NOT NULL)";
+    return [$from, "(ua.user_id IS NOT NULL AND ua.status = 'Pending Activation' AND inv.issued_at IS NOT NULL AND inv.used_at IS NULL AND inv.revoked_at IS NULL)"];
 }
 
-/** Page of people. Classes: Faculty teach them, Students are enrolled in them (current school year first). */
-function people_list(PDO $pdo, string $kind, string $status, string $q, int $page, ?int $onlyUserId = null, array $f = []): array
+function people_list(PDO $pdo, string $kind, string $status, string $q, int $page, ?int $onlyUserId = null, array $f = [], ?int $onlyStudentId = null): array
 {
     $cur = academic_current_school_year($pdo);
     [$from, $invited] = people_base_sql($kind);
+    $notInvited = "(ua.user_id IS NULL OR (ua.status = 'Pending Activation' AND (inv.issued_at IS NULL OR inv.used_at IS NOT NULL OR inv.revoked_at IS NOT NULL)))";
     $where = [match ($status) {
-        'active' => "ua.status = 'Active'", 'deactivated' => "ua.status = 'Disabled'", 'invited' => $invited,
-        default => "(ua.status IN ('Active', 'Disabled') OR {$invited})",
+        'active' => "ua.status = 'Active'",
+        'deactivated' => "ua.status = 'Disabled'",
+        'invited' => $invited,
+        'not_invited' => $kind === 'student' ? $notInvited : 'FALSE',
+        default => $kind === 'student' ? "(ua.status IN ('Active', 'Disabled') OR {$invited} OR {$notInvited})" : "(ua.status IN ('Active', 'Disabled') OR {$invited})",
     }];
     $faceSql = "EXISTS (SELECT 1 FROM biometric_profiles b WHERE b.student_id = s.student_id AND b.enrollment_status = 'active' AND b.protected_object_reference IS NOT NULL)";
+    $displayNameExpr = $kind === 'student'
+        ? "COALESCE(ua.display_name, identity_composed_name(COALESCE(pi.name_prefix, s.name_prefix), COALESCE(pi.first_name, s.first_name), COALESCE(pi.middle_name, s.middle_name), COALESCE(pi.last_name, s.last_name), COALESCE(pi.name_suffix, s.name_suffix)))"
+        : 'ua.display_name';
+    $emailExpr = $kind === 'student' ? "COALESCE(ua.login_email, s.bu_email, '')" : 'ua.login_email';
     $params = [];
     if ($q !== '') {
         $like = '%' . addcslashes($q, '\\%_') . '%';
-        $where[] = '(ua.display_name ILIKE ? OR ua.login_email ILIKE ?' . ($kind === 'student' ? ' OR s.student_number ILIKE ?' : '') . ')';
+        $where[] = "({$displayNameExpr} ILIKE ? OR {$emailExpr} ILIKE ?" . ($kind === 'student' ? ' OR s.student_number ILIKE ?' : '') . ')';
         array_push($params, $like, $like);
         if ($kind === 'student') $params[] = $like;
     }
@@ -272,31 +281,31 @@ function people_list(PDO $pdo, string $kind, string $status, string $q, int $pag
         $where[] = 'ua.user_id = ?';
         $params[] = $onlyUserId;
     }
-    $mfa = "EXISTS (SELECT 1 FROM security_tokens t WHERE t.user_id = ua.user_id AND t.purpose = 'mfa_credential' AND t.mfa_status = 'enabled')";
+    if ($onlyStudentId !== null && $kind === 'student') {
+        $where[] = 's.student_id = ?';
+        $params[] = $onlyStudentId;
+    }
+    $mfa = "(ua.user_id IS NOT NULL AND EXISTS (SELECT 1 FROM security_tokens t WHERE t.user_id = ua.user_id AND t.purpose = 'mfa_credential' AND t.mfa_status = 'enabled'))";
     if (($f['twoFactor'] ?? '') === 'on') $where[] = $mfa;
     if (($f['twoFactor'] ?? '') === 'off') $where[] = "NOT {$mfa}";
-    if (($f['activity'] ?? '') === 'never') $where[] = 'NOT EXISTS (SELECT 1 FROM auth_sessions a WHERE a.user_id = ua.user_id)';
-    if (($f['activity'] ?? '') === 'inactive30') $where[] = "(SELECT MAX(a.last_seen_at) FROM auth_sessions a WHERE a.user_id = ua.user_id) < NOW() - INTERVAL '30 days'";
+    if (($f['activity'] ?? '') === 'never') $where[] = '(ua.user_id IS NULL OR NOT EXISTS (SELECT 1 FROM auth_sessions a WHERE a.user_id = ua.user_id))';
+    if (($f['activity'] ?? '') === 'inactive30') $where[] = "(ua.user_id IS NOT NULL AND (SELECT MAX(a.last_seen_at) FROM auth_sessions a WHERE a.user_id = ua.user_id) < NOW() - INTERVAL '30 days')";
     if (isset($f['yearLevel'])) {
         $where[] = 's.year_level = ?';
         $params[] = $f['yearLevel'];
     }
     if (($f['invitation'] ?? '') === 'expired') $where[] = "{$invited} AND inv.expires_at <= (NOW() AT TIME ZONE 'UTC')";
     if (isset($f['classes'])) {
-        // classes=none matches the Overview's "Faculty without classes": the Dean never counts there.
         $where[] = ($f['classes'] === 'none' ? "ua.role <> 'admin' AND NOT " : '') . 'EXISTS (SELECT 1 FROM class_sections c WHERE c.instructor_user_id = ua.user_id AND c.school_year = ? AND c.archived_at IS NULL)';
         $params[] = $cur;
     }
-    // Same rule as secretary_has_current_appointment(): an active section of the current school year names the Student's account.
     if (!empty($f['secretary'])) {
-        $where[] = "EXISTS (SELECT 1 FROM class_sections c WHERE c.secretary_user_id = ua.user_id AND LOWER(c.status) = 'active' AND UPPER(c.school_year) = UPPER(?))";
+        $where[] = "(ua.user_id IS NOT NULL AND EXISTS (SELECT 1 FROM class_sections c WHERE c.secretary_user_id = ua.user_id AND LOWER(c.status) = 'active' AND UPPER(c.school_year) = UPPER(?)))";
         $params[] = $cur;
     }
-    // Same rule as the attendance capture check: an active profile that still holds its protected reference.
     if (isset($f['face'])) {
         $where[] = ($f['face'] === 'not_enrolled' ? 'NOT ' : '') . $faceSql;
     }
-    // 9.17: a course or class counts only this school year's non-archived classes (Faculty teach them, Students have an Active enrolment).
     foreach (['courseId' => 'c.course_id', 'classId' => 'c.cs_id'] as $key => $col) {
         if (!isset($f[$key])) continue;
         $where[] = ($kind === 'faculty'
@@ -306,29 +315,36 @@ function people_list(PDO $pdo, string $kind, string $status, string $q, int $pag
         array_push($params, $f[$key], $cur);
     }
     $whereSql = ' AND ' . implode(' AND ', $where);
-    // Sort keys are whitelisted by the handler; NULLS LAST keeps people who never signed in at the bottom in both directions.
     $dir = ($f['dir'] ?? 'asc') === 'desc' ? 'DESC' : 'ASC';
     $classCount = $kind === 'faculty'
         ? '(SELECT COUNT(*) FROM class_sections c WHERE c.instructor_user_id = ua.user_id AND c.school_year = ' . $pdo->quote($cur) . ' AND c.archived_at IS NULL)'
         : "(SELECT COUNT(*) FROM enrollments e JOIN class_sections c ON c.cs_id = e.cs_id WHERE e.student_id = s.student_id AND e.status = 'Active' AND c.school_year = " . $pdo->quote($cur) . ' AND c.archived_at IS NULL)';
-    $lastNameExpr = "LOWER(COALESCE(NULLIF(BTRIM(pi.last_name), ''), ua.display_name))";
-    $firstNameExpr = "LOWER(COALESCE(NULLIF(BTRIM(pi.first_name), ''), ua.display_name))";
-    $middleNameExpr = "LOWER(COALESCE(BTRIM(pi.middle_name), ''))";
+    $tieId = $kind === 'student' ? 's.student_id' : 'ua.user_id';
+    $lastNameExpr = $kind === 'student'
+        ? "LOWER(COALESCE(NULLIF(BTRIM(pi.last_name), ''), NULLIF(BTRIM(s.last_name), ''), {$displayNameExpr}))"
+        : "LOWER(COALESCE(NULLIF(BTRIM(pi.last_name), ''), ua.display_name))";
+    $firstNameExpr = $kind === 'student'
+        ? "LOWER(COALESCE(NULLIF(BTRIM(pi.first_name), ''), NULLIF(BTRIM(s.first_name), ''), {$displayNameExpr}))"
+        : "LOWER(COALESCE(NULLIF(BTRIM(pi.first_name), ''), ua.display_name))";
+    $middleNameExpr = $kind === 'student'
+        ? "LOWER(COALESCE(BTRIM(pi.middle_name), BTRIM(s.middle_name), ''))"
+        : "LOWER(COALESCE(BTRIM(pi.middle_name), ''))";
     $orderBy = match ($f['sort'] ?? 'name') {
-        'studentNo' => "s.student_number {$dir}, {$lastNameExpr} {$dir}, {$firstNameExpr} {$dir}, ua.user_id {$dir}",
-        'lastActivity' => "(SELECT MAX(a.last_seen_at) FROM auth_sessions a WHERE a.user_id = ua.user_id) {$dir} NULLS LAST, {$lastNameExpr} ASC, {$firstNameExpr} ASC, ua.user_id ASC",
-        'classes' => "{$classCount} {$dir}, {$lastNameExpr} ASC, {$firstNameExpr} ASC, ua.user_id ASC",
-        default => "{$lastNameExpr} {$dir}, {$firstNameExpr} {$dir}, {$middleNameExpr} {$dir}, ua.user_id {$dir}",
+        'studentNo' => "s.student_number {$dir}, {$lastNameExpr} {$dir}, {$firstNameExpr} {$dir}, {$tieId} {$dir}",
+        'lastActivity' => "(SELECT MAX(a.last_seen_at) FROM auth_sessions a WHERE a.user_id = ua.user_id) {$dir} NULLS LAST, {$lastNameExpr} ASC, {$firstNameExpr} ASC, {$tieId} ASC",
+        'classes' => "{$classCount} {$dir}, {$lastNameExpr} ASC, {$firstNameExpr} ASC, {$tieId} ASC",
+        default => "{$lastNameExpr} {$dir}, {$firstNameExpr} {$dir}, {$middleNameExpr} {$dir}, {$tieId} {$dir}",
     };
     $total = $pdo->prepare("SELECT COUNT(*) {$from}{$whereSql}");
     $total->execute($params);
-    $stmt = $pdo->prepare("SELECT ua.user_id, ua.display_name, ua.login_email, ua.status, ua.disabled_at, '{$kind}' AS kind, (ua.role = 'admin') AS is_dean, inv.issued_at AS invited_at, inv.expires_at AS invitation_expires_at"
-        . ($kind === 'student' ? ", s.student_id, s.student_number, {$faceSql} AS face_enrolled" : ', NULL AS student_id, NULL AS student_number') . ",
-        EXISTS (SELECT 1 FROM security_tokens t WHERE t.user_id = ua.user_id AND t.purpose = 'mfa_credential' AND t.mfa_status = 'enabled') AS two_factor,
+    $namePartsSql = $kind === 'student'
+        ? "json_build_object('prefix', COALESCE(pi.name_prefix, s.name_prefix), 'firstName', COALESCE(pi.first_name, s.first_name), 'middleName', COALESCE(pi.middle_name, s.middle_name), 'lastName', COALESCE(pi.last_name, s.last_name), 'suffix', COALESCE(pi.name_suffix, s.name_suffix))"
+        : "CASE WHEN pi.person_id IS NOT NULL THEN json_build_object('prefix', pi.name_prefix, 'firstName', pi.first_name, 'middleName', pi.middle_name, 'lastName', pi.last_name, 'suffix', pi.name_suffix) ELSE NULL END";
+    $stmt = $pdo->prepare("SELECT ua.user_id, {$displayNameExpr} AS display_name, {$emailExpr} AS login_email, ua.status, ua.disabled_at, '{$kind}' AS kind, (ua.role = 'admin') AS is_dean, ({$invited}) AS is_invited, inv.issued_at AS invited_at, inv.expires_at AS invitation_expires_at"
+        . ($kind === 'student' ? ", s.student_id, s.student_number, s.year_level, {$faceSql} AS face_enrolled" : ', NULL AS student_id, NULL AS student_number, NULL AS year_level') . ",
+        {$mfa} AS two_factor,
         (SELECT MAX(a.last_seen_at) FROM auth_sessions a WHERE a.user_id = ua.user_id) AS last_activity_at,
-        CASE WHEN pi.person_id IS NOT NULL
-             THEN json_build_object('prefix', pi.name_prefix, 'firstName', pi.first_name, 'middleName', pi.middle_name, 'lastName', pi.last_name, 'suffix', pi.name_suffix)
-             ELSE NULL END AS name_parts
+        {$namePartsSql} AS name_parts
         {$from}{$whereSql} ORDER BY {$orderBy} LIMIT " . PEOPLE_PAGE_SIZE . ' OFFSET ' . (($page - 1) * PEOPLE_PAGE_SIZE));
     $stmt->execute($params);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -350,11 +366,17 @@ function people_list(PDO $pdo, string $kind, string $status, string $q, int $pag
         'total' => (int) $total->fetchColumn(), 'page' => $page, 'pageSize' => PEOPLE_PAGE_SIZE];
 }
 
-/** One person JSON (the same shape as the list) for an action's answer. */
 function people_one(PDO $pdo, int $userId, string $kind): array
 {
     $people = people_list($pdo, $kind, 'all', '', 1, $userId)['people'];
     if ($people === []) throw new SuperadminConflict('person_not_found', 'Account not found.', [], 404);
+    return $people[0];
+}
+
+function people_one_student(PDO $pdo, int $studentId): array
+{
+    $people = people_list($pdo, 'student', 'all', '', 1, null, [], $studentId)['people'];
+    if ($people === []) throw new SuperadminConflict('person_not_found', 'Student not found.', [], 404);
     return $people[0];
 }
 
@@ -703,11 +725,455 @@ function people_pending_fetch(PDO $pdo, int $userId, bool $lock): array
     return $row + ['related_cs_id' => $token['related_cs_id']];
 }
 
-/** Student resend: same Student and class as the latest invitation (keeps the original Faculty authorization), new 7 days. */
+function people_student_issue_invitation_in_tx(PDO $pdo, array $config, array $actor, int $studentId): array
+{
+    if (!student_auth_is_enabled($config)) {
+        throw new SuperadminConflict('student_auth_disabled', 'Student account activation is unavailable.', [], 503);
+    }
+    $stmt = $pdo->prepare(
+        "SELECT s.student_id, s.person_id, s.student_number,
+                COALESCE(pi.name_prefix, s.name_prefix) AS canonical_name_prefix,
+                COALESCE(pi.first_name, s.first_name) AS canonical_first_name,
+                COALESCE(pi.middle_name, s.middle_name) AS canonical_middle_name,
+                COALESCE(pi.last_name, s.last_name) AS canonical_last_name,
+                COALESCE(pi.name_suffix, s.name_suffix) AS canonical_name_suffix,
+                s.name_prefix, s.first_name, s.middle_name, s.last_name, s.name_suffix,
+                s.bu_email, s.status, s.student_account_user_id, s.user_id
+           FROM students s
+           JOIN person_identities pi ON pi.person_id = s.person_id
+          WHERE s.student_id = ?
+          FOR UPDATE OF s"
+    );
+    $stmt->execute([$studentId]);
+    $student = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($student === false || strtolower((string) $student['status']) !== 'active') {
+        throw new SuperadminConflict('student_not_active', 'Only an active Student can be invited.');
+    }
+    if ($student['user_id'] !== null) {
+        throw new SuperadminConflict('student_secretary_conflict', 'This canonical Student record is linked to a Secretary account and cannot be invited as a Student.');
+    }
+    $email = validate_institutional_email((string) ($student['bu_email'] ?? ''));
+    email_assert_not_retired($pdo, $email);
+    $roleConflict = account_identity_email_role_conflict($pdo, $email, 'student', $student['student_account_user_id'] !== null ? (int) $student['student_account_user_id'] : null);
+    if ($roleConflict !== null) {
+        throw new SuperadminConflict('email_role_conflict', $roleConflict);
+    }
+    $displayName = student_auth_student_display_name($student);
+    $accountId = 0;
+    if ($student['student_account_user_id'] !== null) {
+        $accStmt = $pdo->prepare('SELECT user_id, person_id, login_email, role, status FROM user_accounts WHERE user_id = ? FOR UPDATE');
+        $accStmt->execute([(int) $student['student_account_user_id']]);
+        $account = $accStmt->fetch(PDO::FETCH_ASSOC);
+        if ($account === false || $account['role'] !== 'student' || $account['status'] !== 'Pending Activation') {
+            throw new SuperadminConflict('student_already_activated', 'This Student already has an activated account.');
+        }
+        $accountId = (int) $account['user_id'];
+        $pdo->prepare(
+            "UPDATE user_accounts
+                SET login_email = ?, display_name = ?, name_prefix = ?, first_name = ?, middle_name = ?, last_name = ?, name_suffix = ?, google_subject = NULL, updated_at = CURRENT_TIMESTAMP(6)
+              WHERE user_id = ?"
+        )->execute([
+            $email, $displayName,
+            $student['canonical_name_prefix'], $student['canonical_first_name'],
+            $student['canonical_middle_name'], $student['canonical_last_name'],
+            $student['canonical_name_suffix'], $accountId,
+        ]);
+    } else {
+        $emailCheck = $pdo->prepare('SELECT user_id FROM user_accounts WHERE lower(login_email) = lower(?) FOR UPDATE');
+        $emailCheck->execute([$email]);
+        if ($emailCheck->fetchColumn() !== false) {
+            throw new SuperadminConflict('email_taken', 'An account already exists for this institutional email.');
+        }
+        $placeholderHash = password_hash(student_auth_activation_raw_token(), PASSWORD_DEFAULT);
+        $insertAccount = $pdo->prepare(
+            "INSERT INTO user_accounts
+                (person_id, login_email, password_hash, role, display_name,
+                 name_prefix, first_name, middle_name, last_name, name_suffix,
+                 status, created_at)
+             VALUES (?, ?, ?, 'student', ?, ?, ?, ?, ?, ?, 'Pending Activation', CURRENT_TIMESTAMP(6))
+             RETURNING user_id"
+        );
+        $insertAccount->execute([
+            (int) $student['person_id'], $email, $placeholderHash, $displayName,
+            $student['canonical_name_prefix'], $student['canonical_first_name'],
+            $student['canonical_middle_name'], $student['canonical_last_name'],
+            $student['canonical_name_suffix'],
+        ]);
+        $accountId = (int) $insertAccount->fetchColumn();
+        $link = $pdo->prepare('UPDATE students SET student_account_user_id = ? WHERE student_id = ? AND student_account_user_id IS NULL');
+        $link->execute([$accountId, $studentId]);
+        if ($link->rowCount() !== 1) {
+            throw new SuperadminConflict('student_identity_changed', 'Student identity changed while issuing the invitation.');
+        }
+    }
+    $issued = student_invitation_issue_token($pdo, $accountId, $studentId, null, 'Replaced by a Superadmin Student invitation');
+    $linkUrl = app_url($config, '/activate-student', ['token' => $issued['rawToken']]);
+    $subject = 'DentiSYS Student Invitation';
+    $body = student_auth_activation_email($student, $linkUrl, (string) ($actor['display_name'] ?? ''));
+    $emailId = student_invitation_outbox_insert($pdo, (int) $actor['user_id'], $email, $displayName, $subject, $body, uuid_v4_string());
+    audit_record_action($pdo, $config, $actor, 'people', 'student_invited', 'security_token', (string) $issued['tokenId'],
+        'Superadmin invited Student ' . $student['student_number'] . ' (' . $displayName . ').', []);
+    return ['emailId' => $emailId, 'email' => $email, 'subject' => $subject, 'body' => $body, 'studentId' => $studentId];
+}
+
+function people_student_create(PDO $pdo, array $config, array $actor, array $data): array
+{
+    $studentNumber = trim((string) ($data['studentNumber'] ?? $data['studentId'] ?? ''));
+    $errors = [];
+    if ($studentNumber === '') {
+        $errors[] = ['field' => 'studentNumber', 'message' => 'Student Number is required.'];
+    } elseif (mb_strlen($studentNumber, 'UTF-8') < 3 || mb_strlen($studentNumber, 'UTF-8') > 50) {
+        $errors[] = ['field' => 'studentNumber', 'message' => 'Student Number must be 3 to 50 characters.'];
+    } elseif (preg_match('/[\x00-\x1F\x7F]/', $studentNumber) === 1) {
+        $errors[] = ['field' => 'studentNumber', 'message' => 'Student Number cannot contain control characters.'];
+    }
+    $prefix = null;
+    $suffix = null;
+    try {
+        $prefix = array_key_exists('prefix', $data) && $data['prefix'] !== null ? validate_optional_name_affix($data, 'prefix') : null;
+    } catch (ValidationException $e) {
+        $errors[] = $e->getErrors()[0];
+    }
+    try {
+        $suffix = array_key_exists('suffix', $data) && $data['suffix'] !== null ? validate_optional_name_affix($data, 'suffix') : null;
+    } catch (ValidationException $e) {
+        $errors[] = $e->getErrors()[0];
+    }
+    $firstName = '';
+    $middleName = null;
+    $lastName = '';
+    try {
+        $firstName = validate_person_name($data, 'firstName', 2, 100);
+    } catch (ValidationException $e) {
+        $errors[] = $e->getErrors()[0];
+    }
+    try {
+        $middleName = validate_optional_person_name($data, 'middleName', 1, 100);
+    } catch (ValidationException $e) {
+        $errors[] = $e->getErrors()[0];
+    }
+    try {
+        $lastName = validate_person_name($data, 'lastName', 2, 100);
+    } catch (ValidationException $e) {
+        $errors[] = $e->getErrors()[0];
+    }
+    $email = '';
+    try {
+        $email = validate_institutional_email((string) ($data['email'] ?? ''));
+        email_assert_not_retired($pdo, $email);
+    } catch (ValidationException $e) {
+        $errors[] = ['field' => 'email', 'message' => $e->getErrors()[0]['message'] ?? 'Use a valid @bicol-u.edu.ph email address.'];
+    }
+    $rawYear = $data['yearLevel'] ?? null;
+    $yearLevel = is_int($rawYear) ? $rawYear : (is_string($rawYear) && ctype_digit(trim($rawYear)) ? (int) trim($rawYear) : 0);
+    if ($yearLevel < 1 || $yearLevel > 6) {
+        $errors[] = ['field' => 'yearLevel', 'message' => 'Year level must be between 1 and 6.'];
+    }
+    $contact = null;
+    try {
+        $contact = validate_optional_ph_mobile($data, 'contact');
+    } catch (ValidationException $e) {
+        $errors[] = $e->getErrors()[0];
+    }
+    $sex = null;
+    try {
+        $sex = validate_optional_sex($data, 'sex');
+    } catch (ValidationException $e) {
+        $errors[] = $e->getErrors()[0];
+    }
+    if ($errors !== []) throw new ValidationException($errors);
+
+    $dupNo = $pdo->prepare('SELECT 1 FROM students WHERE lower(student_number) = lower(?) LIMIT 1');
+    $dupNo->execute([$studentNumber]);
+    if ($dupNo->fetchColumn() !== false) {
+        throw new SuperadminConflict('student_number_taken', 'A Student with this Student Number already exists.');
+    }
+    $roleConflict = account_identity_email_role_conflict($pdo, $email, 'student');
+    if ($roleConflict !== null) {
+        throw new SuperadminConflict('email_role_conflict', $roleConflict);
+    }
+    $dupEmail = $pdo->prepare('SELECT 1 FROM students WHERE lower(bu_email) = lower(?) UNION ALL SELECT 1 FROM user_accounts WHERE lower(login_email) = lower(?) LIMIT 1');
+    $dupEmail->execute([$email, $email]);
+    if ($dupEmail->fetchColumn() !== false) {
+        throw new SuperadminConflict('email_taken', 'That email address is already used by another account.');
+    }
+
+    $stmt = $pdo->prepare(
+        "INSERT INTO students (student_number, name_prefix, first_name, middle_name, last_name, name_suffix, bu_email, contact, sex, year_level, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', CURRENT_TIMESTAMP(6))
+         RETURNING student_id"
+    );
+    $stmt->execute([$studentNumber, $prefix, $firstName, $middleName, $lastName, $suffix, $email, $contact, $sex, $yearLevel]);
+    $studentId = (int) $stmt->fetchColumn();
+    audit_record_action($pdo, $config, $actor, 'people', 'student_created', 'student', (string) $studentId,
+        'Added Student ' . audit_student_label($pdo, $studentId) . '.',
+        ['after' => ['studentNumber' => $studentNumber, 'email' => $email, 'yearLevel' => $yearLevel]]);
+
+    $sendInvitation = ($data['sendInvitation'] ?? false) === true;
+    $afterCommit = null;
+    if ($sendInvitation) {
+        $mail = people_student_issue_invitation_in_tx($pdo, $config, $actor, $studentId);
+        $afterCommit = static function () use ($pdo, $config, $mail): array {
+            $sent = student_invitation_outbox_send($pdo, $config, $mail['emailId'], $mail['email'], $mail['subject'], $mail['body']);
+            return ['delivery' => $sent ? 'Sent' : 'Failed'];
+        };
+    }
+    return ['person' => people_one_student($pdo, $studentId), 'afterCommit' => $afterCommit];
+}
+
+function people_student_update(PDO $pdo, array $config, array $actor, array $data): array
+{
+    $studentId = (int) ($data['studentId'] ?? 0);
+    if ($studentId <= 0) {
+        throw new ValidationException([['field' => 'studentId', 'message' => 'A valid Student id is required.']]);
+    }
+    $stmt = $pdo->prepare(
+        "SELECT s.student_id, s.person_id, s.student_number, s.name_prefix, s.first_name, s.middle_name, s.last_name, s.name_suffix,
+                s.bu_email, s.year_level, s.contact, s.sex, s.status AS student_status, s.student_account_user_id,
+                ua.user_id, ua.status AS account_status, ua.login_email
+           FROM students s
+           LEFT JOIN user_accounts ua ON ua.user_id = s.student_account_user_id
+          WHERE s.student_id = ?
+          FOR UPDATE OF s"
+    );
+    $stmt->execute([$studentId]);
+    $before = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($before === false) {
+        throw new SuperadminConflict('person_not_found', 'Student not found.', [], 404);
+    }
+
+    $isActivated = $before['user_id'] !== null && in_array($before['account_status'], ['Active', 'Disabled'], true);
+    if ($isActivated) {
+        foreach (['studentNumber', 'prefix', 'firstName', 'middleName', 'lastName', 'suffix', 'email'] as $lockedField) {
+            if (array_key_exists($lockedField, $data)) {
+                throw new SuperadminConflict('student_fields_locked', 'Student number cannot be changed after activation. Use Edit name or Move to new email for name and email changes.', [], 409);
+            }
+        }
+        $errors = [];
+        $rawYear = $data['yearLevel'] ?? null;
+        $yearLevel = is_int($rawYear) ? $rawYear : (is_string($rawYear) && ctype_digit(trim($rawYear)) ? (int) trim($rawYear) : 0);
+        if ($yearLevel < 1 || $yearLevel > 6) {
+            $errors[] = ['field' => 'yearLevel', 'message' => 'Year level must be between 1 and 6.'];
+        }
+        $reason = '';
+        try {
+            $reason = validate_required_string($data, 'reason', 8, 240);
+        } catch (ValidationException $e) {
+            $errors[] = $e->getErrors()[0];
+        }
+        if ($errors !== []) throw new ValidationException($errors);
+        $oldYear = $before['year_level'] !== null ? (int) $before['year_level'] : null;
+        if ($oldYear === $yearLevel) {
+            throw new SuperadminConflict('year_level_unchanged', 'Year level is unchanged.', [], 422);
+        }
+        $pdo->prepare('UPDATE students SET year_level = ?, updated_at = CURRENT_TIMESTAMP(6) WHERE student_id = ?')->execute([$yearLevel, $studentId]);
+        audit_record_action($pdo, $config, $actor, 'people', 'student_update', 'student', (string) $studentId,
+            'Updated year level of ' . audit_student_label($pdo, $studentId) . '.',
+            ['before' => ['yearLevel' => $oldYear], 'after' => ['yearLevel' => $yearLevel], 'reason' => $reason]);
+        return ['person' => people_one_student($pdo, $studentId)];
+    }
+
+    $errors = [];
+    $studentNumber = array_key_exists('studentNumber', $data) ? trim((string) $data['studentNumber']) : (string) $before['student_number'];
+    if ($studentNumber === '' || mb_strlen($studentNumber, 'UTF-8') < 3 || mb_strlen($studentNumber, 'UTF-8') > 50 || preg_match('/[\x00-\x1F\x7F]/', $studentNumber) === 1) {
+        $errors[] = ['field' => 'studentNumber', 'message' => 'Student Number must be 3 to 50 characters.'];
+    }
+    $nameParts = [
+        'prefix' => $before['name_prefix'],
+        'firstName' => $before['first_name'],
+        'middleName' => $before['middle_name'],
+        'lastName' => $before['last_name'],
+        'suffix' => $before['name_suffix'],
+    ];
+    $nameChanged = false;
+    if (array_key_exists('prefix', $data)) {
+        $nameChanged = true;
+        try { $nameParts['prefix'] = $data['prefix'] === null ? null : validate_optional_name_affix($data, 'prefix'); } catch (ValidationException $e) { $errors[] = $e->getErrors()[0]; }
+    }
+    if (array_key_exists('firstName', $data)) {
+        $nameChanged = true;
+        try { $nameParts['firstName'] = validate_person_name($data, 'firstName', 2, 100); } catch (ValidationException $e) { $errors[] = $e->getErrors()[0]; }
+    }
+    if (array_key_exists('middleName', $data)) {
+        $nameChanged = true;
+        try { $nameParts['middleName'] = validate_optional_person_name($data, 'middleName', 1, 100); } catch (ValidationException $e) { $errors[] = $e->getErrors()[0]; }
+    }
+    if (array_key_exists('lastName', $data)) {
+        $nameChanged = true;
+        try { $nameParts['lastName'] = validate_person_name($data, 'lastName', 2, 100); } catch (ValidationException $e) { $errors[] = $e->getErrors()[0]; }
+    }
+    if (array_key_exists('suffix', $data)) {
+        $nameChanged = true;
+        try { $nameParts['suffix'] = $data['suffix'] === null ? null : validate_optional_name_affix($data, 'suffix'); } catch (ValidationException $e) { $errors[] = $e->getErrors()[0]; }
+    }
+    $email = (string) ($before['bu_email'] ?? '');
+    $emailChanged = false;
+    if (array_key_exists('email', $data)) {
+        try {
+            $email = validate_institutional_email((string) $data['email']);
+            if (strcasecmp($email, (string) ($before['bu_email'] ?? '')) !== 0) {
+                $emailChanged = true;
+                email_assert_not_retired($pdo, $email);
+            }
+        } catch (ValidationException $e) {
+            $errors[] = ['field' => 'email', 'message' => $e->getErrors()[0]['message'] ?? 'Use a valid @bicol-u.edu.ph email address.'];
+        }
+    }
+    $yearLevel = $before['year_level'] !== null ? (int) $before['year_level'] : null;
+    if (array_key_exists('yearLevel', $data)) {
+        $rawYear = $data['yearLevel'];
+        $parsedYear = is_int($rawYear) ? $rawYear : (is_string($rawYear) && ctype_digit(trim($rawYear)) ? (int) trim($rawYear) : 0);
+        if ($parsedYear < 1 || $parsedYear > 6) {
+            $errors[] = ['field' => 'yearLevel', 'message' => 'Year level must be between 1 and 6.'];
+        } else {
+            $yearLevel = $parsedYear;
+        }
+    }
+    if ($errors !== []) throw new ValidationException($errors);
+
+    $numberChanged = strcasecmp($studentNumber, (string) $before['student_number']) !== 0;
+    if ($numberChanged) {
+        $dupNo = $pdo->prepare('SELECT 1 FROM students WHERE lower(student_number) = lower(?) AND student_id <> ? LIMIT 1');
+        $dupNo->execute([$studentNumber, $studentId]);
+        if ($dupNo->fetchColumn() !== false) {
+            throw new SuperadminConflict('student_number_taken', 'A Student with this Student Number already exists.');
+        }
+    }
+    $pendingUserId = $before['user_id'] !== null ? (int) $before['user_id'] : null;
+    if ($emailChanged) {
+        $roleConflict = account_identity_email_role_conflict($pdo, $email, 'student', $pendingUserId);
+        if ($roleConflict !== null) {
+            throw new SuperadminConflict('email_role_conflict', $roleConflict);
+        }
+        $dupStudentEmail = $pdo->prepare('SELECT 1 FROM students WHERE lower(bu_email) = lower(?) AND student_id <> ? LIMIT 1');
+        $dupStudentEmail->execute([$email, $studentId]);
+        if ($dupStudentEmail->fetchColumn() !== false) {
+            throw new SuperadminConflict('email_taken', 'That email address is already used by another Student.');
+        }
+        $dupUserEmail = $pendingUserId !== null
+            ? $pdo->prepare('SELECT 1 FROM user_accounts WHERE lower(login_email) = lower(?) AND user_id <> ? LIMIT 1')
+            : $pdo->prepare('SELECT 1 FROM user_accounts WHERE lower(login_email) = lower(?) LIMIT 1');
+        $dupUserEmail->execute($pendingUserId !== null ? [$email, $pendingUserId] : [$email]);
+        if ($dupUserEmail->fetchColumn() !== false) {
+            throw new SuperadminConflict('email_taken', 'That email address is already used by another account.');
+        }
+    }
+
+    $afterCommit = null;
+    if ($emailChanged && $pendingUserId !== null) {
+        $pdo->prepare('UPDATE user_accounts SET login_email = ?, google_subject = NULL, updated_at = CURRENT_TIMESTAMP(6) WHERE user_id = ?')
+            ->execute([$email, $pendingUserId]);
+    }
+    $pdo->prepare('UPDATE students SET student_number = ?, bu_email = ?, year_level = ?, updated_at = CURRENT_TIMESTAMP(6) WHERE student_id = ?')
+        ->execute([$studentNumber, $email, $yearLevel, $studentId]);
+    if ($nameChanged) {
+        account_identity_sync_canonical_person($pdo, (int) $before['person_id'], $nameParts);
+    }
+
+    if ($emailChanged && $pendingUserId !== null) {
+        $pdo->prepare("UPDATE security_tokens SET revoked_at = CURRENT_TIMESTAMP(6), revocation_reason = 'Student email updated before activation' WHERE purpose = 'student_activation' AND user_id = ? AND used_at IS NULL AND revoked_at IS NULL")
+            ->execute([$pendingUserId]);
+        if (($data['resendInvitation'] ?? false) === true) {
+            $mail = people_student_issue_invitation_in_tx($pdo, $config, $actor, $studentId);
+            $afterCommit = static function () use ($pdo, $config, $mail): array {
+                $sent = student_invitation_outbox_send($pdo, $config, $mail['emailId'], $mail['email'], $mail['subject'], $mail['body']);
+                return ['delivery' => $sent ? 'Sent' : 'Failed'];
+            };
+        }
+    }
+
+    $beforeView = [
+        'studentNumber' => (string) $before['student_number'],
+        'name' => account_identity_composed_name(['prefix' => $before['name_prefix'], 'firstName' => $before['first_name'], 'middleName' => $before['middle_name'], 'lastName' => $before['last_name'], 'suffix' => $before['name_suffix']]),
+        'email' => (string) ($before['bu_email'] ?? ''),
+        'yearLevel' => $before['year_level'] !== null ? (int) $before['year_level'] : null,
+    ];
+    $afterView = [
+        'studentNumber' => $studentNumber,
+        'name' => account_identity_composed_name($nameParts),
+        'email' => $email,
+        'yearLevel' => $yearLevel,
+    ];
+    $changed = audit_changed_fields($beforeView, $afterView);
+    if ($changed !== null) {
+        audit_record_action($pdo, $config, $actor, 'people', 'student_update', 'student', (string) $studentId,
+            'Updated Student ' . audit_student_label($pdo, $studentId) . '.',
+            ['before' => $changed[0], 'after' => $changed[1]]);
+    }
+    return ['person' => people_one_student($pdo, $studentId), 'afterCommit' => $afterCommit];
+}
+
+function people_student_invite(PDO $pdo, array $config, array $actor, array $data): array
+{
+    $rawIds = [];
+    if (isset($data['studentIds']) && is_array($data['studentIds'])) {
+        $rawIds = $data['studentIds'];
+    } elseif (isset($data['studentId'])) {
+        $rawIds = [$data['studentId']];
+    }
+    $ids = array_values(array_unique(array_filter(array_map('intval', $rawIds), static fn(int $id): bool => $id > 0)));
+    if ($ids === []) {
+        throw new ValidationException([['field' => 'studentIds', 'message' => 'Select at least one Student to invite.']]);
+    }
+    if (count($ids) > 500) {
+        throw new ValidationException([['field' => 'studentIds', 'message' => 'At most 500 Students can be invited at once.']]);
+    }
+    $mails = [];
+    $people = [];
+    foreach ($ids as $studentId) {
+        $mails[] = people_student_issue_invitation_in_tx($pdo, $config, $actor, $studentId);
+        $people[] = people_one_student($pdo, $studentId);
+    }
+    return [
+        'people' => $people,
+        'invited' => count($mails),
+        'afterCommit' => static function () use ($pdo, $config, $mails): array {
+            $sent = 0;
+            $failed = 0;
+            foreach ($mails as $mail) {
+                if (student_invitation_outbox_send($pdo, $config, $mail['emailId'], $mail['email'], $mail['subject'], $mail['body'])) {
+                    $sent++;
+                } else {
+                    $failed++;
+                }
+            }
+            return ['sent' => $sent, 'failed' => $failed, 'delivery' => $failed === 0 ? 'Sent' : ($sent === 0 ? 'Failed' : 'Partial')];
+        },
+    ];
+}
+
 function people_student_resend(PDO $pdo, array $config, array $actor, int $userId): array
 {
     $pdo->beginTransaction();
     $person = people_pending_fetch($pdo, $userId, true);
+    if ($person['related_cs_id'] === null) {
+        $stmt = $pdo->prepare(
+            "SELECT s.student_id, s.student_number,
+                    COALESCE(pi.name_prefix, s.name_prefix) AS canonical_name_prefix,
+                    COALESCE(pi.first_name, s.first_name) AS canonical_first_name,
+                    COALESCE(pi.middle_name, s.middle_name) AS canonical_middle_name,
+                    COALESCE(pi.last_name, s.last_name) AS canonical_last_name,
+                    COALESCE(pi.name_suffix, s.name_suffix) AS canonical_name_suffix,
+                    s.status AS student_status
+               FROM students s
+               LEFT JOIN person_identities pi ON pi.person_id = s.person_id
+              WHERE s.student_id = ?"
+        );
+        $stmt->execute([(int) $person['student_id']]);
+        $c = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$c || strtolower((string) $c['student_status']) !== 'active') {
+            throw new SuperadminConflict('student_not_active', 'Only an active Student can be invited.');
+        }
+        $issued = student_invitation_issue_token($pdo, $userId, (int) $person['student_id'], null, 'Replaced by a Superadmin resend');
+        $subject = 'DentiSYS Student Invitation';
+        $body = student_auth_activation_email($c, app_url($config, '/activate-student', ['token' => $issued['rawToken']]), (string) ($actor['display_name'] ?? ''));
+        $emailId = student_invitation_outbox_insert($pdo, (int) $actor['user_id'], (string) $person['login_email'], (string) $person['display_name'], $subject, $body, uuid_v4_string());
+        audit_record_action($pdo, $config, $actor, 'people', 'student_invitation_resent_by_dean', 'security_token', (string) $issued['tokenId'],
+            'Resent the Student invitation for ' . $person['display_name'] . '.', []);
+        $pdo->commit();
+        $sent = student_invitation_outbox_send($pdo, $config, $emailId, (string) $person['login_email'], $subject, $body);
+        return ['person' => people_one($pdo, $userId, 'student'), 'delivery' => $sent ? 'Sent' : 'Failed'];
+    }
     $stmt = $pdo->prepare("SELECT s.name_prefix, s.first_name, s.middle_name, s.last_name, s.name_suffix, s.status AS student_status,
             cs.cs_id, cs.cs_name, cs.course_title, cs.school_year, cs.status AS class_status, cs.archived_at, cs.archive_reason,
             fa.display_name AS faculty_name, e.status AS enrollment_status
@@ -777,8 +1243,8 @@ function people_filter_options(PDO $pdo): array
         $courses[(int) $r['course_id']] ??= ['id' => (int) $r['course_id'], 'courseCode' => $r['course_code'], 'name' => $r['name']];
         $classes[] = ['csId' => (int) $r['cs_id'], 'label' => $r['cs_name'], 'courseId' => (int) $r['course_id']];
     }
-    $levels = $pdo->query("SELECT DISTINCT s.year_level FROM students s JOIN user_accounts ua ON ua.user_id = s.student_account_user_id
-        WHERE ua.role IN ('student', 'secretary') AND s.year_level IS NOT NULL ORDER BY s.year_level")->fetchAll(PDO::FETCH_COLUMN);
+    $levels = $pdo->query("SELECT DISTINCT s.year_level FROM students s
+        WHERE (LOWER(s.status) = 'active' OR s.student_account_user_id IS NOT NULL) AND s.year_level IS NOT NULL ORDER BY s.year_level")->fetchAll(PDO::FETCH_COLUMN);
     return ['courses' => array_values($courses), 'classes' => $classes, 'yearLevels' => array_map('intval', $levels)];
 }
 
@@ -898,7 +1364,7 @@ function handle_admin_people(): void
             $q = trim((string) ($_GET['q'] ?? ''));
             $errors = [];
             if (!in_array($kind, ['faculty', 'student'], true)) $errors['kind'] = 'Kind must be faculty or student.';
-            if (!in_array($status, ['active', 'deactivated', 'invited', 'all'], true)) $errors['status'] = 'Status must be active, deactivated, invited or all.';
+            if (!in_array($status, ['active', 'deactivated', 'invited', 'not_invited', 'all'], true)) $errors['status'] = 'Status must be active, deactivated, invited, not_invited or all.';
             if (preg_match('/^[1-9]\d{0,5}$/', $page) !== 1) $errors['page'] = 'Page must be a positive whole number.';
             if (mb_strlen($q) > 100) $errors['q'] = 'Search must be 100 characters or fewer.';
             $filters = [];
@@ -961,14 +1427,20 @@ function handle_admin_people(): void
             'move-email' => people_move_email($pdo, $config, $actor, $body['data']),
             'name' => people_edit_name($pdo, $config, $actor, $body['data']),
             'transfer-dean' => people_transfer_dean($pdo, $config, $actor, $body['data']),
+            'students' => people_student_create($pdo, $config, $actor, $body['data']),
+            'update' => people_student_update($pdo, $config, $actor, $body['data']),
+            'invite' => people_student_invite($pdo, $config, $actor, $body['data']),
             default => null,
         };
         if ($result === null) { $pdo->rollBack(); safe_error_response('Not found.', 404); return; }
         $pdo->commit();
         $afterCommit = $result['afterCommit'] ?? null;
         unset($result['afterCommit']);
-        if ($afterCommit !== null) $afterCommit();
-        json_response(['status' => 'ok'] + $result);
+        if ($afterCommit !== null) {
+            $extra = $afterCommit();
+            if (is_array($extra)) $result = array_merge($result, $extra);
+        }
+        json_response(['status' => 'ok'] + $result, $name === 'students' ? 201 : 200);
     } catch (ValidationException $e) {
         if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
         validation_error_response($e->getErrors());

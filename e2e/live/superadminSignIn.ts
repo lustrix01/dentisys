@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { expect, type Page } from '@playwright/test';
+import { expect, request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test';
 
 // The dev-seeded Superadmin (database/seeds/generate_development_demo.py): password plus authenticator code (13.9).
 export const SUPERADMIN_EMAIL = process.env.E2E_SUPERADMIN_EMAIL ?? 'superadmin@bicol-u.edu.ph';
@@ -49,4 +49,40 @@ export async function signInSuperadmin(page: Page): Promise<void> {
   await page.locator('input[inputmode="numeric"]').fill(await nextCode());
   await page.getByRole('button', { name: 'Verify', exact: true }).click();
   await expect(page).toHaveURL('/superadmin/overview');
+}
+
+let cachedSuperadminToken: string | null = null;
+
+export async function superadminAuthHeaders(_request?: APIRequestContext): Promise<{ Authorization: string }> {
+  const baseURL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:15173';
+  const ctx = await playwrightRequest.newContext({ baseURL });
+  try {
+    if (cachedSuperadminToken) {
+      const probe = await ctx.get('/api/admin/overview', {
+        headers: { Authorization: `Bearer ${cachedSuperadminToken}` },
+      });
+      if (probe.ok()) {
+        return { Authorization: `Bearer ${cachedSuperadminToken}` };
+      }
+      cachedSuperadminToken = null;
+    }
+    const login = await ctx.post('/api/auth/login', {
+      data: { email: SUPERADMIN_EMAIL, password: SUPERADMIN_PASSWORD, sign_in_page: 'superadmin' },
+    });
+    let body = await login.json();
+    expect(login.ok(), JSON.stringify(body)).toBeTruthy();
+    if (body.two_factor_required) {
+      const verify = await ctx.post('/api/auth/mfa/verify', {
+        headers: { Authorization: `Bearer ${body.two_factor_challenge_token}` },
+        data: { code: await nextCode() },
+      });
+      body = await verify.json();
+      expect(verify.ok(), JSON.stringify(body)).toBeTruthy();
+    }
+    expect(body.access_token, 'Superadmin access token missing').toBeTruthy();
+    cachedSuperadminToken = String(body.access_token);
+    return { Authorization: `Bearer ${cachedSuperadminToken}` };
+  } finally {
+    await ctx.dispose();
+  }
 }

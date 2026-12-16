@@ -1,26 +1,19 @@
 import { formatSchoolYear } from '../utils/schoolYear';
-import { normalizeNameAffix } from '../utils/nameNormalization';
-import { normalizePhMobile } from '../utils/phMobile';
-import { filterPersonNameInput, preventInvalidPersonNameKey } from '../utils/personNameValidation';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Upload,
-  FileText,
   CheckCircle2,
-  AlertCircle,
-  X,
   Plus,
   RefreshCw,
   Trash2,
   Users,
   Search,
-  Check,
   AlertTriangle,
 } from 'lucide-react';
 import { Modal } from './Modal';
 import { OverlapConfirmModal, overlapsFrom, type BookingOverlap } from './OverlapConfirmModal';
 import { showFeedback } from './FeedbackCenter';
-import { validateBicolUEmail } from '../services/authService';
+import { NamesToggle, StudentName } from './NamePrivacyToggle';
 import {
   ParsedRosterStudent,
   parseCSVRoster,
@@ -44,10 +37,8 @@ import {
 } from '../utils/scheduleHelper';
 import {
   createFacultyClassApi,
-  createStudentApi,
   enrollStudentsInClassApi,
   getAvailableStudentsForClassApi,
-  getFacultyStudentsApi,
   FacultyClassItem,
   type AcademicTerm,
   type CourseCatalogItem,
@@ -96,8 +87,6 @@ const fileErrorNoteCls = 'rounded-xl border p-3 text-xs';
 const fileErrorRoseCls = `${fileErrorNoteCls} border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200`;
 const fileErrorAmberCls = `${fileErrorNoteCls} border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200`;
 
-const NAME_FIELDS: (keyof ParsedRosterStudent)[] = ['firstName', 'middleName', 'lastName', 'prefix', 'suffix'];
-
 export const RosterImportModal: React.FC<RosterImportModalProps> = ({
   isOpen,
   onClose,
@@ -132,16 +121,61 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
   const [classNotice, setClassNotice] = useState('');
   const [fileError, setFileError] = useState<{ message: string; detail?: string } | null>(null);
   const [positionalCsv, setPositionalCsv] = useState(false);
+  const [registeredStudents, setRegisteredStudents] = useState<Array<{ id: string; studentId: string; name: string; yearLevel: number | null }>>([]);
+  const [loadingRegistered, setLoadingRegistered] = useState(false);
   const meetingCounter = useRef(0);
   useEffect(() => () => { parseSequence.current++; }, []);
 
-  // Filter out historical classes
-  // Archived classes are view-only (CLS-003), so they cannot receive students.
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    setLoadingRegistered(true);
+    const csIdParam = selectedClassId > 0 ? selectedClassId : undefined;
+    getAvailableStudentsForClassApi(csIdParam)
+      .then(res => { if (active) setRegisteredStudents(res.students ?? []); })
+      .catch(() => { if (active) setRegisteredStudents([]); })
+      .finally(() => { if (active) setLoadingRegistered(false); });
+    return () => { active = false; };
+  }, [isOpen, selectedClassId]);
+
   const availableClasses = classes.filter(c => currentSchoolYear && c.schoolYear === currentSchoolYear && c.status.toLowerCase() === 'active' && !c.archiveReason);
   const targetClass = availableClasses.find(cls => cls.csId === selectedClassId);
   const headerDiffs = pdfInfo && targetClass ? compareRosterHeader(pdfInfo.header, targetClass) : [];
   const validatedStudents = validateRosterStudents(parsedStudents, runtime.allowed_email_domains);
-  const readyStudents = validatedStudents.filter(student => student.included && student.reviewed && student.status === 'valid');
+
+  const alreadyInTargetClass = useMemo(() => {
+    const set = new Set<string>();
+    if (selectedClassId > 0) {
+      for (const st of existingStudents) {
+        if ((st.classSections ?? []).some(sec => String(sec.classId) === String(selectedClassId))) {
+          set.add(st.studentId.trim().toLowerCase());
+        }
+      }
+    }
+    return set;
+  }, [existingStudents, selectedClassId]);
+
+  const registeredByNumber = useMemo(() => {
+    const map = new Map<string, { id: string; studentId: string; name: string; yearLevel: number | null }>();
+    for (const st of registeredStudents) {
+      map.set(st.studentId.trim().toLowerCase(), st);
+    }
+    return map;
+  }, [registeredStudents]);
+
+  const matchStateOf = (studentId: string): { kind: 'enrolled' | 'matched' | 'unregistered'; match?: { id: string; studentId: string; name: string; yearLevel: number | null } } => {
+    const key = studentId.trim().toLowerCase();
+    if (!key) return { kind: 'unregistered' };
+    if (alreadyInTargetClass.has(key)) return { kind: 'enrolled' };
+    const match = registeredByNumber.get(key);
+    if (match) return { kind: 'matched', match };
+    return { kind: 'unregistered' };
+  };
+
+  const readyStudents = validatedStudents.filter(student => {
+    const m = matchStateOf(student.studentId);
+    return student.included && student.reviewed && m.kind === 'matched';
+  });
 
   // "New class from this file": decisions come from the pure helpers.
   const isNewClass = selectedClassId === NEW_CLASS && Boolean(draft);
@@ -279,14 +313,8 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
     setParsedStudents(prev => prev.filter(s => s.tempKey !== tempKey));
   };
 
-  const handleUpdateStudentField = (tempKey: string, field: keyof ParsedRosterStudent, value: any) => {
-    setParsedStudents(prev => prev.map(s => {
-      if (s.tempKey !== tempKey) return s;
-      const updated = { ...s, [field]: value };
-      if (field === 'included') updated.reviewed = Boolean(value);
-      else if (NAME_FIELDS.includes(field) && (updated.requiresNameReview || updated.possibleCrossedOut)) { updated.reviewed = false; updated.included = false; }
-      return updated;
-    }));
+  const handleToggleInclude = (tempKey: string, checked: boolean) => {
+    setParsedStudents(prev => prev.map(s => s.tempKey === tempKey ? { ...s, included: checked, reviewed: checked } : s));
   };
 
   const [importOverlaps, setImportOverlaps] = useState<BookingOverlap[] | null>(null);
@@ -348,14 +376,8 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
       setPickedFromFile(false);
       setTargetReviewed(false);
     }
-    const auditBatchId = crypto.randomUUID(); // one id per import run
-    let successCount = 0;
-    let failCount = 0;
-    const errors: string[] = [];
-    const completedKeys = new Set<string>();
+    const auditBatchId = crypto.randomUUID();
     setImportErrors([]);
-
-    // Student numbers are external identifiers, never numeric database IDs.
     let available: Awaited<ReturnType<typeof getAvailableStudentsForClassApi>>['students'];
     try {
       available = (await getAvailableStudentsForClassApi(csId)).students;
@@ -369,69 +391,32 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
       return;
     }
 
-    for (let i = 0; i < validStudents.length; i++) {
-      const student = validStudents[i];
-      setImportProgress({
-        current: i + 1,
-        total: validStudents.length,
-        name: `${student.firstName} ${student.lastName} (${student.studentId})`,
-      });
+    const byNo = new Map(available.map(row => [row.studentId.trim().toLowerCase(), row]));
+    const studentIdsToEnroll: number[] = [];
+    const completedKeys = new Set<string>();
+    const errors: string[] = [];
 
-      try {
-        const number = student.studentId.trim().toLowerCase();
-        const existing = available.find(row => row.studentId.trim().toLowerCase() === number)
-          ?? existingStudents.find(row => row.studentId.trim().toLowerCase() === number);
-        if (existing) {
-          // The cached roster can resolve an ID, but only the server's
-          // idempotent enrollment mutation can confirm current membership.
-          await enrollStudentsInClassApi({ csId, studentIds: [Number(existing.id)] }, auditBatchId);
-          successCount++;
-          completedKeys.add(student.tempKey);
-          continue;
-        }
-        await createStudentApi({
-          studentId: student.studentId.trim(),
-          prefix: normalizeNameAffix(student.prefix ?? '', 'prefix') || undefined,
-          suffix: normalizeNameAffix(student.suffix ?? '', 'suffix') || undefined,
-          firstName: student.firstName,
-          middleName: student.middleName,
-          lastName: student.lastName,
-          email: student.email.trim().toLowerCase(),
-          contact: normalizePhMobile(student.contact ?? '') || undefined,
-          yearLevel: student.yearLevel ?? undefined,
-          sex: student.sex,
-          classId: String(csId),
-        }, auditBatchId);
-        successCount++;
+    for (const student of validStudents) {
+      const match = byNo.get(student.studentId.trim().toLowerCase());
+      if (match) {
+        studentIdsToEnroll.push(Number(match.id));
         completedKeys.add(student.tempKey);
-      } catch (createErr: any) {
-        // Resolve only the same student number after a race; a 409 may instead
-        // be an email/role conflict and must never enroll an unrelated record.
-        if (createErr.status === 409) {
-          try {
-            const refreshed = await getAvailableStudentsForClassApi(csId);
-            const number = student.studentId.trim().toLowerCase();
-            const existing = refreshed.students.find(row => row.studentId.trim().toLowerCase() === number)
-              ?? (await getFacultyStudentsApi()).find(row => row.studentId.trim().toLowerCase() === number);
-            if (existing) {
-              await enrollStudentsInClassApi({
-                csId,
-                studentIds: [Number(existing.id)],
-              }, auditBatchId);
-              successCount++;
-              completedKeys.add(student.tempKey);
-            } else {
-              failCount++;
-              errors.push(`${student.studentId}: ${createErr.message || 'Student identity conflict; review this row.'}`);
-            }
-          } catch (enrollErr: any) {
-            failCount++;
-            errors.push(`${student.studentId}: ${enrollErr.message || 'Enrollment failed'}`);
-          }
-        } else {
-          failCount++;
-          errors.push(`${student.studentId}: ${createErr.message || 'Creation failed'}`);
-        }
+      } else {
+        errors.push(`${student.studentId}: Not registered or already in class.`);
+      }
+    }
+
+    let successCount = 0;
+    let failCount = errors.length;
+    if (studentIdsToEnroll.length > 0) {
+      setImportProgress({ current: 1, total: studentIdsToEnroll.length, name: `Enrolling ${studentIdsToEnroll.length} student(s)` });
+      try {
+        await enrollStudentsInClassApi({ csId, studentIds: studentIdsToEnroll }, auditBatchId);
+        successCount = studentIdsToEnroll.length;
+      } catch (enrollErr: any) {
+        completedKeys.clear();
+        failCount += studentIdsToEnroll.length;
+        errors.push(enrollErr?.message || 'Enrollment failed.');
       }
     }
 
@@ -444,16 +429,16 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
       const message = `Class created. Students were not added: ${errors.slice(0, 2).join('; ')}. Try again.`;
       setClassNotice(message);
       showFeedback(message, 'error');
-      if (successCount > 0) { try { await onSuccess(); } catch { /* shown on the next refresh */ } }
+      if (successCount > 0) { try { await onSuccess(); } catch {} }
       return;
     }
     if (successCount > 0) {
-      if (createdLabel) showFeedback(`Class ${createdLabel} created and ${successCount} students added.`, 'success');
-      else showFeedback(`${successCount} student(s) enrolled or already enrolled. ${failCount} failed.`, failCount ? 'info' : 'success');
+      if (createdLabel) showFeedback(`Class ${createdLabel} created and ${successCount} students enrolled.`, 'success');
+      else showFeedback(`${successCount} student(s) enrolled.${failCount ? ` ${failCount} skipped.` : ''}`, failCount ? 'info' : 'success');
       try { await onSuccess(); } catch { setImportErrors(previous => [...previous, 'Records were saved, but refreshing the roster failed. Reload the page.']); return; }
       if (!failCount) onClose();
     } else {
-      showFeedback(`Failed to import students. ${errors.slice(0, 2).join('; ')}`, 'error');
+      showFeedback(`Failed to enroll students. ${errors.slice(0, 2).join('; ')}`, 'error');
     }
   };
 
@@ -468,20 +453,15 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
     );
   });
   const orderedPreview = sortRosterPreviewRows(filteredPreview);
-  // Bulk selection covers the rows on screen. Rows with errors, ambiguous name splits or possible cross-outs are never
-  // bulk-ticked: the Faculty ticks those one by one after checking the PDF (IMP-001).
   const filterActive = searchFilter.trim().length > 0;
-  const selectableStudents = filteredPreview.filter(student => student.status !== 'error' && !student.possibleCrossedOut && !student.requiresNameReview);
-  const tickable = validatedStudents.filter(student => student.status !== 'error' && !student.included);
-  const crossedOutLeft = tickable.filter(student => student.possibleCrossedOut).length;
-  const namesLeft = tickable.filter(student => student.requiresNameReview && !student.possibleCrossedOut).length;
-  const leftText = [namesLeft > 0 && `${namesLeft} ${namesLeft === 1 ? 'name' : 'names'} to check`, crossedOutLeft > 0 && `${crossedOutLeft} possible crossed-out ${crossedOutLeft === 1 ? 'row' : 'rows'}`].filter(Boolean).join(' and ');
+  const selectableStudents = filteredPreview.filter(student => matchStateOf(student.studentId).kind === 'matched' && !student.possibleCrossedOut);
+  const unregisteredCount = validatedStudents.filter(student => matchStateOf(student.studentId).kind === 'unregistered').length;
+  const alreadyEnrolledCount = validatedStudents.filter(student => matchStateOf(student.studentId).kind === 'enrolled').length;
   const allSelectableStudentsSelected = selectableStudents.length > 0 && selectableStudents.every(student => student.included);
-  // Why the main action is disabled, so a blocked button always says what to do next.
   const importDisabledReason = isImporting || isParsing ? ''
     : runtime.loading ? 'Wait for the page setup to finish loading.'
     : matchPrompt ? ''
-    : !isNewClass && !readyStudents.length && parsedStudents.length > 0 ? 'No students are ready to import yet. Correct the rows marked in red, or tick the rows you checked against the file.'
+    : !isNewClass && !readyStudents.length && parsedStudents.length > 0 ? 'Select at least one registered Student to enroll.'
     : !targetReviewed && parsedStudents.length > 0 ? 'Tick the review box above to enable importing.'
     : '';
   const handleSelectAllStudents = () => {
@@ -510,8 +490,8 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
         <fieldset disabled={isImporting} className="space-y-4 min-w-0 text-left">
         {file && (
           <div role="note" className="space-y-0.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left text-xs leading-5 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            <p>{pdfInfo?.official && <strong className="mr-1">Official class list.</strong>}{studentsOnly ? `Review the student rows before adding them to ${targetClass ? `${targetClass.courseCode} (${targetClass.block})` : 'this class'}.` : 'Review the class and student details before saving.'} Only selected fields are sent; the file stays in your browser. Send invitations separately.</p>
-            <p>Each row needs a student number, first and last name, and a valid @bicol-u.edu.ph email. Correct errors in the preview.</p>
+            <p>{pdfInfo?.official && <strong className="mr-1">Official class list.</strong>}{studentsOnly ? `Matched registered Students will be enrolled into ${targetClass ? `${targetClass.courseCode} (${targetClass.block})` : 'this class'}.` : 'Review the class details and matched registered Students before enrolling.'} Rows are read-only and matched by Student Number.</p>
+            <p>Students not yet registered in DentiSYS cannot be enrolled here. Ask the Superadmin to add missing Students first.</p>
           </div>
         )}
         {parsedStudents.length > 0 && !studentsOnly && isNewClass && !chooseExistingClass && (
@@ -547,7 +527,7 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
             </label>
             {pickedFromFile && <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Picked from the file. Change it if this is wrong.</p>}
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {isNewClass ? 'The class below is created, then the students are enrolled into it.' : 'Imported students will be registered in the institution and immediately enrolled into this class section.'}
+              {isNewClass ? 'The class below is created, then matched registered Students are enrolled into it.' : 'Matched registered Students will be enrolled into this class section.'}
             </p>
           </div>
         )}
@@ -721,45 +701,57 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
           </div>
         )}
 
-        {/* Step 3: Parsed Results Preview */}
         {!isParsing && parsedStudents.length > 0 && (
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Users className="w-4 h-4 text-emerald-600" />
                 <span className="font-semibold text-slate-800 dark:text-slate-100 text-sm">
                   Parsed Students ({parsedStudents.length})
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 text-xs font-bold">
-                  {readyStudents.length} Selected and ready
+                  {readyStudents.length} Ready to enroll
                 </span>
+                {alreadyEnrolledCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold">
+                    {alreadyEnrolledCount} Already in class
+                  </span>
+                )}
+                {unregisteredCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-semibold">
+                    {unregisteredCount} Not registered
+                  </span>
+                )}
               </div>
 
-              <button
-                type="button"
-                onClick={handleSelectAllStudents}
-                disabled={selectableStudents.length === 0}
-                aria-pressed={allSelectableStudentsSelected}
-                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/40"
-              >
-                {filterActive
-                  ? `${allSelectableStudentsSelected ? 'Clear' : 'Select'} the ${selectableStudents.length} shown`
-                  : allSelectableStudentsSelected ? 'Clear selection' : 'Select all students'}
-              </button>
-
-              <div className="relative w-full sm:w-52">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Filter preview..."
-                  value={searchFilter}
-                  onChange={(e) => setSearchFilter(e.target.value)}
-                  className="w-full pl-8 pr-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                <NamesToggle />
+                <button
+                  type="button"
+                  onClick={handleSelectAllStudents}
+                  disabled={selectableStudents.length === 0}
+                  aria-pressed={allSelectableStudentsSelected}
+                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/40"
+                >
+                  {filterActive
+                    ? `${allSelectableStudentsSelected ? 'Clear' : 'Select'} the ${selectableStudents.length} shown`
+                    : allSelectableStudentsSelected ? 'Clear selection' : 'Select all matched'}
+                </button>
+                <div className="relative w-full sm:w-48">
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Filter preview..."
+                    value={searchFilter}
+                    onChange={(e) => setSearchFilter(e.target.value)}
+                    className="w-full pl-8 pr-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
               </div>
             </div>
+            {loadingRegistered && <p role="status" className="text-xs text-slate-500 dark:text-slate-400">Matching Student Numbers against registered Students...</p>}
             {pdfInfo?.total != null && (pdfInfo.total === pdfInfo.read
-              ? <p role="status" className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">✓ {pdfInfo.read} of {pdfInfo.total} students read</p>
+              ? <p role="status" className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">{pdfInfo.read} of {pdfInfo.total} students read</p>
               : <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">The file lists {pdfInfo.total} students, but {pdfInfo.read} {pdfInfo.read === 1 ? 'was' : 'were'} read. Check the PDF before saving.</p>)}
             {headerDiffs.length > 0 && (
               <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
@@ -767,65 +759,61 @@ export const RosterImportModal: React.FC<RosterImportModalProps> = ({
                 <ul className="mt-1 list-disc space-y-0.5 pl-4">{headerDiffs.map(diff => <li key={diff}>{diff}</li>)}</ul>
               </div>
             )}
-            <p className="text-xs text-amber-700 dark:text-amber-300">Check student names and exclusions against the original file before importing. Names that could be split more than one way are flagged on their row. Red strike-throughs are flagged; other colors may not be detected.</p>
-            <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-300">{leftText && `Left for you to tick after checking the file: ${leftText}.`}</p>
             <div ref={previewListRef} role="table" aria-label="Student roster preview" className="max-h-96 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/30">
               <div role="rowgroup" className="divide-y divide-slate-200 dark:divide-slate-800">
-                {orderedPreview.map(st => (
-                  <div role="row" key={st.tempKey} className="grid grid-cols-2 gap-x-3 gap-y-2.5 bg-white p-4 transition-colors hover:bg-emerald-50/40 dark:bg-slate-900 dark:hover:bg-slate-800/50 sm:grid-cols-6 lg:grid-cols-12 lg:gap-x-4">
-                    <div role="cell" className="col-span-2 flex items-center gap-2 sm:col-span-1 lg:col-span-1">
-                      <input type="checkbox" aria-label={`Include student ${st.studentId}`} aria-describedby={st.possibleCrossedOut || st.validationMessage ? `roster-warn-${st.tempKey}` : undefined} checked={st.included} disabled={st.status === 'error'} onChange={event => handleUpdateStudentField(st.tempKey, 'included', event.target.checked)} />
-                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Include</span>
-                    </div>
-                    <label role="cell" className="col-span-2 block min-w-0 sm:col-span-2 lg:col-span-2">
-                      <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Student Number</span>
-                      <input type="text" minLength={3} maxLength={50} value={st.studentId} aria-label={`Student number row ${st.tempKey}`} onChange={event => handleUpdateStudentField(st.tempKey, 'studentId', event.target.value)} className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-sm font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" />
-                    </label>
-                    <div role="cell" className="col-span-2 min-w-0 sm:col-span-3 lg:col-span-8">
-                      <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Name</span>
-                      {st.originalName && <p className="mb-1 truncate text-xs text-slate-500" title={st.originalName}>Source: {st.originalName}</p>}
-                      <div className="grid min-w-0 grid-cols-2 gap-1.5">
-                        <input type="text" maxLength={100} value={st.firstName} placeholder="First name" aria-label={`First name for ${st.studentId}`} onChange={event => handleUpdateStudentField(st.tempKey, 'firstName', filterPersonNameInput('firstName', event.target.value, (event.nativeEvent as InputEvent).isComposing))} onCompositionEnd={event => handleUpdateStudentField(st.tempKey, 'firstName', filterPersonNameInput('firstName', event.currentTarget.value))} onKeyDown={event => preventInvalidPersonNameKey('firstName', event)} className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900" />
-                        <input type="text" maxLength={100} value={st.lastName} placeholder="Last name" aria-label={`Last name for ${st.studentId}`} onChange={event => handleUpdateStudentField(st.tempKey, 'lastName', filterPersonNameInput('lastName', event.target.value, (event.nativeEvent as InputEvent).isComposing))} onCompositionEnd={event => handleUpdateStudentField(st.tempKey, 'lastName', filterPersonNameInput('lastName', event.currentTarget.value))} onKeyDown={event => preventInvalidPersonNameKey('lastName', event)} className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900" />
-                        <input type="text" maxLength={100} value={st.middleName ?? ''} placeholder="Middle name" aria-label={`Middle name for ${st.studentId}`} onChange={event => handleUpdateStudentField(st.tempKey, 'middleName', filterPersonNameInput('middleName', event.target.value, (event.nativeEvent as InputEvent).isComposing))} onCompositionEnd={event => handleUpdateStudentField(st.tempKey, 'middleName', filterPersonNameInput('middleName', event.currentTarget.value))} className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900" />
-                        <input type="text" maxLength={50} value={st.prefix ?? ''} placeholder="Prefix" aria-label={`Prefix for ${st.studentId}`} onChange={event => handleUpdateStudentField(st.tempKey, 'prefix', filterPersonNameInput('prefix', event.target.value))} className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900" />
-                        <input type="text" maxLength={50} value={st.suffix ?? ''} placeholder="Suffix" aria-label={`Suffix for ${st.studentId}`} onChange={event => handleUpdateStudentField(st.tempKey, 'suffix', filterPersonNameInput('suffix', event.target.value))} className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900" />
+                {orderedPreview.map(st => {
+                  const state = matchStateOf(st.studentId);
+                  const selectable = state.kind === 'matched';
+                  const displayName = state.match?.name ?? `${st.lastName}, ${st.firstName}${st.middleName ? ` ${st.middleName}` : ''}`;
+                  return (
+                    <div role="row" key={st.tempKey} className={`flex flex-wrap items-center justify-between gap-3 p-3.5 transition-colors ${selectable ? 'bg-white hover:bg-emerald-50/40 dark:bg-slate-900 dark:hover:bg-slate-800/50' : 'bg-slate-50/80 dark:bg-slate-900/50 opacity-80'}`}>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <input
+                          type="checkbox"
+                          aria-label={`Include student ${st.studentId}`}
+                          checked={selectable && st.included}
+                          disabled={!selectable}
+                          onChange={event => handleToggleInclude(st.tempKey, event.target.checked)}
+                          className="h-4 w-4 rounded accent-clinical-600 shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">{st.studentId || '(no Student No.)'}</span>
+                            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                              <StudentName name={displayName} studentKey={st.studentId || st.tempKey} />
+                            </span>
+                            {(state.match?.yearLevel ?? st.yearLevel) ? (
+                              <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                                Year {state.match?.yearLevel ?? st.yearLevel}
+                              </span>
+                            ) : null}
+                          </div>
+                          {st.possibleCrossedOut && <p className="mt-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">Possible crossed-out row</p>}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {state.kind === 'matched' && (
+                          <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                            Registered - ready to enroll
+                          </span>
+                        )}
+                        {state.kind === 'enrolled' && (
+                          <span className="rounded-full bg-slate-200/70 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                            Already in class
+                          </span>
+                        )}
+                        {state.kind === 'unregistered' && (
+                          <span className="rounded-full bg-amber-50 dark:bg-amber-950/40 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                            Not registered - ask the Superadmin to add them
+                          </span>
+                        )}
+                        <button type="button" onClick={() => handleRemoveStudent(st.tempKey)} aria-label={`Remove student ${st.studentId} from preview`} className="rounded-lg p-1 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-500 dark:text-slate-400 dark:hover:bg-rose-950/40">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </div>
-                    <label role="cell" className="col-span-2 block min-w-0 sm:col-span-4 lg:col-span-6">
-                      <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Institutional Email *</span>
-                      <input type="text" maxLength={254} value={st.email} aria-label={`Email for ${st.studentId}`} aria-invalid={Boolean(st.email && !validateBicolUEmail(st.email, ['bicol-u.edu.ph']).isValid)} required onChange={event => handleUpdateStudentField(st.tempKey, 'email', event.target.value)} className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900" />
-                      {st.email && !validateBicolUEmail(st.email, ['bicol-u.edu.ph']).isValid && <span role="alert" className="mt-1 block text-[11px] font-medium text-rose-600 dark:text-rose-300">Use a valid @bicol-u.edu.ph email address.</span>}
-                    </label>
-                    <label role="cell" className="col-span-1 block min-w-0 sm:col-span-1 lg:col-span-2">
-                      <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Year Level</span>
-                      <input type="number" min="1" max="6" value={st.yearLevel !== null && Number.isFinite(st.yearLevel) ? st.yearLevel : ''} aria-label={`Year level for ${st.studentId}`} onChange={event => handleUpdateStudentField(st.tempKey, 'yearLevel', event.target.value === '' ? null : Number(event.target.value))} className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-center text-sm font-semibold dark:border-slate-700 dark:bg-slate-900" />
-                    </label>
-                    <div role="cell" className="col-span-2 min-w-0 sm:col-span-3 lg:col-span-4">
-                      <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Sex and Contact</span>
-                      <div className="grid min-w-0 grid-cols-2 gap-1.5">
-                        <select aria-label={`Sex for ${st.studentId}`} value={st.sex ?? ''} onChange={event => handleUpdateStudentField(st.tempKey, 'sex', event.target.value)} className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-                          <option value="">—</option>
-                          <option value="M">Male</option>
-                          <option value="F">Female</option>
-                        </select>
-                        <input type="text" aria-label={`Contact for ${st.studentId}`} placeholder="Contact" value={st.contact ?? ''} onChange={event => handleUpdateStudentField(st.tempKey, 'contact', event.target.value)} className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900" />
-                      </div>
-                    </div>
-                    <div role="cell" className="col-span-2 flex items-center justify-end sm:col-span-2 lg:col-span-1 lg:row-start-1 lg:col-start-12">
-                      <button type="button" onClick={() => handleRemoveStudent(st.tempKey)} aria-label={`Remove student ${st.studentId} from preview`} className="rounded-lg p-1 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-500 dark:text-slate-400 dark:hover:bg-rose-950/40">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                    {(st.sourcePage || st.possibleCrossedOut || st.validationMessage) && (
-                      <div role="cell" id={`roster-warn-${st.tempKey}`} className="col-span-2 space-y-0.5 border-t border-slate-100 pt-2 text-xs sm:col-span-6 lg:col-span-12">
-                        {st.sourcePage && <span className="mr-2 text-slate-500">Page {st.sourcePage}, row {st.sourceRow}</span>}
-                        {st.possibleCrossedOut && <span className="mr-2 font-semibold text-amber-700 dark:text-amber-300">Possible crossed-out row</span>}
-                        {st.validationMessage && <span role="status" className={st.status === 'error' ? 'text-rose-600' : 'text-amber-700 dark:text-amber-300'}>{st.validationMessage}</span>}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>

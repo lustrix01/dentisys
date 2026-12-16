@@ -68,7 +68,7 @@ function student_auth_credentials_response(array $credentials): void
 }
 
 /** Revokes the account's live student_activation tokens and issues a new 7-day one for the same Student and class. */
-function student_invitation_issue_token(PDO $pdo, int $accountId, int $studentId, int $classId, string $revokeReason): array
+function student_invitation_issue_token(PDO $pdo, int $accountId, int $studentId, ?int $classId, string $revokeReason): array
 {
     $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     $nowSql = $now->format('Y-m-d H:i:s.u');
@@ -85,7 +85,11 @@ function student_invitation_issue_token(PDO $pdo, int $accountId, int $studentId
     );
     $tokenStmt->bindValue(1, $accountId, PDO::PARAM_INT);
     $tokenStmt->bindValue(2, $studentId, PDO::PARAM_INT);
-    $tokenStmt->bindValue(3, $classId, PDO::PARAM_INT);
+    if ($classId === null) {
+        $tokenStmt->bindValue(3, null, PDO::PARAM_NULL);
+    } else {
+        $tokenStmt->bindValue(3, $classId, PDO::PARAM_INT);
+    }
     pdo_bind_binary($tokenStmt, 4, hash('sha256', $rawToken, true));
     $tokenStmt->bindValue(5, $nowSql, PDO::PARAM_STR);
     $tokenStmt->bindValue(6, $expiresSql, PDO::PARAM_STR);
@@ -376,33 +380,55 @@ function handle_student_invitation_get(): void
         }
         $pdo = create_pdo($config);
         $tokenRow = student_auth_activation_context($pdo, hash('sha256', $token, true));
-        if ($tokenRow === null || $tokenRow['related_cs_id'] === null
+        if ($tokenRow === null
             || $tokenRow['used_at'] !== null || $tokenRow['revoked_at'] !== null
             || new DateTimeImmutable((string) $tokenRow['expires_at'], new DateTimeZone('UTC')) <= new DateTimeImmutable('now', new DateTimeZone('UTC'))) {
             student_auth_error_response('Invalid or expired Student invitation.', 400);
             return;
         }
-        $stmt = $pdo->prepare(
-            "SELECT s.student_id, s.person_id, s.student_number,
-                    pi.name_prefix AS canonical_name_prefix,
-                    pi.first_name AS canonical_first_name,
-                    pi.middle_name AS canonical_middle_name,
-                    pi.last_name AS canonical_last_name,
-                    pi.name_suffix AS canonical_name_suffix,
-                    s.bu_email, ua.person_id AS account_person_id,
-                    ua.login_email, cs.cs_name
-               FROM students s
-               JOIN user_accounts ua ON ua.user_id = ?
-               JOIN person_identities pi ON pi.person_id = s.person_id
-               JOIN class_sections cs ON cs.cs_id = ?
-              WHERE s.student_id = ? AND s.student_account_user_id = ua.user_id
-                AND s.person_id = ua.person_id
-                AND s.user_id IS NULL AND ua.role = 'student' AND ua.status = 'Pending Activation'
-                AND lower(s.status) = 'active' AND lower(s.bu_email) = lower(ua.login_email)"
-        );
-        $stmt->execute([(int) $tokenRow['user_id'], (int) $tokenRow['related_cs_id'], (int) $tokenRow['related_student_id']]);
+        $relatedCsId = $tokenRow['related_cs_id'] !== null ? (int) $tokenRow['related_cs_id'] : null;
+        if ($relatedCsId !== null) {
+            $stmt = $pdo->prepare(
+                "SELECT s.student_id, s.person_id, s.student_number,
+                        pi.name_prefix AS canonical_name_prefix,
+                        pi.first_name AS canonical_first_name,
+                        pi.middle_name AS canonical_middle_name,
+                        pi.last_name AS canonical_last_name,
+                        pi.name_suffix AS canonical_name_suffix,
+                        s.bu_email, ua.person_id AS account_person_id,
+                        ua.login_email, cs.cs_name
+                   FROM students s
+                   JOIN user_accounts ua ON ua.user_id = ?
+                   JOIN person_identities pi ON pi.person_id = s.person_id
+                   JOIN class_sections cs ON cs.cs_id = ?
+                  WHERE s.student_id = ? AND s.student_account_user_id = ua.user_id
+                    AND s.person_id = ua.person_id
+                    AND s.user_id IS NULL AND ua.role = 'student' AND ua.status = 'Pending Activation'
+                    AND lower(s.status) = 'active' AND lower(s.bu_email) = lower(ua.login_email)"
+            );
+            $stmt->execute([(int) $tokenRow['user_id'], $relatedCsId, (int) $tokenRow['related_student_id']]);
+        } else {
+            $stmt = $pdo->prepare(
+                "SELECT s.student_id, s.person_id, s.student_number,
+                        pi.name_prefix AS canonical_name_prefix,
+                        pi.first_name AS canonical_first_name,
+                        pi.middle_name AS canonical_middle_name,
+                        pi.last_name AS canonical_last_name,
+                        pi.name_suffix AS canonical_name_suffix,
+                        s.bu_email, ua.person_id AS account_person_id,
+                        ua.login_email, NULL AS cs_name
+                   FROM students s
+                   JOIN user_accounts ua ON ua.user_id = ?
+                   JOIN person_identities pi ON pi.person_id = s.person_id
+                  WHERE s.student_id = ? AND s.student_account_user_id = ua.user_id
+                    AND s.person_id = ua.person_id
+                    AND s.user_id IS NULL AND ua.role = 'student' AND ua.status = 'Pending Activation'
+                    AND lower(s.status) = 'active' AND lower(s.bu_email) = lower(ua.login_email)"
+            );
+            $stmt->execute([(int) $tokenRow['user_id'], (int) $tokenRow['related_student_id']]);
+        }
         $student = $stmt->fetch(PDO::FETCH_ASSOC);
-        if ($student === false || !student_auth_active_class_enrollment($pdo, (int) $tokenRow['related_student_id'], (int) $tokenRow['related_cs_id'])) {
+        if ($student === false || ($relatedCsId !== null && !student_auth_active_class_enrollment($pdo, (int) $tokenRow['related_student_id'], $relatedCsId))) {
             student_auth_error_response('Invalid or expired Student invitation.', 400);
             return;
         }
@@ -423,7 +449,7 @@ function handle_student_invitation_get(): void
                 'suffix' => $student['canonical_name_suffix'],
                 'studentNumber' => (string) $student['student_number'],
                 'email' => (string) $student['login_email'],
-                'className' => (string) $student['cs_name'],
+                'className' => $relatedCsId !== null ? (string) $student['cs_name'] : null,
                 'expiresAt' => (string) $tokenRow['expires_at'],
             ],
         ], 200);
@@ -480,12 +506,13 @@ function handle_student_activate(): void
         $tokenDigest = hash('sha256', $token, true);
         $pdo = create_pdo($config);
         $contextRow = student_auth_activation_context($pdo, $tokenDigest);
-        if ($contextRow === null || $contextRow['related_cs_id'] === null
+        if ($contextRow === null
             || $contextRow['used_at'] !== null || $contextRow['revoked_at'] !== null
             || new DateTimeImmutable((string) $contextRow['expires_at'], new DateTimeZone('UTC')) <= new DateTimeImmutable('now', new DateTimeZone('UTC'))) {
             student_auth_error_response('Invalid or expired activation token.', 400);
             return;
         }
+        $relatedCsId = $contextRow['related_cs_id'] !== null ? (int) $contextRow['related_cs_id'] : null;
 
         $identityStmt = $pdo->prepare(
             "SELECT ua.login_email, ua.person_id AS account_person_id,
@@ -500,7 +527,7 @@ function handle_student_activate(): void
         $identityStmt->execute([(int) $contextRow['user_id'], (int) $contextRow['related_student_id']]);
         $invitedEmail = $identityStmt->fetchColumn();
         if (!is_string($invitedEmail)
-            || !student_auth_active_class_enrollment($pdo, (int) $contextRow['related_student_id'], (int) $contextRow['related_cs_id'])) {
+            || ($relatedCsId !== null && !student_auth_active_class_enrollment($pdo, (int) $contextRow['related_student_id'], $relatedCsId))) {
             student_auth_error_response('Invalid or expired activation token.', 400);
             return;
         }
@@ -520,9 +547,11 @@ function handle_student_activate(): void
             $studentStmt->execute([(int) $contextRow['related_student_id']]);
             $student = $studentStmt->fetch(PDO::FETCH_ASSOC);
 
-            $hasEnrollment = $student !== false
-                ? student_auth_active_class_enrollment($pdo, (int) $student['student_id'], (int) $contextRow['related_cs_id'], true)
-                : false;
+            $hasEnrollment = $relatedCsId === null
+                ? true
+                : ($student !== false
+                    ? student_auth_active_class_enrollment($pdo, (int) $student['student_id'], $relatedCsId, true)
+                    : false);
 
             $accountStmt = $pdo->prepare(
                 "SELECT ua.user_id, ua.person_id, ua.login_email, ua.role,
@@ -561,7 +590,9 @@ function handle_student_activate(): void
                 && $lockedToken !== false
                 && (int) $lockedToken['user_id'] === (int) $account['user_id']
                 && (int) $lockedToken['related_student_id'] === (int) $student['student_id']
-                && (int) $lockedToken['related_cs_id'] === (int) $contextRow['related_cs_id']
+                && ($relatedCsId === null
+                    ? $lockedToken['related_cs_id'] === null
+                    : ($lockedToken['related_cs_id'] !== null && (int) $lockedToken['related_cs_id'] === $relatedCsId))
                 && $lockedToken['used_at'] === null
                 && $lockedToken['revoked_at'] === null
                 && new DateTimeImmutable((string) $lockedToken['expires_at'], new DateTimeZone('UTC')) > new DateTimeImmutable('now', new DateTimeZone('UTC'))

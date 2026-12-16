@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { superadminAuthHeaders } from './superadminSignIn';
 import { showStudentNames } from './showStudentNames';
 
 // Live check for grade submission, 13.8 (docs/contracts/grade-submission.md): submit, view-only, withdraw.
@@ -79,12 +80,19 @@ test('Faculty submit a class, see it view-only, and withdraw it', async ({ page 
   const categories = [...(config.configuration?.midtermCategories ?? [])];
   expect(categories.length, JSON.stringify(config).slice(0, 400)).toBeGreaterThan(0);
 
+  const superHeaders = await superadminAuthHeaders(page.request);
   const makeStudent = async (number: string, lastName: string) => {
-    const body = await json(await page.request.post('/api/faculty/students', {
-      headers,
-      data: { studentNumber: number, firstName: 'Live', lastName, email: `live.gs.${number.toLowerCase()}@bicol-u.edu.ph`, yearLevel: 1, classId: csId },
+    const body = await json(await page.request.post('/api/admin/people/students', {
+      headers: superHeaders,
+      data: { studentNumber: number, firstName: 'Live', lastName, email: `live.gs.${number.toLowerCase()}@bicol-u.edu.ph`, yearLevel: 1, sendInvitation: false },
     }));
-    return String(body.student.id);
+    const studentId = Number(body.person.studentId);
+    const enrolled = await page.request.post('/api/faculty/classes/enroll', {
+      headers,
+      data: { csId: Number(csId), studentIds: [studentId] },
+    });
+    expect(enrolled.ok(), await enrolled.text()).toBeTruthy();
+    return String(studentId);
   };
   const scoredId = await makeStudent(`GS-${suffix}-1`, 'Scored');
   await makeStudent(`GS-${suffix}-2`, 'Unscored');
@@ -211,12 +219,19 @@ test('Faculty publish Midterm advisory, update after score edits, and submit wit
   expect(midtermCategories.length, JSON.stringify(config).slice(0, 400)).toBeGreaterThan(0);
   expect(finalCategories.length, JSON.stringify(config).slice(0, 400)).toBeGreaterThan(0);
 
+  const superHeaders2 = await superadminAuthHeaders(page.request);
   const makeStudent = async (number: string, lastName: string) => {
-    const body = await json(await page.request.post('/api/faculty/students', {
-      headers,
-      data: { studentNumber: number, firstName: 'Live', lastName, email: `live.grg.${number.toLowerCase()}@bicol-u.edu.ph`, yearLevel: 1, classId: csId },
+    const body = await json(await page.request.post('/api/admin/people/students', {
+      headers: superHeaders2,
+      data: { studentNumber: number, firstName: 'Live', lastName, email: `live.grg.${number.toLowerCase()}@bicol-u.edu.ph`, yearLevel: 1, sendInvitation: false },
     }));
-    return String(body.student.id);
+    const studentId = Number(body.person.studentId);
+    const enrolled = await page.request.post('/api/faculty/classes/enroll', {
+      headers,
+      data: { csId: Number(csId), studentIds: [studentId] },
+    });
+    expect(enrolled.ok(), await enrolled.text()).toBeTruthy();
+    return String(studentId);
   };
   const atRiskId = await makeStudent(`GRG-${suffix}-1`, 'AtRisk');
   const clearId = await makeStudent(`GRG-${suffix}-2`, 'Clear');

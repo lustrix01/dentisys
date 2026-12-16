@@ -201,12 +201,32 @@ function student_auth_activation_email(array $student, string $link, string $fac
     $className = trim((string) ($student['cs_name'] ?? ''));
     $courseTitle = trim((string) ($student['course_title'] ?? ''));
     if ($courseTitle !== '' && strcasecmp($courseTitle, $className) !== 0) {
-        $className = $className !== '' ? "{$className} — {$courseTitle}" : $courseTitle;
+        $className = $className !== '' ? "{$className} - {$courseTitle}" : $courseTitle;
+    }
+    if ($className === '') {
+        $studentName = student_auth_student_display_name($student);
+        $sender = trim($facultyName) !== '' ? trim($facultyName) : 'College Administration';
+        return email_render([
+            'preheader' => 'Activate your DentiSYS Student account',
+            'greeting' => "Hello {$studentName},",
+            'intro' => [email_strong($sender) . ' invited you to activate your DentiSYS Student account.'],
+            'details' => [
+                'title' => 'Account Activation Details',
+                'rows' => [
+                    ['Student Number', (string) ($student['student_number'] ?? '')],
+                    ['Invited by', $sender],
+                ],
+            ],
+            'action_text' => 'Accept the invitation to set your password and sign in to DentiSYS.',
+            'button' => ['label' => 'Accept invitation', 'url' => $link],
+            'notice' => 'This link expires in <strong>7 days</strong>. If you were not expecting this invitation, contact the College Administration.',
+            'signature' => ['name' => $sender, 'lines' => ['Bicol University College of Dental Medicine']],
+        ]);
     }
     return email_student_invitation_html(
         student_auth_student_display_name($student),
         trim($facultyName),
-        $className !== '' ? $className : 'your class',
+        $className,
         trim((string) ($student['school_year'] ?? '')),
         $link
     );

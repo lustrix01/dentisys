@@ -479,7 +479,7 @@ export interface StudentInvitation {
   studentName: string;
   studentNumber: string;
   email: string;
-  className: string;
+  className: string | null;
   expiresAt: string;
 }
 
@@ -1063,46 +1063,6 @@ export function getFacultyStudentsApi(): Promise<Array<{
   }>;
 }>> {
   return request('GET', '/faculty/students');
-}
-
-export function createStudentApi(data: {
-  studentId: string;
-  prefix?: string;
-  suffix?: string;
-  firstName: string;
-  middleName?: string;
-  lastName: string;
-  email?: string;
-  contact?: string;
-  sex?: string;
-  yearLevel?: number;
-  status?: string;
-  admissionDate?: string;
-  birthdate?: string;
-  classId?: string;
-}, auditBatchId?: string): Promise<{
-  status: string;
-  message: string;
-  student: any;
-}> {
-  return request('POST', '/faculty/students', data, undefined, 15000, undefined, false, auditBatchId);
-}
-
-export function updateFacultyStudentApi(studentId: string | number, data: {
-  prefix?: string;
-  suffix?: string;
-  firstName?: string;
-  middleName?: string;
-  lastName?: string;
-  email?: string;
-  contact?: string;
-  sex?: string;
-  yearLevel?: number;
-  status?: string;
-  admissionDate?: string;
-  birthdate?: string;
-}): Promise<{ status: string; student: any }> {
-  return request('PUT', `/faculty/students/${encodeURIComponent(String(studentId))}`, data);
 }
 
 export function updateFacialEnrollmentApi(studentId: string, enrolled: boolean): Promise<{ status: string; message: string }> {
@@ -2003,18 +1963,24 @@ export function updateFacultyClassApi(data: {
   return request('POST', '/faculty/classes/update', data);
 }
 
-export function getAvailableStudentsForClassApi(csId: number): Promise<{
+export function getAvailableStudentsForClassApi(csId?: number): Promise<{
   status: string;
   students: Array<{
     id: string;
     studentId: string;
     name: string;
+    prefix?: string | null;
+    firstName?: string | null;
+    middleName?: string | null;
+    lastName?: string | null;
+    suffix?: string | null;
     email: string;
-    yearLevel: number;
+    yearLevel: number | null;
     status: string;
   }>;
 }> {
-  return request('GET', `/faculty/classes/available-students?csId=${csId}`);
+  const query = csId && csId > 0 ? `?csId=${csId}` : '';
+  return request('GET', `/faculty/classes/available-students${query}`);
 }
 
 export function enrollStudentsInClassApi(data: {
@@ -2869,10 +2835,10 @@ export function restoreCourseApi(id: number): Promise<{ course: CatalogCourse }>
 }
 export type PersonClass = { csId: number; label: string; schoolYear: string; current: boolean };
 export type AdminPerson = {
-  userId: number; name: string; email: string; kind: 'faculty' | 'student'; status: 'active' | 'deactivated' | 'invited'; isDean?: boolean;
+  userId: number | null; name: string; email: string; kind: 'faculty' | 'student'; status: 'active' | 'deactivated' | 'invited' | 'not_invited'; isDean?: boolean;
   invitation?: { sentAt: string | null; expiresAt: string | null; expired: boolean }; faceEnrolled?: boolean; studentId?: number;
   disabledAt: string | null; twoFactor: boolean; lastActivityAt: string | null;
-  classes?: PersonClass[]; studentNo?: string; enrolledClasses?: PersonClass[];
+  classes?: PersonClass[]; studentNo?: string; yearLevel?: number | null; enrolledClasses?: PersonClass[];
   nameParts?: { prefix: string | null; firstName: string | null; middleName: string | null; lastName: string | null; suffix: string | null };
 };
 // Filters run on the server so the total and every page agree. classes is Faculty-only; secretary and face are Student-only.
@@ -2885,7 +2851,7 @@ export function transferDeanApi(toUserId: number, oldDean: 'faculty' | 'deactiva
   return request('POST', '/admin/people/transfer-dean', { toUserId, oldDean, reason });
 }
 
-export function getAdminPeopleApi(params: { kind: 'faculty' | 'student'; status?: 'active' | 'deactivated' | 'invited' | 'all'; q?: string; page?: number } & AdminPeopleFilters): Promise<{ status: string; people: AdminPerson[]; total: number; page: number; pageSize: number }> {
+export function getAdminPeopleApi(params: { kind: 'faculty' | 'student'; status?: 'active' | 'deactivated' | 'invited' | 'not_invited' | 'all'; q?: string; page?: number } & AdminPeopleFilters): Promise<{ status: string; people: AdminPerson[]; total: number; page: number; pageSize: number }> {
   const search = new URLSearchParams({ kind: params.kind, status: params.status ?? 'all', page: String(params.page ?? 1) });
   if (params.q) search.set('q', params.q);
   for (const key of ['twoFactor', 'activity', 'classes', 'face'] as const) if (params[key]) search.set(key, params[key] as string);
@@ -3025,6 +2991,39 @@ export function resendInvitationApi(userId: number): Promise<{ person: AdminPers
 }
 export function revokeInvitationApi(userId: number): Promise<{ person: null }> {
   return request('POST', '/admin/people/invitation/revoke', { userId });
+}
+export function createAdminStudentApi(data: {
+  studentNumber: string;
+  prefix?: string;
+  firstName: string;
+  middleName?: string;
+  lastName: string;
+  suffix?: string;
+  email: string;
+  yearLevel: number;
+  contact?: string;
+  sex?: string;
+  sendInvitation?: boolean;
+}, auditBatchId?: string): Promise<{ status: string; person: AdminPerson; delivery?: 'Sent' | 'Failed' }> {
+  return request('POST', '/admin/people/students', data, undefined, 15000, undefined, false, auditBatchId);
+}
+export function updateAdminStudentApi(data: {
+  studentId: number;
+  studentNumber?: string;
+  prefix?: string;
+  firstName?: string;
+  middleName?: string;
+  lastName?: string;
+  suffix?: string;
+  email?: string;
+  yearLevel?: number;
+  reason?: string;
+  resendInvitation?: boolean;
+}): Promise<{ status: string; person: AdminPerson; delivery?: 'Sent' | 'Failed' }> {
+  return request('POST', '/admin/people/students/update', data);
+}
+export function inviteAdminStudentsApi(studentIds: number[]): Promise<{ status: string; people: AdminPerson[]; invited: number; sent: number; failed: number; delivery: 'Sent' | 'Failed' | 'Partial' }> {
+  return request('POST', '/admin/people/students/invite', { studentIds });
 }
 
 export function getRoomsApi(): Promise<{ status: string; rooms: RoomOption[] }> {

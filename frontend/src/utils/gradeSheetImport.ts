@@ -41,10 +41,11 @@ export interface SheetItem {
 }
 
 export interface SheetStudentRow {
-  rowNo: number; // 1-based row in the sheet
+  rowNo: number;
   no: string;
+  studentNo?: string;
   name: string;
-  cells: Record<string, CellRead>; // by item key, used items only
+  cells: Record<string, CellRead>;
 }
 
 export interface SheetCategoryWeight { period: Period; name: string; weight: number | null } // weight in percent
@@ -192,10 +193,149 @@ export function parseSheet(name: string, rows: Cell[][], index: number): ParsedS
   };
 }
 
-/** Every sheet that has a score table, in workbook order. */
+export function parseComprehensiveGradeSheet(name: string, rows: Cell[][], startIndex: number): ParsedSheet[] | null {
+  const row = (n: number): Cell[] => rows[n - 1] ?? [];
+  const r6 = row(6);
+  const r7 = row(7);
+  const r8 = row(8);
+  const r9 = row(9);
+  const r10 = row(10);
+  if (!/^student\s*no\.?$/i.test(text(r6[0])) || !/^full\s*name$/i.test(text(r6[1]))) return null;
+  const maxCol = Math.max(r6.length, r7.length, r8.length, r9.length, r10.length);
+  let hasScoreTriplet = false;
+  for (let c = 2; c < maxCol; c++) {
+    if (/^score$/i.test(text(r10[c])) && text(r10[c + 1]) === '%' && /^transmuted$/i.test(text(r10[c + 2]))) {
+      hasScoreTriplet = true;
+      break;
+    }
+  }
+  if (!hasScoreTriplet) return null;
+
+  const rawTitle = row(4).map(text).find(Boolean) ?? '';
+  const courseTitle = rawTitle.replace(/\s*[\u00B7|\u2022-]\s*comprehensive\s+grade\s+sheet$/i, '').trim();
+  const termText = row(5).map(text).find(Boolean) ?? '';
+  const semester = parseSemester(termText);
+  const schoolYear = parseSchoolYear(termText);
+
+  let curPeriod: Period | null = null;
+  let curComp: Component | null = null;
+  let curCat: { name: string; weight: number | null } | null = null;
+
+  const byComp = new Map<Component, { items: SheetItem[]; categories: SheetCategoryWeight[]; periods: Period[]; seenCats: Set<string> }>();
+  const ensureComp = (comp: Component) => {
+    let bucket = byComp.get(comp);
+    if (!bucket) {
+      bucket = { items: [], categories: [], periods: [], seenCats: new Set() };
+      byComp.set(comp, bucket);
+    }
+    return bucket;
+  };
+
+  for (let c = 2; c < maxCol; c++) {
+    const pText = text(r6[c]);
+    if (pText) {
+      if (/^midterm$/i.test(pText)) {
+        curPeriod = 'Midterm';
+        curComp = null;
+        curCat = null;
+      } else if (/^finals?$/i.test(pText)) {
+        curPeriod = 'Final';
+        curComp = null;
+        curCat = null;
+      } else {
+        curPeriod = null;
+        curComp = null;
+        curCat = null;
+      }
+    }
+    const cText = text(r7[c]);
+    if (cText) {
+      if (/^lec/i.test(cText)) {
+        curComp = 'Lecture';
+        curCat = null;
+      } else if (/^lab/i.test(cText)) {
+        curComp = 'Laboratory';
+        curCat = null;
+      } else {
+        curComp = null;
+        curCat = null;
+      }
+    }
+    const catText = text(r8[c]);
+    if (catText && curPeriod && curComp) {
+      const m = catText.match(/^(.*?)\s*\(\s*(\d+(?:\.\d+)?)\s*%\s*\)$/);
+      curCat = m ? { name: m[1].trim(), weight: Number(m[2]) } : { name: catText, weight: null };
+      const bucket = ensureComp(curComp);
+      const catIdKey = `${curPeriod}|${curCat.name.toLowerCase()}`;
+      if (!bucket.seenCats.has(catIdKey)) {
+        bucket.seenCats.add(catIdKey);
+        bucket.categories.push({ period: curPeriod, name: curCat.name, weight: curCat.weight });
+      }
+    }
+    if (!curPeriod || !curComp || !curCat) continue;
+    if (!/^score$/i.test(text(r10[c]))) continue;
+    const assessText = text(r9[c]);
+    const am = assessText.match(/^(.*?)\s*\(\s*max\s+(\d+(?:\.\d+)?)\s*\)$/i);
+    if (!am) continue;
+    const bucket = ensureComp(curComp);
+    if (!bucket.periods.includes(curPeriod)) bucket.periods.push(curPeriod);
+    const maxScore = Number(am[2]);
+    const sheetIndex = startIndex + Array.from(byComp.keys()).indexOf(curComp);
+    bucket.items.push({
+      key: `${sheetIndex}:${curPeriod}:${c}`,
+      sheetIndex,
+      period: curPeriod,
+      col: c,
+      title: am[1].trim(),
+      kind: 'points',
+      maxScore,
+      categoryName: curCat.name,
+    });
+  }
+
+  const components = Array.from(byComp.entries()).filter(([, b]) => b.items.length > 0);
+  if (components.length === 0) return null;
+
+  return components.map(([comp, bucket], offset) => {
+    const sheetIndex = startIndex + offset;
+    const items = bucket.items.map(it => ({ ...it, sheetIndex, key: `${sheetIndex}:${it.period}:${it.col}` }));
+    const used = items.filter(isUsed);
+    const students: SheetStudentRow[] = [];
+    for (let r = 11; r <= rows.length; r++) {
+      const cells = row(r);
+      const studentNo = cells[0] === null || cells[0] === undefined ? '' : String(cells[0]).trim();
+      const nm = text(cells[1]);
+      if (!studentNo && !nm) break;
+      const read: Record<string, CellRead> = {};
+      for (const it of used) read[it.key] = readCell(cells[it.col]);
+      students.push({ rowNo: r, no: String(r - 10), studentNo, name: nm, cells: read });
+    }
+    return {
+      index: sheetIndex,
+      name: components.length > 1 ? `${name} (${comp})` : name,
+      component: comp,
+      courseTitle,
+      semester,
+      schoolYear,
+      categories: bucket.categories,
+      items,
+      periods: bucket.periods,
+      rows: students,
+    };
+  });
+}
+
 export function parseWorkbook(sheets: Array<{ sheet: string; data: Cell[][] }>): ParsedSheet[] {
   const out: ParsedSheet[] = [];
-  sheets.forEach(s => { const p = parseSheet(s.sheet, s.data, out.length); if (p) out.push(p); });
+  for (const s of sheets) {
+    const comprehensive = parseComprehensiveGradeSheet(s.sheet, s.data, out.length);
+    if (comprehensive) {
+      out.push(...comprehensive);
+      continue;
+    }
+    const p = parseSheet(s.sheet, s.data, out.length);
+    if (p) out.push(p);
+  }
   return out;
 }
 
@@ -206,7 +346,7 @@ const words = (s: string): string[] =>
 const initials = (w: string[]) => w.map(x => x[0]);
 const uniq = <T,>(a: T[]) => [...new Set(a)];
 
-export interface RosterStudent { id: string; name: string; firstName?: string; middleName?: string | null; lastName?: string }
+export interface RosterStudent { id: string; studentNo?: string; name: string; firstName?: string; middleName?: string | null; lastName?: string }
 
 /** All spellings of one student that count as the same name (comma form and space form). */
 function studentKeys(s: RosterStudent): string[] {
@@ -255,9 +395,10 @@ export function matchStudentName(raw: string, index: Map<string, string[]>): str
   return raw.trim() ? index.get(sheetNameKey(raw)) ?? [] : [];
 }
 
-/** Same name text on both sheets shares one decision (G16). */
 export const studentDecisionKey = (row: SheetStudentRow, sheetIndex: number) =>
-  row.name.trim() ? `n:${words(row.name).join(' ')}` : `r:${sheetIndex}:${row.rowNo}`;
+  row.studentNo?.trim()
+    ? `id:${row.studentNo.trim().toLowerCase()}`
+    : row.name.trim() ? `n:${words(row.name).join(' ')}` : `r:${sheetIndex}:${row.rowNo}`;
 
 // ---------- header and weight checks (G4, G9) ----------
 
@@ -372,6 +513,11 @@ export function buildPreview(allSheets: ParsedSheet[], ctx: ImportContext, dec: 
   const skippedSheets = ctx.lectureOnly ? allSheets.filter(s => s.component === 'Laboratory') : [];
   const sheets = ctx.lectureOnly ? allSheets.filter(s => s.component !== 'Laboratory') : allSheets;
   const index = buildNameIndex(ctx.students);
+  const byStudentNo = new Map<string, string>();
+  for (const s of ctx.students) {
+    const no = s.studentNo?.trim().toLowerCase();
+    if (no) byStudentNo.set(no, s.id);
+  }
   const byId = new Map(ctx.assessments.map(a => [a.id, a]));
   const savedCount = new Map<string, number>();
   const savedMax = new Map<string, number>();
@@ -438,7 +584,9 @@ export function buildPreview(allSheets: ParsedSheet[], ctx: ImportContext, dec: 
     // Students
     const itemByKey = new Map(itemViews.map(v => [v.item.key, v]));
     const rowViews: RowView[] = s.rows.map(r => {
-      const candidates = matchStudentName(r.name, index);
+      const noKey = r.studentNo?.trim().toLowerCase() ?? '';
+      const matchedByNo = noKey ? byStudentNo.get(noKey) : undefined;
+      const candidates = matchedByNo ? [matchedByNo] : matchStudentName(r.name, index);
       const decisionKey = studentDecisionKey(r, s.index);
       const hasScores = Object.entries(r.cells).some(([k, c]) => itemByKey.has(k) && c.kind !== 'blank');
       const pick = dec.pick[decisionKey];

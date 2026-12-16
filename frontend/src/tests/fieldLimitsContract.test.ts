@@ -22,15 +22,12 @@ test('assessment title is limited to 255 characters', () => {
 });
 
 test('Add Student: Student Number 3-50 characters, server errors under the fields', () => {
-  const src = read('pages/faculty/ClassesAndRosters.tsx');
-  assert.match(src, /id="add-student-id"[\s\S]{0,300}?minLength=\{3\}\s+maxLength=\{50\}/);
-  assert.match(src, /serverFieldError\(addStudentFieldErrors, 'studentId'/);
-  assert.match(src, /setAddStudentFieldErrors\(apiFieldErrors\(err\)\)/);
-  for (const key of ['firstName', 'middleName', 'lastName', 'email', 'yearLevel']) {
-    assert.ok(src.includes(`serverFieldError(addStudentFieldErrors, '${key}'`));
-    assert.ok(src.includes(`serverFieldError(editStudentFieldErrors, '${key}'`));
-  }
-  assert.match(src, /setEditStudentFieldErrors\(apiFieldErrors\(error\)\)/);
+  const src = read('pages/admin/PeopleAndAccounts.tsx');
+  assert.match(src, /minLength=\{3\}\s+maxLength=\{50\}[\s\S]{0,120}?value=\{studentNumberInput\}/);
+  assert.match(src, /fieldErrors\.studentNumber/);
+  assert.match(src, /setFieldErrors\(/);
+  const classes = read('pages/faculty/ClassesAndRosters.tsx');
+  assert.doesNotMatch(classes, /createStudentApi|updateFacultyStudentApi/);
 });
 
 test('Create Class: course code and section/block stop at 50 characters', () => {
@@ -106,14 +103,18 @@ test('Form inputs carry the server limits: auth, faculty invitation, roster impo
     /maxLength=\{255\} value=\{draft\.title\}/,
     /maxLength=\{50\} value=\{draft\.section\}/,
     /maxLength=\{100\} value=\{meeting\.room\}/,
-    /minLength=\{3\} maxLength=\{50\} value=\{st\.studentId\}/,
+  ]) assert.match(roster, pattern);
+  assert.doesNotMatch(roster, /createStudentApi/);
+  const adminImport = read('components/AdminStudentImportModal.tsx');
+  for (const pattern of [
+    /minLength=\{3\}\s+maxLength=\{50\}[\s\S]{0,80}?value=\{st\.studentId\}/,
     /maxLength=\{100\} value=\{st\.firstName\}/,
     /maxLength=\{100\} value=\{st\.lastName\}/,
     /maxLength=\{100\} value=\{st\.middleName/,
     /maxLength=\{50\} value=\{st\.prefix/,
     /maxLength=\{50\} value=\{st\.suffix/,
     /maxLength=\{254\} value=\{st\.email\}/,
-  ]) assert.match(roster, pattern);
+  ]) assert.match(adminImport, pattern);
   const classes = read('pages/faculty/ClassesAndRosters.tsx');
   assert.match(classes, /list="course-catalog-codes-edit" maxLength=\{50\}/);
   assert.match(classes, /maxLength=\{50\} value=\{editBlock\}/);

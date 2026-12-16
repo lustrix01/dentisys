@@ -48,8 +48,8 @@ $assert(
     'people_list() builds middle-name sort expression from pi.middle_name'
 );
 $assert(
-    str_contains($peopleList, 'default => "{$lastNameExpr} {$dir}, {$firstNameExpr} {$dir}, {$middleNameExpr} {$dir}, ua.user_id {$dir}"'),
-    'people_list() default name sort orders by lastName, firstName, middleName, user_id'
+    str_contains($peopleList, 'default => "{$lastNameExpr} {$dir}, {$firstNameExpr} {$dir}, {$middleNameExpr} {$dir}, {$tieId} {$dir}"'),
+    'people_list() default name sort orders by lastName, firstName, middleName, tieId'
 );
 
 // 2. FacultyController: faculty_attendance_record_payload() and handle_faculty_retention_get() expose firstName, middleName, lastName.

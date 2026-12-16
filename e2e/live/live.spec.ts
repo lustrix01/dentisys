@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { superadminAuthHeaders } from './superadminSignIn';
 import { openMoreSettings, setSessionTime } from '../sessionTimes';
 import { showStudentNames } from './showStudentNames';
 import { createHmac } from 'node:crypto';
@@ -240,28 +241,33 @@ test('faculty can create a student and enrollment with returned identifiers', as
   const classId = String(targetClass.id ?? targetClass.csId);
 
   const suffix = Date.now().toString(36);
-  const create = await page.request.post('/api/faculty/students', {
-    headers: { Authorization: `Bearer ${credentials.access_token}` },
+  const superAuth = await superadminAuthHeaders(page.request);
+  const create = await page.request.post('/api/admin/people/students', {
+    headers: superAuth,
     data: {
       studentNumber: `INT-${suffix}`,
       firstName: 'Live',
       lastName: 'Integration',
       email: `live.${suffix}@bicol-u.edu.ph`,
       yearLevel: 1,
-      classId,
+      sendInvitation: false,
     },
   });
   const created = await jsonResponse(create);
   expect(create.ok(), JSON.stringify(created)).toBeTruthy();
-  expect(created.status).toBe('ok');
-  expect(Number(created.student?.id)).toBeGreaterThan(0);
-  expect(Number(created.student?.classSections?.[0]?.enrollmentId)).toBeGreaterThan(0);
+  const createdStudentId = Number(created.person?.studentId);
+  expect(createdStudentId).toBeGreaterThan(0);
+  const enroll = await page.request.post('/api/faculty/classes/enroll', {
+    headers: { Authorization: `Bearer ${credentials.access_token}` },
+    data: { csId: Number(classId), studentIds: [createdStudentId] },
+  });
+  expect(enroll.ok(), await enroll.text()).toBeTruthy();
 
   const subject = `Live outbox ${suffix}`;
   const delivery = await page.request.post('/api/faculty/send-email', {
     headers: { Authorization: `Bearer ${credentials.access_token}` },
     data: {
-      studentIds: [created.student.id],
+      studentIds: [String(createdStudentId)],
       emailType: 'Other',
       subject,
       message: 'Live PostgreSQL email-outbox verification.',
@@ -294,7 +300,7 @@ test('faculty can create a student and enrollment with returned identifiers', as
     headers: { Authorization: `Bearer ${credentials.access_token}` },
   });
   const students = await jsonResponse(listed);
-  expect(students.some((student: { id: string }) => student.id === created.student.id)).toBeTruthy();
+  expect(students.some((student: { id: string }) => String(student.id) === String(createdStudentId))).toBeTruthy();
 });
 
 test('Faculty-issued Student invitation, Mailpit acceptance, password login, and exact identity shape', async ({ page }) => {
@@ -308,25 +314,32 @@ test('Faculty-issued Student invitation, Mailpit acceptance, password login, and
   const suffix = Date.now().toString(36);
   const email = `p03.student.${suffix}@bicol-u.edu.ph`;
 
-  const create = await page.request.post('/api/faculty/students', {
-    headers: { Authorization: `Bearer ${facultyCredentials.access_token}` },
+  const superAuth2 = await superadminAuthHeaders(page.request);
+  const create = await page.request.post('/api/admin/people/students', {
+    headers: superAuth2,
     data: {
       studentNumber: `P03-${suffix}`,
       firstName: 'Probe',
       lastName: 'Student',
       email,
       yearLevel: 1,
-      classId,
+      sendInvitation: false,
     },
   });
   expect(create.ok(), await create.text()).toBeTruthy();
+  const p03StudentId = Number((await jsonResponse(create)).person?.studentId);
+  const enrollP03 = await page.request.post('/api/faculty/classes/enroll', {
+    headers: { Authorization: `Bearer ${facultyCredentials.access_token}` },
+    data: { csId: Number(classId), studentIds: [p03StudentId] },
+  });
+  expect(enrollP03.ok(), await enrollP03.text()).toBeTruthy();
 
   const emailOnlyAttempt = await page.request.post('/api/auth/student/signup', { data: { email } });
   expect(emailOnlyAttempt.status()).toBe(404);
 
   const invitation = await page.request.post('/api/faculty/student-invitations', {
     headers: { Authorization: `Bearer ${facultyCredentials.access_token}` },
-    data: { studentId: String((await jsonResponse(create)).student.id), classId },
+    data: { studentId: String(p03StudentId), classId },
   });
   expect(invitation.ok(), await invitation.text()).toBeTruthy();
 
@@ -511,19 +524,26 @@ test('faculty authoritative attendance monitoring workflow on live PostgreSQL st
 
   // 3. Create a fresh enrolled student in this section to guarantee an unrecorded attendance row
   const suffix = Date.now().toString(36);
-  const create = await page.request.post('/api/faculty/students', {
-    headers: { Authorization: `Bearer ${facultyCreds.access_token}` },
+  const superAuth3 = await superadminAuthHeaders(page.request);
+  const create = await page.request.post('/api/admin/people/students', {
+    headers: superAuth3,
     data: {
       studentNumber: `ATT-${suffix}`,
       firstName: 'LiveAttendance',
       lastName: `Student-${nameSafe(suffix)}`,
       email: `attendance.${suffix}@bicol-u.edu.ph`,
       yearLevel: 1,
-      classId: targetCsId,
+      sendInvitation: false,
     },
   });
   const createdData = await jsonResponse(create);
-  expect(createdData.status).toBe('ok');
+  expect(create.ok(), JSON.stringify(createdData)).toBeTruthy();
+  const attStudentId = Number(createdData.person?.studentId);
+  const enrollAtt = await page.request.post('/api/faculty/classes/enroll', {
+    headers: { Authorization: `Bearer ${facultyCreds.access_token}` },
+    data: { csId: Number(targetCsId), studentIds: [attStudentId] },
+  });
+  expect(enrollAtt.ok(), await enrollAtt.text()).toBeTruthy();
   const studentFullName = `LiveAttendance Student-${nameSafe(suffix)}`;
   // The roster row reads SURNAME, First (spec UI-001 "Names in lists"); the toast sentences keep the natural order.
   const studentRowName = `STUDENT-${nameSafe(suffix).toUpperCase()}, LiveAttendance`;

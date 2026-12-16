@@ -32,7 +32,7 @@ foreach (['INSERT INTO assessments', 'UPDATE assessments', 'DELETE FROM assessme
 }
 assert_import(substr_count($handler, 'beginTransaction()') === 1 && substr_count($handler, '->commit()') === 1, 'one transaction, one commit');
 assert_import(substr_count($handler, 'rollBack()') >= 2 && str_contains($handler, 'FacultyGradingConfigurationException'), 'any failure rolls back');
-assert_import(str_contains($handler, 'academic_class_section_is_past') && str_contains($handler, 'academic_view_only_message'), 'past classes are refused with the view-only message (G12)');
+assert_import(str_contains($handler, 'academic_class_section_is_closed') && str_contains($handler, 'academic_view_only_message'), 'closed classes are refused with the view-only message (GRD-004)');
 assert_import(str_contains($handler, 'faculty_owned_class_id'), 'only the assigned Faculty may import');
 assert_import(str_contains($handler, "status = 'Active'"), 'scored students need an Active enrollment');
 assert_import(str_contains($handler, 'Maximum score cannot be lower than a score already saved'), 'a max below a saved score is refused (G2e)');

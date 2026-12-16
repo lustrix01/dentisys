@@ -39,7 +39,9 @@ assert_faculty_class_contract(str_contains($handler, 'course_title = ?') && !str
 assert_faculty_class_contract(str_contains($controller, "'schedule' => null"), 'Class reads do not derive schedule from room values');
 
 // Recipient selection must never turn an email match into an identity link.
-foreach (['handle_faculty_student_create', 'handle_faculty_class_enroll_students'] as $name) {
+assert_faculty_class_contract(!str_contains($controller, 'function handle_faculty_student_create('), 'handle_faculty_student_create handler is removed');
+assert_faculty_class_contract(!str_contains($controller, 'function handle_faculty_student_update('), 'handle_faculty_student_update handler is removed');
+foreach (['handle_faculty_class_enroll_students'] as $name) {
     $start = strpos($controller, 'function ' . $name . '(): void');
     assert_faculty_class_contract($start !== false, $name . ' handler exists');
     $end = strpos($controller, "\nfunction ", $start + 1);

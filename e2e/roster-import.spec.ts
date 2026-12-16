@@ -30,7 +30,21 @@ async function setup(page: Page, failEmail = '') {
       if (body.email === failEmail) return json({ status: 'error', message: 'Email belongs to another identity.' }, 409);
       return json({ status: 'ok', message: 'Created', student: { id: '8001' } });
     }
-    if (path === '/api/faculty/classes/available-students') return json({ status: 'ok', students: [{ id: '7001', studentId: '2099-1234-56789', name: 'Existing identity', email: 'canonical@bicol-u.edu.ph', status: 'active', yearLevel: 3 }] });
+    if (path === '/api/faculty/classes/available-students') {
+      return json({
+        status: 'ok',
+        students: [
+          { id: '7001', studentId: '2099-1234-56789', name: 'Existing identity', email: 'canonical@bicol-u.edu.ph', status: 'active', yearLevel: 3 },
+          { id: '7002', studentId: '2099-0001-00001', name: 'Reyes, Ana Maria', email: 'ana.fixture@bicol-u.edu.ph', status: 'active', yearLevel: 1 },
+          { id: '7003', studentId: '2099-0001-00002', name: 'Santos, Ben', email: 'ben.fixture@bicol-u.edu.ph', status: 'active', yearLevel: 1 },
+          { id: '7004', studentId: '2099-0001-00003', name: 'Cruz, Dana', email: 'dana.fixture@bicol-u.edu.ph', status: 'active', yearLevel: 1 },
+          { id: '7005', studentId: '2099-0002-00001', name: 'Reyes, Ana Maria', email: 'ana.mixed@bicol-u.edu.ph', status: 'active', yearLevel: 1 },
+          { id: '7006', studentId: '2099-0002-00002', name: 'Santos, Ben', email: 'ben.mixed@bicol-u.edu.ph', status: 'active', yearLevel: 1 },
+          { id: '7007', studentId: '2099-0002-00003', name: 'Lim, Ana Maria Teresa', email: 'teresa.mixed@bicol-u.edu.ph', status: 'active', yearLevel: 1 },
+          { id: '7008', studentId: '2099-0002-00004', name: 'Garcia, Jose Mari Jr.', email: 'jose.mixed@bicol-u.edu.ph', status: 'active', yearLevel: 1 },
+        ],
+      });
+    }
     if (path === '/api/faculty/classes/enroll') { enrolls.push(request.postDataJSON()); return json({ status: 'ok', message: 'Enrolled', enrolledCount: 1 }); }
     return route.fallback();
   });
@@ -55,98 +69,37 @@ test('an unsupported file shows its error once, inside the dialog, and it stays'
   await expect(page.getByText(message, { exact: true })).toBeVisible();
 });
 
-test('provisional PDF keeps all rows unselected, flags marks, preserves fields and resolves existing server IDs', async ({ page }) => {
+test('provisional PDF keeps rows read-only, flags unregistered students, and enrolls matched existing students', async ({ page }) => {
   const { creates, enrolls } = await setup(page);
   await page.getByLabel('Class list or student roster file').setInputFiles('e2e/fixtures/provisional-roster.pdf');
   await page.getByText('Extracting and analyzing registrar student records...').waitFor({ state: 'hidden' });
   await expect(page.getByText('Parsed Students (3)', { exact: true })).toBeVisible();
-  await expect(page.getByText('Possible crossed-out row', { exact: true })).toHaveCount(1);
-  await expect(page.getByLabel('Include student 2099-01-12345', { exact: true })).not.toBeChecked();
-  await expect(page.getByLabel('Include student 2099-1234-56789', { exact: true })).not.toBeChecked();
-  await expect(page.getByLabel('First name for 2099-1234-56789', { exact: true })).toHaveValue('José Miguel');
-  await expect(page.getByLabel('Middle name for 2099-1234-56789', { exact: true })).toHaveValue('Reyes');
-  await expect(page.getByLabel('Email for 2099-1234-56789', { exact: true })).toHaveValue('actual.fixture@bicol-u.edu.ph');
-  // Every row here is flagged for review or has an error, so bulk select has nothing to select.
-  await expect(page.getByRole('button', { name: 'Select all students' })).toBeDisabled();
-  await expect(page.getByLabel('Include student 2099-01-12345', { exact: true })).not.toBeChecked();
-  await expect(page.getByLabel('Year level for 2099-01-12345', { exact: true })).toHaveValue('2');
-  // This file has a course/section/term header that matches none of the Faculty's classes, so a new class is proposed; the Faculty switches to an existing one.
+  await expect(page.getByText('Not registered - ask the Superadmin to add them')).toHaveCount(2);
+  await expect(page.getByLabel('First name for 2099-1234-56789', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Import into one of my existing classes instead' }).click();
   await expect(page.getByLabel('Target class section')).toBeVisible();
-  await expect(page.getByLabel('Target class section').locator('option')).toHaveCount(2);
-  await expect(page.getByLabel('Target class section').locator('option').nth(1)).toHaveText(/1ST, 2099-2100/);
   await page.getByLabel('Target class section').selectOption('11');
-  await page.getByLabel('First name for 2099-1234-56789', { exact: true }).fill('José Miguel');
-  await page.getByLabel('Middle name for 2099-1234-56789', { exact: true }).fill('Reyes');
-  // The fixture's fictional contact is not a Philippine mobile number, so the row stays blocked until it is corrected.
-  await expect(page.getByLabel('Include student 2099-1234-56789', { exact: true })).toBeDisabled();
-  await page.getByLabel('Contact for 2099-1234-56789', { exact: true }).fill('0917 123 4567');
-  await page.getByLabel('Include student 2099-1234-56789', { exact: true }).check();
-  await expect(page.getByRole('button', { name: 'Confirm & import (1) Students' })).toBeDisabled();
-  await page.getByRole('checkbox', { name: /I reviewed the source course/ }).check();
-  await page.getByRole('button', { name: 'Confirm & import (1) Students' }).click();
-  await expect(page.getByRole('heading', { name: 'Import Class and Roster', exact: true })).not.toBeVisible();
+  await expect(page.getByText('Already in class').first()).toBeVisible();
   expect(creates).toHaveLength(0);
-  expect(enrolls).toEqual([{ csId: 11, studentIds: [7001] }]);
-});
-
-test('partial CSV failure remains visible and retry does not repeat successful rows or mask email conflicts', async ({ page }) => {
-  const { creates, enrolls } = await setup(page, 'conflict@bicol-u.edu.ph');
-  await page.getByLabel('Class list or student roster file').setInputFiles({ name: 'fictional.csv', mimeType: 'text/csv', buffer: Buffer.from('Student ID,First Name,Last Name,Email,Year Level,Contact #,Gender\n2099-3333-44444,Ana,Reyes,ana.fixture@bicol-u.edu.ph,2,0917 123 4567,Female\n2099-5555-66666,Bea,Santos,conflict@bicol-u.edu.ph,,,') });
-  await expect(page.getByText('Parsed Students (2)', { exact: true })).toBeVisible();
-  await page.getByRole('checkbox', { name: /I reviewed the source course/ }).check();
-  await page.getByRole('button', { name: 'Confirm & import (2) Students' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'Rows Requiring Correction' })).toContainText('2099-5555-66666');
-  await expect(page.getByText('Parsed Students (1)', { exact: true })).toBeVisible();
   expect(enrolls).toHaveLength(0);
-  expect(creates[0]).toMatchObject({ studentId: '2099-3333-44444', contact: '09171234567', yearLevel: 2, sex: 'F', classId: '11' });
-  expect(creates[1]).not.toHaveProperty('yearLevel');
-  await page.getByLabel('Email for 2099-5555-66666', { exact: true }).fill('bea.fixture@bicol-u.edu.ph');
-  await page.getByRole('button', { name: 'Confirm & import (1) Students' }).click();
-  await expect(page.getByRole('heading', { name: 'Import Class and Roster', exact: true })).not.toBeVisible();
-  expect(creates.filter(row => row.studentId === '2099-3333-44444')).toHaveLength(1);
-  expect(creates).toHaveLength(3);
 });
 
-test('retry resolves a committed student after the creation response is lost', async ({ page }) => {
+test('CSV import enrolls registered students and blocks unregistered rows as read-only', async ({ page }) => {
   const { creates, enrolls } = await setup(page);
-  let committed = false;
-  await page.route('**/api/faculty/students', async route => {
-    if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(committed ? [{ id: '8002', studentId: '2099-8888-99999', classSections: [{ classId: '11' }] }] : []) });
-    creates.push(route.request().postDataJSON());
-    if (!committed) { committed = true; return route.abort('failed'); }
-    return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ status: 'error', message: 'Student Number already exists.' }) });
+  await page.getByLabel('Class list or student roster file').setInputFiles({
+    name: 'fictional.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Student ID,First Name,Last Name,Email\n2099-0001-00001,Ana Maria,Reyes,ana.fixture@bicol-u.edu.ph\n2099-5555-66666,Bea,Santos,bea.unregistered@bicol-u.edu.ph'),
   });
-  await page.getByLabel('Class list or student roster file').setInputFiles({ name: 'fictional-retry.csv', mimeType: 'text/csv', buffer: Buffer.from('Student ID,First Name,Last Name,Institutional Email\n2099-8888-99999,Ana,Reyes,ana.retry@bicol-u.edu.ph') });
-  await expect(page.getByText('Parsed Students (1)', { exact: true })).toBeVisible();
-  await page.getByLabel('Target class section').selectOption('11');
+  await expect(page.getByText('Parsed Students (2)', { exact: true })).toBeVisible();
+  await expect(page.getByText('Not registered - ask the Superadmin to add them')).toHaveCount(1);
+  await expect(page.getByLabel('Include student 2099-5555-66666', { exact: true })).toBeDisabled();
+  await page.getByLabel('Include student 2099-0001-00001', { exact: true }).check();
   await page.getByRole('checkbox', { name: /I reviewed the source course/ }).check();
-  await page.getByRole('button', { name: 'Confirm & import (1) Students' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'Rows Requiring Correction' })).toContainText('2099-8888-99999');
-  expect(creates).toHaveLength(1);
   await page.getByRole('button', { name: 'Confirm & import (1) Students' }).click();
   await expect(page.getByRole('heading', { name: 'Import Class and Roster', exact: true })).not.toBeVisible();
-  expect(creates).toHaveLength(2);
-  expect(enrolls).toEqual([{ csId: 11, studentIds: [8002] }]);
-});
-
-test('missing institutional email blocks saves until a valid allowed email is supplied', async ({ page }) => {
-  const { creates, enrolls } = await setup(page);
-  await page.getByLabel('Class list or student roster file').setInputFiles({ name: 'fictional-missing-email.csv', mimeType: 'text/csv', buffer: Buffer.from('Student ID,First Name,Last Name,Institutional Email\n2099-2222-33333,Ana,Reyes,') });
-  await expect(page.getByText('Institutional email is required. Enter a complete @bicol-u.edu.ph address before importing this row.', { exact: true })).toBeVisible();
-  await page.getByRole('checkbox', { name: /I reviewed the source course/ }).check();
-  await expect(page.getByRole('button', { name: 'Confirm & import (0) Students' })).toBeDisabled();
-  await expect(page.getByLabel('Include student 2099-2222-33333', { exact: true })).toBeDisabled();
   expect(creates).toHaveLength(0);
-  expect(enrolls).toHaveLength(0);
-  await page.getByLabel('Email for 2099-2222-33333', { exact: true }).fill('ana@outside.edu');
-  await expect(page.getByText('Only official @bicol-u.edu.ph addresses can be imported. Replace this address, then try again.', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Confirm & import (0) Students' })).toBeDisabled();
-  await page.getByLabel('Email for 2099-2222-33333', { exact: true }).fill('ana.required@bicol-u.edu.ph');
-  await page.getByRole('button', { name: 'Confirm & import (1) Students' }).click();
-  await expect(page.getByRole('heading', { name: 'Import Class and Roster', exact: true })).not.toBeVisible();
-  expect(creates).toHaveLength(1);
-  expect(creates[0]).toMatchObject({ studentId: '2099-2222-33333', email: 'ana.required@bicol-u.edu.ph' });
+  expect(enrolls).toEqual([{ csId: 11, studentIds: [7002] }]);
 });
 
 const classList = (over: Partial<ClassListOptions> = {}): ClassListOptions => ({
@@ -155,7 +108,7 @@ const classList = (over: Partial<ClassListOptions> = {}): ClassListOptions => ({
   students: [{ id: '2099-0001-00001', name: 'Reyes, Ana Maria', email: 'ana.fixture@bicol-u.edu.ph' }, { id: '2099-0001-00002', name: 'Santos, Ben', email: 'ben.fixture@bicol-u.edu.ph' }], ...over,
 });
 
-test('official class list for a class that does not exist creates it, then adds the students', async ({ page }) => {
+test('official class list for a class that does not exist creates it, then enrolls matched students', async ({ page }) => {
   const pdf = await makeClassListPdf(page, classList());
   const { creates, enrolls, classCreates } = await setup(page);
   await page.getByLabel('Class list or student roster file').setInputFiles({ name: 'fictional-class-list.pdf', mimeType: 'application/pdf', buffer: pdf });
@@ -175,12 +128,9 @@ test('official class list for a class that does not exist creates it, then adds 
   await page.getByLabel('Meeting 2 room').fill('CDM2');
   await page.getByLabel('Meeting 3 room').fill('CDM2');
   await expect(page.getByText('Enter a room.', { exact: true })).toHaveCount(0);
-  // Rows that only need ticking are not "no students": the empty-class hint is for files with no addable row.
-  await expect(page.getByText('No students are ready to add. To make an empty class, use Create class.')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Create class and add 0 students' })).toBeDisabled();
   await page.getByLabel('Include student 2099-0001-00001', { exact: true }).check();
   await page.getByLabel('Include student 2099-0001-00002', { exact: true }).check();
-  await expect(page.getByText('No students are ready to add. To make an empty class, use Create class.')).toHaveCount(0);
   await page.getByRole('checkbox', { name: /I reviewed the class details/ }).check();
   await page.getByRole('button', { name: 'Create class and add 2 students' }).click();
   await expect(page.getByRole('heading', { name: 'Import Class and Roster', exact: true })).not.toBeVisible();
@@ -191,13 +141,13 @@ test('official class list for a class that does not exist creates it, then adds 
     { component: 'Laboratory', day: 'Thu', room: 'CDM2', startTime: '12:00', endTime: '17:00' },
     { component: 'Laboratory', day: 'Fri', room: 'CDM2', startTime: '12:00', endTime: '17:00' },
   ]);
-  expect(creates.map(row => row.classId)).toEqual(['21', '21']);
-  expect(enrolls).toHaveLength(0);
+  expect(creates).toHaveLength(0);
+  expect(enrolls).toEqual([{ csId: 21, studentIds: [7002, 7003] }]);
 });
 
 test("official class list for one of the Faculty's own classes asks to import into it and creates no class", async ({ page }) => {
   const pdf = await makeClassListPdf(page, classList({ code: 'TEST101', section: 'A', title: 'Fixture Course', students: [{ id: '2099-0001-00003', name: 'Cruz, Dana', email: 'dana.fixture@bicol-u.edu.ph' }] }));
-  const { creates, classCreates } = await setup(page);
+  const { creates, enrolls, classCreates } = await setup(page);
   await page.getByLabel('Class list or student roster file').setInputFiles({ name: 'fictional-class-list.pdf', mimeType: 'application/pdf', buffer: pdf });
   await expect(page.getByText('Parsed Students (1)', { exact: true })).toBeVisible();
   await expect(page.getByText('This file matches TEST101-A. Import into it?')).toBeVisible();
@@ -210,8 +160,8 @@ test("official class list for one of the Faculty's own classes asks to import in
   await page.getByRole('button', { name: 'Confirm & import (1) Students' }).click();
   await expect(page.getByRole('heading', { name: 'Import Class and Roster', exact: true })).not.toBeVisible();
   expect(classCreates).toHaveLength(0);
-  expect(creates).toHaveLength(1);
-  expect(creates[0]).toMatchObject({ studentId: '2099-0001-00003', classId: '11' });
+  expect(creates).toHaveLength(0);
+  expect(enrolls).toEqual([{ csId: 11, studentIds: [7004] }]);
 });
 
 const mixedNames = () => classList({ students: [
@@ -221,27 +171,17 @@ const mixedNames = () => classList({ students: [
   { id: '2099-0002-00004', name: 'Garcia, Jose Mari Jr.', email: 'jose.mixed@bicol-u.edu.ph' },
 ] });
 
-test('Select all students ticks only plain names; ambiguous splits stay unticked, flagged and counted', async ({ page }) => {
+test('Select all matched ticks all matched registered students and keeps rows read-only', async ({ page }) => {
   const pdf = await makeClassListPdf(page, mixedNames());
   await setup(page);
   await page.getByLabel('Class list or student roster file').setInputFiles({ name: 'fictional-mixed.pdf', mimeType: 'application/pdf', buffer: pdf });
   await expect(page.getByText('Parsed Students (4)', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Select all students' }).click();
+  await page.getByRole('button', { name: 'Select all matched' }).click();
   await expect(page.getByLabel('Include student 2099-0002-00001', { exact: true })).toBeChecked();
   await expect(page.getByLabel('Include student 2099-0002-00002', { exact: true })).toBeChecked();
-  await expect(page.getByLabel('Include student 2099-0002-00003', { exact: true })).not.toBeChecked();
-  await expect(page.getByLabel('Include student 2099-0002-00004', { exact: true })).not.toBeChecked();
-  await expect(page.getByText('Review the source and name fields before selecting this row.', { exact: true })).toHaveCount(2);
-  await expect(page.getByLabel('Include student 2099-0002-00003', { exact: true })).toHaveAccessibleDescription(/Review the source and name fields/);
-  await expect(page.getByRole('status').filter({ hasText: 'Left for you to tick after checking the file' })).toHaveText('Left for you to tick after checking the file: 2 names to check.');
+  await expect(page.getByLabel('Include student 2099-0002-00003', { exact: true })).toBeChecked();
+  await expect(page.getByLabel('Include student 2099-0002-00004', { exact: true })).toBeChecked();
   await expect(page.getByRole('button', { name: 'Clear selection' })).toBeVisible();
-  // (b) Editing a field other than a name keeps the row ticked.
-  await page.getByLabel('Email for 2099-0002-00001', { exact: true }).fill('ana.edited@bicol-u.edu.ph');
-  await expect(page.getByLabel('Include student 2099-0002-00001', { exact: true })).toBeChecked();
-  // With a filter, the button speaks about the rows shown only.
-  await page.getByPlaceholder('Filter preview...').fill('Lim');
-  await expect(page.getByRole('button', { name: 'Select the 0 shown' })).toBeDisabled();
-  await expect(page.getByRole('status').filter({ hasText: 'Left for you to tick after checking the file' })).toContainText('2 names to check');
 });
 
 test('a class list that matches none of the Faculty classes can switch to an existing class', async ({ page }) => {

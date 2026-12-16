@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { superadminAuthHeaders } from './superadminSignIn';
 
 const facultyEmail = process.env.E2E_FACULTY_EMAIL ?? 'faculty@bicol-u.edu.ph';
 const facultyPassword = process.env.E2E_FACULTY_PASSWORD ?? 'Faculty123!';
@@ -29,14 +30,21 @@ test('Student enrolment upload over a slow uplink is not aborted by the client',
   const classId = String(targetClass.id ?? targetClass.csId);
   const suffix = Date.now().toString(36);
   const email = `live.slowupload.${suffix}@bicol-u.edu.ph`;
-  const created = await page.request.post('/api/faculty/students', {
-    headers: auth,
-    data: { studentNumber: `SLW-${suffix}`, firstName: 'Slow', lastName: 'Uplink', email, yearLevel: 1, classId },
+  const superAuth = await superadminAuthHeaders(page.request);
+  const created = await page.request.post('/api/admin/people/students', {
+    headers: superAuth,
+    data: { studentNumber: `SLW-${suffix}`, firstName: 'Slow', lastName: 'Uplink', email, yearLevel: 1, sendInvitation: false },
   });
   expect(created.ok(), await created.text()).toBeTruthy();
+  const studentId = Number((await created.json()).person.studentId);
+  const enrolled = await page.request.post('/api/faculty/classes/enroll', {
+    headers: auth,
+    data: { csId: Number(classId), studentIds: [studentId] },
+  });
+  expect(enrolled.ok(), await enrolled.text()).toBeTruthy();
   const invitation = await page.request.post('/api/faculty/student-invitations', {
     headers: auth,
-    data: { studentId: String((await created.json()).student.id), classId },
+    data: { studentId: String(studentId), classId },
   });
   expect(invitation.ok(), await invitation.text()).toBeTruthy();
   const messages = await (await page.request.get(`${mailpitBaseUrl}/api/v1/messages`)).json();

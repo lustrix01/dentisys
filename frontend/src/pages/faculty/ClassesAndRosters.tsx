@@ -61,11 +61,9 @@ import {
   unenrollStudentFromClassApi,
   archiveClassApi,
   restoreClassApi,
-  updateFacultyStudentApi,
   createStudentInvitation,
   removeSecretaryAppointmentApi,
   getFacultyEmailLogsApi,
-  createStudentApi,
   FacultyClassItem,
   CourseCatalogItem,
   ApiError
@@ -232,7 +230,6 @@ export const ClassesAndRosters: React.FC = () => {
   const [isClassRosterImportOpen, setIsClassRosterImportOpen] = useState(false);
   const [isStudentsImportOpen, setIsStudentsImportOpen] = useState(false);
   const [targetEnrollCsId, setTargetEnrollCsId] = useState<number>(0);
-  const [enrollTab, setEnrollTab] = useState<'directory' | 'manual'>('directory');
   const [openStudentMenuId, setOpenStudentMenuId] = useState<string | null>(null);
   // Fixed position of the open row menu, from its button, so no table clipping can hide it.
   const [menuPos, setMenuPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
@@ -318,85 +315,6 @@ export const ClassesAndRosters: React.FC = () => {
   const [serverClash, setServerClash] = useState<string | null>(null);
   const [isUpdatingClass, setIsUpdatingClass] = useState(false);
 
-  // Student roster profile edit state. Membership and canonical Student number
-  // remain server-owned; this modal edits only the fields in the roster API.
-  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
-  const [editStudentFirstName, setEditStudentFirstName] = useState('');
-  const [editStudentPrefix, setEditStudentPrefix] = useState('');
-  const [editStudentSuffix, setEditStudentSuffix] = useState('');
-  const [editStudentMiddleName, setEditStudentMiddleName] = useState('');
-  const [editStudentLastName, setEditStudentLastName] = useState('');
-  const [editStudentEmail, setEditStudentEmail] = useState('');
-  const [editStudentYearLevel, setEditStudentYearLevel] = useState(4);
-  const [editStudentError, setEditStudentError] = useState<string | null>(null);
-  // Server field errors shown under the Add / Edit Student fields.
-  const [addStudentFieldErrors, setAddStudentFieldErrors] = useState<Record<string, string>>({});
-  const [editStudentFieldErrors, setEditStudentFieldErrors] = useState<Record<string, string>>({});
-  const serverFieldError = (errors: Record<string, string>, key: string, id: string) =>
-    errors[key] ? <p id={id} role="alert" className="mt-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400">{errors[key]}</p> : null;
-  const [isUpdatingStudent, setIsUpdatingStudent] = useState(false);
-
-  // Form States: Add Student Manually (C4 Split-Name Interface)
-  const [studentIdInput, setStudentIdInput] = useState('');
-  const [studentFirstName, setStudentFirstName] = useState('');
-  const [studentPrefix, setStudentPrefix] = useState('');
-  const [studentSuffix, setStudentSuffix] = useState('');
-  const [studentMiddleName, setStudentMiddleName] = useState('');
-  const [studentLastName, setStudentLastName] = useState('');
-  const [studentEmailInput, setStudentEmailInput] = useState('');
-  const [studentYearInput, setStudentYearInput] = useState(4);
-  const [isSubmittingNewStudent, setIsSubmittingNewStudent] = useState(false);
-  // True while the name/email fields hold an existing Student's details.
-  const [studentAutofilled, setStudentAutofilled] = useState(false);
-
-  // An existing Student ID number (not yet in the target class) is enrolled
-  // as-is instead of registering a duplicate Student.
-  const existingStudentMatch = useMemo(() => {
-    const wanted = studentIdInput.trim().toLowerCase();
-    if (wanted === '') return null;
-    return availableStudents.find(st => (st.studentId || '').trim().toLowerCase() === wanted) ?? null;
-  }, [availableStudents, studentIdInput]);
-  const studentAlreadyInTargetClass = useMemo(() => {
-    const wanted = studentIdInput.trim().toLowerCase();
-    if (wanted === '' || existingStudentMatch) return false;
-    return studentsList.some(st => (st.studentId || '').trim().toLowerCase() === wanted
-      && (st.classSections || []).some(section => String(section.classId) === String(targetEnrollCsId)));
-  }, [studentsList, studentIdInput, existingStudentMatch, targetEnrollCsId]);
-
-  useEffect(() => { setAddStudentFieldErrors({}); }, [isAddStudentOpen]);
-  useEffect(() => { setEditStudentFieldErrors({}); }, [editingStudent]);
-
-  useEffect(() => {
-    if (existingStudentMatch) {
-      setStudentPrefix(existingStudentMatch.prefix || '');
-      setStudentFirstName(existingStudentMatch.firstName || '');
-      setStudentMiddleName(existingStudentMatch.middleName || '');
-      setStudentLastName(existingStudentMatch.lastName || '');
-      setStudentSuffix(existingStudentMatch.suffix || '');
-      setStudentEmailInput(existingStudentMatch.email || '');
-      if (existingStudentMatch.yearLevel) setStudentYearInput(Math.min(Math.max(Number(existingStudentMatch.yearLevel), 1), 6));
-      setStudentAutofilled(true);
-    } else if (studentAutofilled) {
-      setStudentPrefix('');
-      setStudentFirstName('');
-      setStudentMiddleName('');
-      setStudentLastName('');
-      setStudentSuffix('');
-      setStudentEmailInput('');
-      setStudentAutofilled(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [existingStudentMatch]);
-
-  // Derived read-only composed name preview
-  const composedStudentName = useMemo(() => {
-    return [studentPrefix.trim(), studentFirstName.trim(), studentMiddleName.trim(), studentLastName.trim(), studentSuffix.trim()]
-      .filter(Boolean)
-      .join(' ');
-  }, [studentPrefix, studentFirstName, studentMiddleName, studentLastName, studentSuffix]);
-
-
-  // Notification Banner
   const [notification, setNotificationState] = useState<{ type: 'success' | 'info'; message: React.ReactNode } | null>(null);
   // Also raise the corner notice: the banner is off-screen when the page is scrolled.
   const setNotification = (n: { type: 'success' | 'info'; message: React.ReactNode } | null) => {
@@ -710,16 +628,9 @@ export const ClassesAndRosters: React.FC = () => {
       setSelectedClass(targetClassItem);
     }
 
-    setEnrollTab('manual');
+    setSelectedStudentIds([]);
+    setAvailSearchQuery('');
     void loadAvailableStudents(targetId);
-    setStudentAutofilled(false);
-    setStudentIdInput('');
-    setStudentFirstName('');
-    setStudentMiddleName('');
-    setStudentLastName('');
-    setStudentEmailInput('');
-    const defaultYear = targetClassItem?.yearLevel ? Math.min(Math.max(Number(targetClassItem.yearLevel), 1), 6) : 4;
-    setStudentYearInput(defaultYear);
     setIsAddStudentOpen(true);
   };
 
@@ -769,75 +680,6 @@ export const ClassesAndRosters: React.FC = () => {
     }));
     setEditSchoolYear(cls.schoolYear || '2025-2026');
     setEditError(null);
-  };
-
-  const handleOpenEditStudent = (student: Student) => {
-    if (!isStudentEditable(student)
-      || (selectedClassFilterId !== 'all' && isHistoricalClass(classes.find(c => String(c.csId) === selectedClassFilterId)))) {
-      const filteredClass = selectedClassFilterId === 'all' ? undefined : classes.find(c => String(c.csId) === selectedClassFilterId);
-      showFeedback(isArchivedCurrentYear(filteredClass) ? 'Archived classes are view-only.' : 'Past school-year rosters are view-only.', 'info');
-      return;
-    }
-    setEditingStudent(student);
-    // Never infer name boundaries from a display name: compound names are ambiguous.
-    setEditStudentPrefix(student.prefix || '');
-    setEditStudentFirstName(student.firstName || '');
-    setEditStudentMiddleName(student.middleName || '');
-    setEditStudentLastName(student.lastName || '');
-    setEditStudentSuffix(student.suffix || '');
-    setEditStudentEmail(student.email || '');
-    setEditStudentYearLevel(student.yearLevel || 4);
-    setEditStudentError(null);
-  };
-
-  const handleUpdateStudent = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!editingStudent) return;
-
-    const firstName = editStudentFirstName.trim();
-    const middleName = editStudentMiddleName.trim();
-    const lastName = editStudentLastName.trim();
-    const email = editStudentEmail.trim() && (editStudentEmail.includes('@')
-      ? editStudentEmail.trim() : `${editStudentEmail.trim()}@bicol-u.edu.ph`);
-    if (firstName.length < 2 || lastName.length < 2) {
-      setEditStudentError('First name and last name must each contain at least two characters.');
-      return;
-    }
-    if (!email) {
-      setEditStudentError('Institutional email is required for roster edits.');
-      return;
-    }
-    if (!isOfficialBicolEmail(email)) {
-      setEditStudentError('Use an official @bicol-u.edu.ph email address.');
-      return;
-    }
-    if (!Number.isInteger(editStudentYearLevel) || editStudentYearLevel < 1 || editStudentYearLevel > 6) {
-      setEditStudentError('Year level must be between 1 and 6.');
-      return;
-    }
-
-    setIsUpdatingStudent(true);
-    setEditStudentError(null);
-    setEditStudentFieldErrors({});
-    try {
-      await updateFacultyStudentApi(editingStudent.id, {
-        prefix: editStudentPrefix.trim(),
-        suffix: editStudentSuffix.trim(),
-        firstName,
-        middleName,
-        lastName,
-        email,
-        yearLevel: editStudentYearLevel,
-      });
-      setEditingStudent(null);
-      showFeedback(`Updated ${firstName}${middleName ? ` ${middleName}` : ''} ${lastName}.`, 'success');
-      await fetchData();
-    } catch (error) {
-      setEditStudentFieldErrors(apiFieldErrors(error));
-      setEditStudentError(error instanceof Error ? error.message : 'Could not save the student roster changes.');
-    } finally {
-      setIsUpdatingStudent(false);
-    }
   };
 
   const editCodeIsNew = useMemo(
@@ -1197,87 +1039,6 @@ export const ClassesAndRosters: React.FC = () => {
     }
   };
 
-  // Handler: Register New Student & Enroll via authoritative API (C4 Split Names)
-  const handleRegisterNewStudent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (existingStudentMatch) {
-      if (!isOfficialBicolEmail(existingStudentMatch.email)) {
-        showFeedback(<>Cannot add <StudentName name={existingStudentMatch.name} inline />: correct the Student's email to an official @bicol-u.edu.ph address in the roster, then try again.</>, 'error');
-        return;
-      }
-      if (!targetEnrollCsId || targetEnrollCsId <= 0) {
-        showFeedback('Please select a target class section.', 'error');
-        return;
-      }
-      setIsSubmittingNewStudent(true);
-      try {
-        const res = await enrollStudentsInClassApi({
-          csId: targetEnrollCsId,
-          studentIds: [Number(existingStudentMatch.id)],
-        });
-        showFeedback('Enrolled 1 student.', 'success');
-        setIsAddStudentOpen(false);
-        setStudentIdInput('');
-        await fetchData();
-      } catch (err: any) {
-        showFeedback(err.message || 'Failed to enroll the existing student.', 'error');
-      } finally {
-        setIsSubmittingNewStudent(false);
-      }
-      return;
-    }
-    if (studentAlreadyInTargetClass) {
-      showFeedback('This student is already enrolled in the selected class.', 'info');
-      return;
-    }
-    if (!studentIdInput.trim() || !studentFirstName.trim() || !studentLastName.trim() || !studentEmailInput.trim()) {
-      showFeedback('Fill in Student Number, first name, last name, and email.', 'error');
-      return;
-    }
-    const normalizedEmail = (studentEmailInput.includes('@') ? studentEmailInput.trim() : `${studentEmailInput.trim()}@${DEFAULT_EMAIL_DOMAIN}`).toLowerCase();
-    if (!isOfficialBicolEmail(normalizedEmail)) {
-      showFeedback('Use an official @bicol-u.edu.ph email address.', 'error');
-      return;
-    }
-    if (!targetEnrollCsId || targetEnrollCsId <= 0) {
-      showFeedback('Please select a target class section.', 'error');
-      return;
-    }
-
-    setIsSubmittingNewStudent(true);
-    setAddStudentFieldErrors({});
-    try {
-      const res = await createStudentApi({
-        studentId: studentIdInput.trim(),
-        prefix: studentPrefix.trim(),
-        suffix: studentSuffix.trim(),
-        firstName: studentFirstName.trim(),
-        middleName: studentMiddleName.trim() || undefined,
-        lastName: studentLastName.trim(),
-        email: normalizedEmail,
-        yearLevel: studentYearInput,
-        classId: String(targetEnrollCsId),
-      });
-
-      showFeedback('Student added to the class.', 'success');
-      setIsAddStudentOpen(false);
-      setStudentIdInput('');
-      setStudentFirstName('');
-      setStudentPrefix('');
-      setStudentSuffix('');
-      setStudentMiddleName('');
-      setStudentLastName('');
-      setStudentEmailInput('');
-      await fetchData();
-    } catch (err: any) {
-      setAddStudentFieldErrors(apiFieldErrors(err));
-      showFeedback(err.message || 'Failed to register student.', 'error');
-    } finally {
-      setIsSubmittingNewStudent(false);
-    }
-  };
-
-  // Handler: Unenroll / Remove Student from Class via authoritative API
   const handleDeleteStudent = async (student: Student, specificCsId?: number) => {
     let csId: number | null = specificCsId ?? null;
     if (!csId) {
@@ -1506,11 +1267,16 @@ const handleSendAllStudentInvites = async () => {
     );
   };
 
+  const eligibleAvailableStudents = useMemo(
+    () => filteredAvailableStudents.filter(st => isOfficialBicolEmail(st.email)),
+    [filteredAvailableStudents]
+  );
+
   const toggleSelectAllAvailable = () => {
-    if (selectedStudentIds.length === filteredAvailableStudents.length && filteredAvailableStudents.length > 0) {
+    if (selectedStudentIds.length === eligibleAvailableStudents.length && eligibleAvailableStudents.length > 0) {
       setSelectedStudentIds([]);
     } else {
-      setSelectedStudentIds(filteredAvailableStudents.map(st => parseInt(st.id, 10)));
+      setSelectedStudentIds(eligibleAvailableStudents.map(st => parseInt(st.id, 10)));
     }
   };
 
@@ -2270,21 +2036,6 @@ const handleSendAllStudentInvites = async () => {
 
                 {openStudent && menuPos && createPortal(
                   <div style={menuPos} onClick={(e) => e.stopPropagation()} className="fixed w-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-900/10 py-1.5 z-[60] text-xs text-left">
-                    {/* Edit */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpenStudentMenuId(null);
-                        handleOpenEditStudent(openStudent);
-                      }}
-                      disabled={!isStudentEditable(openStudent)}
-                      className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                    >
-                      <Pencil className="w-3.5 h-3.5 text-blue-500" />
-                      <span>Edit Student</span>
-                    </button>
-
-                    {/* Invite */}
                     {(() => {
                       const accountStatus = openStudent.accountStatus ?? 'none';
                       const isReissue = accountStatus === 'pending';
@@ -2354,15 +2105,14 @@ const handleSendAllStudentInvites = async () => {
         </Card>
       )}
 
-      {/* Modal: Register Student */}
       {isAddStudentOpen && (
         <Modal
           isOpen={isAddStudentOpen}
           onClose={() => setIsAddStudentOpen(false)}
-          title={selectedClass ? `Register Student to ${selectedClass.courseCode} (${selectedClass.block})` : "Register Student to Class"}
+          title={selectedClass ? `Add Students to ${selectedClass.courseCode} (${selectedClass.block})` : 'Add Students to Class'}
+          size="lg"
         >
-          <div className="space-y-4 text-xs">
-            {/* Target Class Selector & Import File Action */}
+          <form onSubmit={handleEnrollStudents} className="space-y-4 text-xs">
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label htmlFor="add-student-class" className="font-bold text-slate-700 dark:text-slate-300 block">Target Class Section</label>
@@ -2384,13 +2134,9 @@ const handleSendAllStudentInvites = async () => {
                 onChange={(e) => {
                   const idNum = Number(e.target.value);
                   setTargetEnrollCsId(idNum);
+                  setSelectedStudentIds([]);
                   const matched = classes.find(c => c.csId === idNum);
-                  if (matched) {
-                    setSelectedClass(matched);
-                    if (matched.yearLevel) {
-                      setStudentYearInput(Math.min(Math.max(Number(matched.yearLevel), 1), 6));
-                    }
-                  }
+                  if (matched) setSelectedClass(matched);
                   void loadAvailableStudents(idNum);
                 }}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium cursor-pointer"
@@ -2401,139 +2147,81 @@ const handleSendAllStudentInvites = async () => {
               </select>
             </div>
 
-            <form onSubmit={handleRegisterNewStudent} className="space-y-4">
-              <div>
-                <label htmlFor="add-student-id" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Student Number *</label>
+            <div role="note" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+              Students are registered by the Superadmin. If a Student is missing from this list, ask the Superadmin to add them first.
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
-                  id="add-student-id"
+                  id="available-student-search"
                   type="text"
-                  required
-                  minLength={3}
-                  maxLength={50}
-                  value={studentIdInput}
-                  onChange={(e) => setStudentIdInput(e.target.value)}
-                  placeholder="e.g. 2024-DENT-0012"
-                  aria-describedby="student-id-lookup-status"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium"
+                  value={availSearchQuery}
+                  onChange={e => setAvailSearchQuery(e.target.value)}
+                  placeholder="Search by Student Number or full name..."
+                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-clinical-500"
                 />
-                <p id="student-id-lookup-status" role="status" className="mt-1 text-[11px] font-semibold">
-                  {loadingAvailable
-                    ? <span className="text-slate-500 dark:text-slate-400">Checking existing students…</span>
-                    : existingStudentMatch
-                      ? isOfficialBicolEmail(existingStudentMatch.email)
-                        ? <span className="text-emerald-600 dark:text-emerald-400">Existing student found: <StudentName name={existingStudentMatch.name} inline />. Their details are filled in and they will be enrolled in this class.</span>
-                        : <span className="text-rose-600 dark:text-rose-300">Existing student found, but their email is not @bicol-u.edu.ph. Correct the roster email before enrolling them.</span>
-                      : studentAlreadyInTargetClass
-                        ? <span className="text-amber-600 dark:text-amber-400">This student is already enrolled in the selected class.</span>
-                        : <span className="text-slate-500 dark:text-slate-400">Enter an existing student's Student Number to fill in their details automatically.</span>}
-                </p>
-                {serverFieldError(addStudentFieldErrors, 'studentId', 'err-add-student-id')}
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <label className="font-bold text-slate-700 dark:text-slate-300">
-                  Prefix
-                  <input value={studentPrefix} readOnly={studentAutofilled} onChange={event => setStudentPrefix(filterPersonNameInput('prefix', event.target.value, (event.nativeEvent as InputEvent).isComposing))} onCompositionEnd={event => setStudentPrefix(filterPersonNameInput('prefix', event.currentTarget.value))} onKeyDown={event => preventInvalidPersonNameKey('prefix', event)} maxLength={50} placeholder="e.g. Ms."
-                    className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-xs" />
-                </label>
-                <div>
-                  <label htmlFor="add-student-first" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">First Name *</label>
-                  <input
-                    id="add-student-first"
-                    type="text"
-                    required
-                    value={studentFirstName}
-                    readOnly={studentAutofilled}
-                    onChange={event => setStudentFirstName(filterPersonNameInput('firstName', event.target.value, (event.nativeEvent as InputEvent).isComposing))} onCompositionEnd={event => setStudentFirstName(filterPersonNameInput('firstName', event.currentTarget.value))} onKeyDown={event => preventInvalidPersonNameKey('firstName', event)}
-                    placeholder="e.g. Juan"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium text-xs"
-                  />
-                  {nameFieldError('firstName', studentFirstName) && <span role="alert" className="mt-1 block text-[10px] font-medium text-rose-600 dark:text-rose-300">{nameFieldError('firstName', studentFirstName)}</span>}
-                  {serverFieldError(addStudentFieldErrors, 'firstName', 'err-add-firstName')}
-                </div>
-                <div>
-                  <label htmlFor="add-student-middle" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Middle Name</label>
-                  <input
-                    id="add-student-middle"
-                    type="text"
-                    value={studentMiddleName}
-                    readOnly={studentAutofilled}
-                    onChange={event => setStudentMiddleName(filterPersonNameInput('middleName', event.target.value, (event.nativeEvent as InputEvent).isComposing))} onCompositionEnd={event => setStudentMiddleName(filterPersonNameInput('middleName', event.currentTarget.value))} onKeyDown={event => preventInvalidPersonNameKey('middleName', event)}
-                    placeholder="e.g. Santos"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium text-xs"
-                  />
-                  {nameFieldError('middleName', studentMiddleName) && <span role="alert" className="mt-1 block text-[10px] font-medium text-rose-600 dark:text-rose-300">{nameFieldError('middleName', studentMiddleName)}</span>}
-                  {serverFieldError(addStudentFieldErrors, 'middleName', 'err-add-middleName')}
-                </div>
-                <div>
-                  <label htmlFor="add-student-last" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Last Name *</label>
-                  <input
-                    id="add-student-last"
-                    type="text"
-                    required
-                    value={studentLastName}
-                    readOnly={studentAutofilled}
-                    onChange={event => setStudentLastName(filterPersonNameInput('lastName', event.target.value, (event.nativeEvent as InputEvent).isComposing))} onCompositionEnd={event => setStudentLastName(filterPersonNameInput('lastName', event.currentTarget.value))} onKeyDown={event => preventInvalidPersonNameKey('lastName', event)}
-                    placeholder="e.g. Dela Cruz"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium text-xs"
-                  />
-                  {nameFieldError('lastName', studentLastName) && <span role="alert" className="mt-1 block text-[10px] font-medium text-rose-600 dark:text-rose-300">{nameFieldError('lastName', studentLastName)}</span>}
-                  {serverFieldError(addStudentFieldErrors, 'lastName', 'err-add-lastName')}
-                </div>
-              </div>
-
-              <label className="block font-bold text-slate-700 dark:text-slate-300">
-                Suffix
-                <input value={studentSuffix} readOnly={studentAutofilled} onChange={event => setStudentSuffix(filterPersonNameInput('suffix', event.target.value, (event.nativeEvent as InputEvent).isComposing))} onCompositionEnd={event => setStudentSuffix(filterPersonNameInput('suffix', event.currentTarget.value))} onKeyDown={event => preventInvalidPersonNameKey('suffix', event)} maxLength={50} placeholder="e.g. Jr., III"
-                  className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-xs" />
-              </label>
-              <div className="p-2.5 bg-slate-100 dark:bg-slate-800/60 rounded-xl text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between">
-                <span className="font-semibold text-slate-500 dark:text-slate-400">Composed Name Preview:</span>
-                <span className="font-bold font-mono text-slate-800 dark:text-slate-100">
-                  {composedStudentName || '—'}
-                </span>
-              </div>
-
-              <div>
-                <label htmlFor="add-student-email" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Official Bicol University Email</label>
-                <div className="flex items-center gap-2">
-                <input
-                  id="add-student-email"
-                  type="text"
-                  inputMode="email"
-                  required
-                  value={studentEmailInput}
-                    readOnly={studentAutofilled}
-                  onChange={(e) => setStudentEmailInput(e.target.value)}
-                  placeholder="username"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium"
-                />
-                {!studentEmailInput.includes('@') && <span className="text-xs font-bold text-clinical-600 dark:text-clinical-400 whitespace-nowrap">@bicol-u.edu.ph</span>}
-                </div>
-                {serverFieldError(addStudentFieldErrors, 'email', 'err-add-email')}
-              </div>
-              {studentEmailInput.includes('@') && !isOfficialBicolEmail(studentEmailInput) && <p role="alert" className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-300">This Student cannot be added until the roster email is corrected to @bicol-u.edu.ph.</p>}
-
-              <div>
-                <label htmlFor="add-student-year" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Year Level</label>
-                <select
-                  id="add-student-year"
-                  value={studentYearInput}
-                  disabled={studentAutofilled}
-                  onChange={(e) => setStudentYearInput(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium cursor-pointer"
+              <div className="flex items-center gap-2">
+                <NamesToggle />
+                <button
+                  type="button"
+                  onClick={toggleSelectAllAvailable}
+                  disabled={eligibleAvailableStudents.length === 0}
+                  className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-clinical-400 disabled:opacity-50 cursor-pointer"
                 >
-                  <option value={1}>Year 1</option>
-                  <option value={2}>Year 2</option>
-                  <option value={3}>Year 3</option>
-                  <option value={4}>Year 4</option>
-                  <option value={5}>Year 5</option>
-                  <option value={6}>Year 6</option>
-                </select>
-                {serverFieldError(addStudentFieldErrors, 'yearLevel', 'err-add-yearLevel')}
+                  {selectedStudentIds.length === eligibleAvailableStudents.length && eligibleAvailableStudents.length > 0 ? 'Clear all' : 'Select all'}
+                </button>
               </div>
+            </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+            <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+              {loadingAvailable ? (
+                <div role="status" className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">Loading registered Students...</div>
+              ) : filteredAvailableStudents.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  {availableStudents.length === 0 ? 'All registered Students are already enrolled in this class.' : 'No registered Students match your search.'}
+                </div>
+              ) : (
+                filteredAvailableStudents.map(st => {
+                  const idNum = parseInt(st.id, 10);
+                  const validEmail = isOfficialBicolEmail(st.email);
+                  const checked = validEmail && selectedStudentIds.includes(idNum);
+                  return (
+                    <label key={st.id} className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${validEmail ? 'hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer' : 'opacity-65 cursor-not-allowed bg-slate-50/50 dark:bg-slate-900/40'}`}>
+                      <span className="flex items-center gap-3 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={!validEmail}
+                          onChange={() => { if (validEmail) toggleSelectStudent(idNum); }}
+                          className="h-4 w-4 rounded accent-clinical-600 shrink-0"
+                        />
+                        <span className="min-w-0">
+                          <span className="block font-bold text-slate-800 dark:text-slate-100">
+                            <StudentName name={st.name} studentKey={st.studentId} nested />
+                          </span>
+                          <span className="block font-mono text-[11px] text-slate-500 dark:text-slate-400">{st.studentId}</span>
+                          {!validEmail && <span className="block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Non-BU email - ask Superadmin to move email first</span>}
+                        </span>
+                      </span>
+                      {st.yearLevel ? (
+                        <span className="shrink-0 rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                          Year {st.yearLevel}
+                        </span>
+                      ) : null}
+                    </label>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                {selectedStudentIds.length} selected
+              </span>
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setIsAddStudentOpen(false)}
@@ -2543,14 +2231,14 @@ const handleSendAllStudentInvites = async () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmittingNewStudent}
+                  disabled={isSubmittingEnroll || selectedStudentIds.length === 0}
                   className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md shadow-emerald-600/20 disabled:opacity-50 cursor-pointer"
                 >
-                  {isSubmittingNewStudent ? (existingStudentMatch ? 'Enrolling...' : 'Registering...') : (existingStudentMatch ? 'Enroll existing Student' : 'Register & enroll Student')}
+                  {isSubmittingEnroll ? 'Enrolling...' : `Enroll selected (${selectedStudentIds.length})`}
                 </button>
               </div>
-            </form>
-          </div>
+            </div>
+          </form>
         </Modal>
       )}
 
@@ -2907,135 +2595,6 @@ const handleSendAllStudentInvites = async () => {
       )}
 
 
-
-      {/* Modal: Edit Student roster profile */}
-      {editingStudent && (
-        <Modal
-          isOpen={!!editingStudent}
-          onClose={() => {
-            setEditingStudent(null);
-            setEditStudentError(null);
-          }}
-          title={`Edit Student: ${editingStudent.studentId}`}
-        >
-          <form onSubmit={handleUpdateStudent} className="space-y-4 text-xs">
-            <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-              Update the canonical roster profile. Student number and class membership stay protected by the server.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <fieldset disabled={!!editingStudent.accountActivated} className="contents">
-              <label className="space-y-1 font-bold text-slate-700 dark:text-slate-300">
-                Prefix
-                <input value={editStudentPrefix} onChange={event => setEditStudentPrefix(filterPersonNameInput('prefix', event.target.value, (event.nativeEvent as InputEvent).isComposing))} onCompositionEnd={event => setEditStudentPrefix(filterPersonNameInput('prefix', event.currentTarget.value))} onKeyDown={event => preventInvalidPersonNameKey('prefix', event)} maxLength={50}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900" />
-              </label>
-              <label className="space-y-1 font-bold text-slate-700 dark:text-slate-300">
-                Suffix
-                <input value={editStudentSuffix} onChange={event => setEditStudentSuffix(filterPersonNameInput('suffix', event.target.value, (event.nativeEvent as InputEvent).isComposing))} onCompositionEnd={event => setEditStudentSuffix(filterPersonNameInput('suffix', event.currentTarget.value))} onKeyDown={event => preventInvalidPersonNameKey('suffix', event)} maxLength={50}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900" />
-              </label>
-              <label className="space-y-1 font-bold text-slate-700 dark:text-slate-300">
-                First Name *
-                <input
-                  required
-                  value={editStudentFirstName}
-                  onChange={event => setEditStudentFirstName(filterPersonNameInput('firstName', event.target.value, (event.nativeEvent as InputEvent).isComposing))} onCompositionEnd={event => setEditStudentFirstName(filterPersonNameInput('firstName', event.currentTarget.value))} onKeyDown={event => preventInvalidPersonNameKey('firstName', event)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium"
-                />
-                {nameFieldError('firstName', editStudentFirstName) && <span role="alert" className="block text-[10px] font-medium text-rose-600 dark:text-rose-300">{nameFieldError('firstName', editStudentFirstName)}</span>}
-                {serverFieldError(editStudentFieldErrors, 'firstName', 'err-edit-firstName')}
-              </label>
-              <label className="space-y-1 font-bold text-slate-700 dark:text-slate-300">
-                Last Name *
-                <input
-                  required
-                  value={editStudentLastName}
-                  onChange={event => setEditStudentLastName(filterPersonNameInput('lastName', event.target.value, (event.nativeEvent as InputEvent).isComposing))} onCompositionEnd={event => setEditStudentLastName(filterPersonNameInput('lastName', event.currentTarget.value))} onKeyDown={event => preventInvalidPersonNameKey('lastName', event)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium"
-                />
-                {nameFieldError('lastName', editStudentLastName) && <span role="alert" className="block text-[10px] font-medium text-rose-600 dark:text-rose-300">{nameFieldError('lastName', editStudentLastName)}</span>}
-                {serverFieldError(editStudentFieldErrors, 'lastName', 'err-edit-lastName')}
-              </label>
-              <label className="space-y-1 font-bold text-slate-700 dark:text-slate-300 sm:col-span-2">
-                Middle Name
-                <input
-                  value={editStudentMiddleName}
-                  onChange={event => setEditStudentMiddleName(filterPersonNameInput('middleName', event.target.value, (event.nativeEvent as InputEvent).isComposing))} onCompositionEnd={event => setEditStudentMiddleName(filterPersonNameInput('middleName', event.currentTarget.value))} onKeyDown={event => preventInvalidPersonNameKey('middleName', event)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium"
-                />
-                {nameFieldError('middleName', editStudentMiddleName) && <span role="alert" className="block text-[10px] font-medium text-rose-600 dark:text-rose-300">{nameFieldError('middleName', editStudentMiddleName)}</span>}
-                {serverFieldError(editStudentFieldErrors, 'middleName', 'err-edit-middleName')}
-              </label>
-              </fieldset>
-              {editingStudent.accountActivated && (
-                <p className="sm:col-span-2 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                  The Student changes their name from their own profile.
-                </p>
-              )}
-              <label className="space-y-1 font-bold text-slate-700 dark:text-slate-300 sm:col-span-2">
-                Institutional Email *
-                <span className="flex items-center gap-2">
-                <input
-                  required
-                  type="text"
-                  inputMode="email"
-                  value={editStudentEmail}
-                  onChange={event => setEditStudentEmail(event.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium"
-                />
-                {!editStudentEmail.includes('@') && <span className="text-xs font-bold text-clinical-600 dark:text-clinical-400 whitespace-nowrap">@bicol-u.edu.ph</span>}
-                </span>
-                {serverFieldError(editStudentFieldErrors, 'email', 'err-edit-email')}
-              </label>
-              <label className="space-y-1 font-bold text-slate-700 dark:text-slate-300">
-                Year Level *
-                <select
-                  value={editStudentYearLevel}
-                  onChange={event => setEditStudentYearLevel(Number(event.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-medium cursor-pointer"
-                >
-                  <option value={1}>Year 1</option>
-                  <option value={2}>Year 2</option>
-                  <option value={3}>Year 3</option>
-                  <option value={4}>Year 4</option>
-                  <option value={5}>Year 5</option>
-                  <option value={6}>Year 6</option>
-                </select>
-                {serverFieldError(editStudentFieldErrors, 'yearLevel', 'err-edit-yearLevel')}
-              </label>
-            </div>
-
-            {editStudentEmail.includes('@') && !isOfficialBicolEmail(editStudentEmail) && <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-300">Use an official @bicol-u.edu.ph email address.</p>}
-            {editStudentError && (
-              <div role="alert" className="flex items-start gap-3 rounded-xl border p-3 text-xs border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{editStudentError}</span>
-              </div>
-            )}
-
-            <div className="pt-2 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingStudent(null);
-                  setEditStudentError(null);
-                }}
-                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isUpdatingStudent}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md shadow-emerald-600/20 disabled:opacity-50 cursor-pointer"
-              >
-                {isUpdatingStudent ? 'Saving Student...' : 'Save Student'}
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
 
       {/* Modal: Edit Class Section Details */}
       {editingClass && (

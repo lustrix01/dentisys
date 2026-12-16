@@ -5,6 +5,10 @@ import {
   buildPlan, buildPreview, checkWorkbookFile, emptyDecisions, headerWarnings, isUsed, OUT, parseSheet, parseWorkbook,
   type Cell, type ImportContext, type SavedAssessment, type SavedCategory,
 } from '../utils/gradeSheetImport.ts';
+import {
+  buildOfficialGradeSheet, sheetValues,
+  type OfficialGradeSheetInput, type OfficialSheetAssessment,
+} from '../utils/officialGradeSheetExport.ts';
 
 // Made-up sheet in the official layout (columns by letter, rows 1-based).
 const colNo = (L: string) => [...L].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
@@ -262,4 +266,122 @@ test('columns of an attendance-sourced category are skipped: not new, not counte
   // ordinary classes still list it
   const plain = buildPreview(sheets(), ctx(), emptyDecisions());
   assert.ok(plain.sheets[0].items.some(i => i.item.title === 'Recitation'));
+});
+
+test('DentiSYS Comprehensive Grade Sheet round-trip: Lecture+Lab and Lecture-only, Student No. first with Name fallback', () => {
+  const makeRoundTrip = (mode: 'lecture_laboratory' | 'lecture') => {
+    const midCats = [
+      { id: 1, name: 'Term Exam', weight: 60, component: 'Lecture' as const, sortOrder: 1, sourceKind: 'assessment' as const },
+      { id: 2, name: 'Quiz', weight: 40, component: 'Lecture' as const, sortOrder: 2, sourceKind: 'assessment' as const },
+      ...(mode === 'lecture_laboratory'
+        ? [{ id: 3, name: 'Practical', weight: 100, component: 'Laboratory' as const, sortOrder: 3, sourceKind: 'assessment' as const }]
+        : []),
+    ];
+    const finCats = [
+      { id: 4, name: 'Term Exam', weight: 100, component: 'Lecture' as const, sortOrder: 1, sourceKind: 'assessment' as const },
+    ];
+    const exportAssessments: OfficialSheetAssessment[] = [
+      { id: 'a1', title: 'Midterm Exam', maxScore: 100, gradingCategoryId: '1', gradingPeriod: 'Midterm', transmutationEnabled: true, transmutationMinimumPercentage: 50, transmutationMaximumPercentage: 100 },
+      { id: 'a2', title: 'Quiz 1', maxScore: 20, gradingCategoryId: '2', gradingPeriod: 'Midterm', transmutationEnabled: true, transmutationMinimumPercentage: 50, transmutationMaximumPercentage: 100 },
+      ...(mode === 'lecture_laboratory'
+        ? [{ id: 'a3', title: 'Lab Practical 1', maxScore: 50, gradingCategoryId: '3', gradingPeriod: 'Midterm' as const, transmutationEnabled: true, transmutationMinimumPercentage: 50, transmutationMaximumPercentage: 100 }]
+        : []),
+      { id: 'a4', title: 'Final Exam', maxScore: 100, gradingCategoryId: '4', gradingPeriod: 'Final', transmutationEnabled: true, transmutationMinimumPercentage: 50, transmutationMaximumPercentage: 100 },
+    ];
+    const exportStudents = [
+      { id: 's1', studentId: '2026-0001', name: 'Alonzo, Bea Santos', firstName: 'Bea', middleName: 'Santos', lastName: 'Alonzo' },
+      { id: 's2', studentId: '2026-0002', name: 'Cruz, Dana Lim', firstName: 'Dana', middleName: 'Lim', lastName: 'Cruz' },
+    ];
+    const exportScores = [
+      { assessmentId: 'a1', studentId: 's1', score: 80 },
+      { assessmentId: 'a2', studentId: 's1', score: 18 },
+      ...(mode === 'lecture_laboratory' ? [{ assessmentId: 'a3', studentId: 's1', score: 42 }] : []),
+      { assessmentId: 'a4', studentId: 's1', score: 85 },
+      { assessmentId: 'a1', studentId: 's2', score: 70 },
+    ];
+    const input: OfficialGradeSheetInput = {
+      course: {
+        code: 'DM 116',
+        title: 'Operative Dentistry 1',
+        section: 'A',
+        semester: '1ST',
+        schoolYear: '2026-2027',
+      },
+      config: {
+        id: 'cfg1',
+        course: { id: 1, code: 'DM 116', name: 'Operative Dentistry 1' },
+        semester: '1ST',
+        schoolYear: '2026-2027',
+        version: 1,
+        schemaMode: 'periods',
+        componentMode: mode,
+        componentWeights: { lecture: 60, laboratory: 40 },
+        termRatio: { midterm: 50, final: 50 },
+        categories: [],
+        midtermCategories: midCats,
+        finalCategories: finCats,
+      } as unknown as OfficialGradeSheetInput['config'],
+      assessments: exportAssessments,
+      students: exportStudents,
+      scores: exportScores,
+      results: {},
+    };
+    const sheets = buildOfficialGradeSheet(input);
+    const grid = sheetValues(sheets[0]) as Cell[][];
+    return { grid, midCats, finCats, exportAssessments, exportStudents };
+  };
+
+  const lecLab = makeRoundTrip('lecture_laboratory');
+  lecLab.grid[10][1] = 'Changed Display Name';
+  lecLab.grid[10][2] = 90;
+  lecLab.grid[11][0] = '';
+  lecLab.grid[11][2] = 'bad';
+
+  const parsed = parseWorkbook([{ sheet: 'Grade Sheet', data: lecLab.grid }]);
+  assert.equal(parsed.length, 2);
+  assert.deepEqual(parsed.map(s => s.component), ['Lecture', 'Laboratory']);
+
+  const rtCtx: ImportContext = {
+    classId: 'c1',
+    categories: [
+      ...lecLab.midCats.map(c => ({ id: c.id, name: c.name, weight: c.weight, period: 'Midterm' as const, component: c.component, attendance: false })),
+      ...lecLab.finCats.map(c => ({ id: c.id, name: c.name, weight: c.weight, period: 'Final' as const, component: c.component, attendance: false })),
+    ],
+    assessments: lecLab.exportAssessments.map(a => ({
+      id: a.id,
+      title: a.title,
+      maxScore: a.maxScore,
+      period: a.gradingPeriod ?? 'Midterm',
+      component: a.gradingCategoryId === '3' ? 'Laboratory' as const : 'Lecture' as const,
+      categoryId: Number(a.gradingCategoryId),
+      attendance: false,
+    })),
+    students: lecLab.exportStudents.map(s => ({ ...s, studentNo: s.studentId })),
+    saved: { 'a1|s1': 80, 'a2|s1': 18, 'a3|s1': 42, 'a4|s1': 85, 'a1|s2': 70 },
+    cls: { courseName: 'Operative Dentistry 1', semester: '1ST', schoolYear: '2026-2027' },
+  };
+
+  const preview = buildPreview(parsed, rtCtx, emptyDecisions());
+  const lecSheet = preview.sheets.find(s => s.component === 'Lecture')!;
+  const lecRows = lecSheet.rows;
+  assert.equal(lecRows[0].studentId, 's1');
+  assert.equal(lecRows[1].studentId, 's2');
+  assert.equal(preview.counts.changedUnticked, 1);
+  assert.equal(preview.counts.held, 1);
+
+  const planWithoutReplace = buildPlan(preview, rtCtx, emptyDecisions());
+  assert.equal(planWithoutReplace.scores.length, 0);
+
+  const changedItem = lecSheet.items.find(i => i.assessment?.id === 'a1')!.item.key;
+  const dec = emptyDecisions();
+  dec.replace[`${changedItem}|s1`] = true;
+  const previewWithReplace = buildPreview(parsed, rtCtx, dec);
+  const planWithReplace = buildPlan(previewWithReplace, rtCtx, dec);
+  assert.equal(planWithReplace.scores.length, 1);
+  assert.deepEqual(planWithReplace.scores[0], { itemKey: changedItem, studentId: 's1', score: 90 });
+
+  const lecOnly = makeRoundTrip('lecture');
+  const parsedOnly = parseWorkbook([{ sheet: 'Grade Sheet', data: lecOnly.grid }]);
+  assert.equal(parsedOnly.length, 1);
+  assert.equal(parsedOnly[0].component, 'Lecture');
 });

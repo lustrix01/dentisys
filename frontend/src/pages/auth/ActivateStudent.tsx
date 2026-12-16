@@ -84,7 +84,7 @@ export function ActivateStudent() {
             <div className="mt-5 rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-800">
               <p className="font-semibold text-slate-800 dark:text-slate-100">{invitation.studentName} <span className="font-normal text-slate-500">({invitation.studentNumber})</span></p>
               <p className="mt-1 text-slate-600 dark:text-slate-300">{invitation.email}</p>
-              <p className="mt-1 text-xs text-slate-500">Class: {invitation.className}</p>
+              {invitation.className && <p className="mt-1 text-xs text-slate-500">Class: {invitation.className}</p>}
             </div>
             <label htmlFor="student-password" className="mt-5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
               Password

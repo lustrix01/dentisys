@@ -1,6 +1,6 @@
 # Official class list import contract
 
-Status: **Current roster-import contract**, implemented. Grade-sheet score import is retired from the Faculty interface; the former grade-sheet rules below are retained as historical reference only. Official exports are in [official-exports.md](official-exports.md).
+Status: **Current import contract**, implemented. Covers official class list PDF/CSV roster import (Superadmin canonical Student import and Faculty enroll-existing-only roster import) and Grade Computation `.xlsx` score import (both DentiSYS exported Comprehensive Grade Sheet round-trip and official BUCDM multi-sheet workbooks). Official exports are in [official-exports.md](official-exports.md).
 
 Owner rule: Faculty upload the school's files exactly as the school gives them. DentiSYS adapts to the layout; it never asks Faculty to change a file.
 
@@ -33,13 +33,14 @@ Example warning (P5), using the files as named:
 
 > This file is for **DM 102 · DMD 2 · AY 2025-2026 1st Semester**. You picked **DM 100 · DMD-1A · AY 2026-2027 1st Semester**. Check you chose the right file.
 
-## 2. Retired: official grade sheet workbook score import
+## 2. Official grade sheet workbook score import
 
-The Grade Computation import tab and Faculty workflow have been removed. Faculty enter scores through Student Scores Entry or Full Matrix View. The former parsing and import rules below are historical reference only and are not a supported product workflow.
+Where: Grade Computation → **Import Grade Sheet** (5th sub-tab on active, unsubmitted classes; hidden on past, archived, and submitted classes and enforced by server `GRD-004` `academic_class_section_is_closed` 409 lock).
 
-Where: Grade Computation → Import Grade Sheets.
+### Supported `.xlsx` layouts (auto-detected)
 
-### Layout (as given)
+1. **DentiSYS exported Comprehensive Grade Sheet** (`Grade Sheet` single worksheet from `officialGradeSheetExport.ts`): rows 1–5 title/section/term, rows 6–10 Period / Component / Category `(weight%)` / Assessment `(Max N)` / `Score | % | Transmuted`, rows 11+ `Student No.` + `Full Name` + scores. Students match by **Student Number first** (exact, case-insensitive) before falling back to Name matching, enabling `Export Excel -> edit offline -> Import Grade Sheet` round-trips.
+2. **Official BUCDM multi-sheet workbook** (`LEC` / `LAB` sheets):
 
 - One sheet per component, found by its title row, not by sheet name (sheet names vary: "Sheet2", "dental"):
   - title row 4: `OPERATIVE DENTISTRY 1 (LEC)` or `(LAB)`; row 5: `2ND SEMESTER, AY 2025-2026`.

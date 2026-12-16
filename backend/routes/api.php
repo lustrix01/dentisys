@@ -57,6 +57,9 @@ return [
     ['method' => 'POST', 'path' => '/api/admin/people/transfer-dean', 'handler' => 'handle_admin_people'],
     ['method' => 'POST', 'path' => '/api/admin/people/invitation/resend', 'handler' => 'handle_admin_people'],
     ['method' => 'POST', 'path' => '/api/admin/people/invitation/revoke', 'handler' => 'handle_admin_people'],
+    ['method' => 'POST', 'path' => '/api/admin/people/students', 'handler' => 'handle_admin_people'],
+    ['method' => 'POST', 'path' => '/api/admin/people/students/update', 'handler' => 'handle_admin_people'],
+    ['method' => 'POST', 'path' => '/api/admin/people/students/invite', 'handler' => 'handle_admin_people'],
     ['method' => 'GET', 'path' => '/api/admin/classes', 'handler' => 'handle_admin_classes'],
     ['method' => 'GET', 'path' => '/api/admin/classes/filters', 'handler' => 'handle_admin_classes'],
     ['method' => 'GET', 'path' => '/api/admin/classes/detail', 'handler' => 'handle_admin_classes'],
@@ -507,18 +510,6 @@ return [
         'path' => '/api/faculty/students',
         'handler' => 'handle_faculty_students',
         'has_params' => false,
-    ],
-    [
-        'method' => 'POST',
-        'path' => '/api/faculty/students',
-        'handler' => 'handle_faculty_student_create',
-        'has_params' => false,
-    ],
-    [
-        'method' => 'PUT',
-        'path' => '/api/faculty/students/{student_id}',
-        'handler' => 'handle_faculty_student_update',
-        'has_params' => true,
     ],
     [
         'method' => 'POST',

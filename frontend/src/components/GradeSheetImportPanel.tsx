@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, FileSpreadsheet, Save, Upload } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from './Card';
 import { requestConfirmation } from './FeedbackCenter';
+import { ensureStudentNamesShown, NamesToggle, StudentName, useStudentNamesShown } from './NamePrivacyToggle';
 import type { Assessment, AssessmentScore, Student } from '../types';
 import type { FacultyGradingCategoryItem, FacultyGradingConfiguration } from '../services/apiClient';
 import {
@@ -90,12 +91,14 @@ export const GradeSheetImportPanel: React.FC<Props> = ({
     });
     return {
       classId, categories: cats, assessments: savedAssessments, saved, cls, lectureOnly: config?.componentMode === 'lecture',
-      students: students.map(s => ({ id: s.id, name: s.name, firstName: s.firstName, middleName: s.middleName, lastName: s.lastName })),
+      students: students.map(s => ({ id: s.id, studentNo: s.studentId, name: s.name, firstName: s.firstName, middleName: s.middleName, lastName: s.lastName })),
     };
   }, [classId, config, assessments, scores, students, cls]);
 
   const preview = useMemo(() => buildPreview(sheets, ctx, dec), [sheets, ctx, dec]);
+  const namesShown = useStudentNamesShown();
   const nameOf = (id: string) => students.find(s => s.id === id)?.name ?? id;
+  const studentNoOf = (id: string) => students.find(s => s.id === id)?.studentId ?? id;
 
   const readFile = async (file: File) => {
     setError(''); setSheets([]); setDec(emptyDecisions()); setFileName(file.name);
@@ -106,8 +109,8 @@ export const GradeSheetImportPanel: React.FC<Props> = ({
       if (problem) { setError(problem); return; }
       const { default: readExcelFile } = await import('read-excel-file/browser');
       const parsed = parseWorkbook((await readExcelFile(file)) as Array<{ sheet: string; data: Cell[][] }>);
-      if (!parsed.length) setError('No grade sheet was found in this workbook. Each sheet needs the official layout (maximum points in row 9).');
-      else if (parsed.every(sheet => sheet.rows.length === 0 || !sheet.items.some(isUsed))) setError('No student scores were found in this workbook. Each sheet needs the official layout: maximum points in row 9 and student rows below row 9.');
+      if (!parsed.length) setError('No grade sheet was found in this workbook. Upload a DentiSYS exported Comprehensive Grade Sheet (.xlsx) or an official BUCDM workbook (maximum points in row 9).');
+      else if (parsed.every(sheet => sheet.rows.length === 0 || !sheet.items.some(isUsed))) setError('No student scores were found in this workbook. Check that the sheet contains assessments with maximum scores and student rows.');
       else setSheets(parsed);
     } catch (err) {
       // Keep the reader's own message when it explains the failure; never replace it with a bare generic line.
@@ -239,7 +242,10 @@ export const GradeSheetImportPanel: React.FC<Props> = ({
     if (!used.length) return null;
     return (
       <div className="space-y-2">
-        <h4 className={sectionTitle}>Students · {sv.sheet.name}{sv.component ? ` · ${sv.component}` : ''}</h4>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className={sectionTitle}>Students - {sv.sheet.name}{sv.component ? ` - ${sv.component}` : ''}</h4>
+          <NamesToggle />
+        </div>
         <div className="table-pin table-pin-first border border-slate-200 dark:border-slate-800 rounded-2xl">
           <table className="min-w-full divide-y dark:divide-slate-800 text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800">
@@ -256,26 +262,40 @@ export const GradeSheetImportPanel: React.FC<Props> = ({
               {sv.rows.map(r => {
                 const blocked = r.state === 'pick' || r.state === 'duplicate';
                 const options = r.candidates.length > 1 ? r.candidates : students.map(s => s.id);
+                const rowKey = r.studentId ? studentNoOf(r.studentId) : (r.row.studentNo || r.row.name || String(r.row.rowNo));
                 return (
                   <tr key={r.row.rowNo} className={blocked ? 'bg-rose-50/60 dark:bg-rose-950/20' : ''}>
-                    <td className="px-3 py-2 text-slate-500 dark:text-slate-400">{r.row.no || r.row.rowNo}</td>
-                    <td className="px-3 py-2 font-semibold text-slate-800 dark:text-slate-100">{r.row.name || <span className="text-slate-500 dark:text-slate-400 font-normal">(no name)</span>}</td>
+                    <td className="px-3 py-2 text-slate-500 dark:text-slate-400">{r.row.studentNo || r.row.no || r.row.rowNo}</td>
+                    <td className="px-3 py-2 font-semibold text-slate-800 dark:text-slate-100">
+                      {r.row.name ? <StudentName name={r.row.name} studentKey={rowKey} /> : <span className="text-slate-500 dark:text-slate-400 font-normal">(no name)</span>}
+                    </td>
                     <td className="px-3 py-2 min-w-[14rem]">
-                      {r.state === 'matched' && <span className="text-emerald-700 dark:text-emerald-400 font-semibold"><Check className="inline w-3.5 h-3.5 mr-1" />{nameOf(r.studentId!)}</span>}
+                      {r.state === 'matched' && (
+                        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold">
+                          <Check className="inline w-3.5 h-3.5 shrink-0" />
+                          <StudentName name={nameOf(r.studentId!)} studentKey={studentNoOf(r.studentId!)} />
+                        </span>
+                      )}
                       {r.state === 'empty' && <span className="text-slate-500 dark:text-slate-400">No scores in this row</span>}
                       {r.state === 'out' && (
                         <span className="text-slate-500 dark:text-slate-400">Left out <button type="button" className={`${btnCls} ml-2`} onClick={() => setIn('pick', r.decisionKey, undefined)}>Undo</button></span>
                       )}
                       {r.state === 'duplicate' && (
-                        <span className="text-rose-700 dark:text-rose-400 font-semibold">{nameOf(r.studentId!)} is on two rows{' '}
-                          <button type="button" className={btnCls} onClick={() => setIn('pick', r.decisionKey, OUT)}>Leave out</button></span>
+                        <span className="text-rose-700 dark:text-rose-400 font-semibold">
+                          <StudentName name={nameOf(r.studentId!)} studentKey={studentNoOf(r.studentId!)} inline /> is on two rows{' '}
+                          <button type="button" className={btnCls} onClick={() => setIn('pick', r.decisionKey, OUT)}>Leave out</button>
+                        </span>
                       )}
                       {r.state === 'pick' && (
                         <span className="flex flex-wrap items-center gap-2">
-                          <select aria-label={`Student for row ${r.row.rowNo}`} className={selectCls} value={dec.pick[r.decisionKey] ?? ''} onChange={e => setIn('pick', r.decisionKey, e.target.value)}>
-                            <option value="">{r.candidates.length > 1 ? 'Several matches: choose…' : 'No match: choose…'}</option>
-                            {options.map(id => <option key={id} value={id}>{nameOf(id)}</option>)}
-                          </select>
+                          {namesShown ? (
+                            <select aria-label={`Student for row ${r.row.rowNo}`} className={selectCls} value={dec.pick[r.decisionKey] ?? ''} onChange={e => setIn('pick', r.decisionKey, e.target.value)}>
+                              <option value="">{r.candidates.length > 1 ? 'Several matches: choose...' : 'No match: choose...'}</option>
+                              {options.map(id => <option key={id} value={id}>{nameOf(id)}</option>)}
+                            </select>
+                          ) : (
+                            <button type="button" className={btnCls} onClick={() => void ensureStudentNamesShown()}>Verify to pick student</button>
+                          )}
                           <button type="button" className={btnCls} onClick={() => setIn('pick', r.decisionKey, OUT)}>Leave out</button>
                         </span>
                       )}
@@ -312,7 +332,7 @@ export const GradeSheetImportPanel: React.FC<Props> = ({
               <span>Import grade sheets</span>
             </CardTitle>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Upload the official grade sheet workbook (.xlsx) exactly as the school gives it. Only raw scores are imported; DentiSYS calculates the grades.
+              Upload a DentiSYS exported Comprehensive Grade Sheet (.xlsx) or the official BUCDM multi-sheet workbook (.xlsx). Only raw scores are imported; DentiSYS calculates the grades.
             </p>
           </div>
           <span className="shrink-0 text-[10px] font-bold px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 self-start">
