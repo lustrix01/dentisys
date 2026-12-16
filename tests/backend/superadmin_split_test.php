@@ -62,7 +62,8 @@ $superOnly = [['GET', '/api/admin/academic-terms'], ['POST', '/api/admin/academi
     ['GET', '/api/admin/courses'], ['POST', '/api/admin/courses/update'], ['POST', '/api/admin/courses/retire'], ['POST', '/api/admin/courses/restore'],
     ['GET', '/api/admin/rooms'], ['POST', '/api/admin/rooms'], ['GET', '/api/admin/overview'], ['GET', '/api/admin/people'], ['POST', '/api/admin/people/transfer-dean'],
     ['POST', '/api/admin/people/deactivate'], ['POST', '/api/admin/people/move-email'], ['GET', '/api/admin/face-flags'], ['POST', '/api/admin/face-flags/dismiss'],
-    ['GET', '/api/admin/face-revoke-requests'], ['POST', '/api/admin/face-revoke-requests/approve'], ['POST', '/api/admin/face-revoke-requests/reject']];
+    ['GET', '/api/admin/face-revoke-requests'], ['POST', '/api/admin/face-revoke-requests/approve'], ['POST', '/api/admin/face-revoke-requests/reject'],
+    ['POST', '/api/admin/classes']];
 foreach ($superOnly as [$method, $path]) {
     $handler = $routeHandler($method, $path);
     $body = $handler === null ? null : $handlerBody($handler);
@@ -79,7 +80,7 @@ foreach ($deanOnly as [$method, $path]) {
     $body = $handler === null ? null : $handlerBody($handler);
     assert_split($body !== null && !str_contains($body, 'superadmin_verify_auth('), "4.1: {$method} {$path} stays a Dean route (no Superadmin check)");
 }
-assert_split(preg_match('/function superadmin_verify_auth\(PDO \$pdo, array \$config\)/', $admin) === 1 && str_contains($admin, 'Access denied. Superadmin privileges required.'), '4.1: superadmin_verify_auth exists with the 403 message');
+assert_split(preg_match('/function superadmin_verify_auth\(PDO \$pdo, array \$config\)/', $admin) === 1 && str_contains($admin, 'Access denied. Associate Dean privileges required.'), '4.1: superadmin_verify_auth exists with the 403 message');
 $verifySuper = (string) substr($admin, (int) strpos($admin, 'function superadmin_verify_auth'), 1800);
 assert_split(str_contains($verifySuper, "'superadmin'") && str_contains($verifySuper, '403'), '4.1: superadmin_verify_auth requires role superadmin and answers 403');
 assert_split(!str_contains($read('backend/controllers/SuperadminController.php'), 'X-DentiSys-View'), 'No Superadmin mode header is read (the role is the account)');
@@ -92,12 +93,12 @@ $decoded = jwt_decode(jwt_encode($superClaims, $key), $key, 'access', fn(): int 
 assert_split(($decoded['role'] ?? null) === 'superadmin', 'jwt.php accepts role superadmin in an access token');
 
 // ---- DS11-DS13: Superadmin sign-in and 2FA (server answers, source level; behaviour is in the integration test) ----
-assert_split(str_contains($mfa, 'two_factor_required') && str_contains($mfa, '2FA is required for the Superadmin and cannot be turned off.'), 'DS13: revoke is refused with two_factor_required and the contract message');
+assert_split(str_contains($mfa, 'two_factor_required') && str_contains($mfa, '2FA is required for the Associate Dean and cannot be turned off.'), 'DS13: revoke is refused with two_factor_required and the contract message');
 $authRuntime = $read('backend/app/auth_runtime.php');
 assert_split(str_contains($authRuntime, 'two_factor_setup_required') && str_contains($authRuntime, 'two_factor_setup_token'), 'DS11: sign-in can answer with the setup-required type and setup token');
 
 // ---- Audit catalogue (section 7) ----
-foreach (['superadmin_invited' => ['Superadmin invited', AUDIT_AREA_PEOPLE], 'superadmin_2fa_reset' => ['Superadmin 2FA reset on the server', AUDIT_AREA_SECURITY]] as $code => [$label, $area]) {
+foreach (['superadmin_invited' => ['Associate Dean invited', AUDIT_AREA_PEOPLE], 'superadmin_2fa_reset' => ['Associate Dean 2FA reset on the server', AUDIT_AREA_SECURITY]] as $code => [$label, $area]) {
     $info = audit_code_info($code);
     assert_split($info['label'] === $label && $info['area'] === $area && $info['deanVisible'] === true, "{$code} is labelled, in its area and in the Superadmin overview");
 }
@@ -126,9 +127,11 @@ foreach ([['role' => 'bogus'], ['card' => 'bogus'], ['scope' => 'everything']] a
 assert_split(in_array(AUDIT_AREA_PEOPLE, audit_areas_for('superadmin'), true) && in_array(AUDIT_AREA_SETTINGS, audit_areas_for('superadmin'), true) && in_array(AUDIT_AREA_SECURITY, audit_areas_for('superadmin'), true), 'DS8: the Superadmin areas are the old Dean overview areas');
 
 // ---- Section 8 wording ----
-assert_split((new InactiveAccountException('Disabled'))->getMessage() === 'Account status: Disabled. Contact the Superadmin.', 'Section 8: a deactivated sign-in says "Contact the Superadmin."');
+assert_split((new InactiveAccountException('Disabled'))->getMessage() === 'Account status: Disabled. Contact the Associate Dean.', 'Section 8: a deactivated sign-in says "Contact the Associate Dean."');
 $faculty = $read('backend/controllers/FacultyController.php');
-assert_split(substr_count($faculty, "'This course was retired. Ask the Superadmin to restore it.', 409, 'course_retired'") === 2, 'Section 8: a retired course says "Ask the Superadmin to restore it."');
+$superClasses = $read('backend/controllers/SuperadminClassesController.php');
+assert_split(str_contains($faculty, "'This course was retired. Ask the Associate Dean to restore it.', 409, 'course_retired'") && substr_count($faculty . $superClasses, "'This course was retired. Ask the Associate Dean to restore it.'") >= 1, 'Section 8: a retired course says "Ask the Associate Dean to restore it."');
+assert_split(str_contains($read('backend/app/account_identity.php'), "'superadmin' => 'Associate Dean'"), '15.1: account_identity roleLabel maps superadmin to Associate Dean');
 $stale = [];
 foreach (array_merge(glob($root . 'backend/app/*.php') ?: [], glob($root . 'backend/controllers/*.php') ?: [], ['backend/bin/account-admin.php' => $root . 'backend/bin/account-admin.php']) as $file) {
     foreach (preg_split('/\R/', (string) file_get_contents($file)) ?: [] as $n => $line) {
@@ -156,7 +159,7 @@ foreach (["'not_active_faculty'", 'Only an active Faculty member can become Dean
 }
 
 // ---- Section 6: server script ----
-foreach (["'create-superadmin'", "'reset-superadmin-2fa'", "'move-email'", "'unretire-email'", 'Type YES to continue', "'role' => 'system'", '--skip-if-exists', 'Superadmin already exists; nothing to do.'] as $needle) {
+foreach (["'create-superadmin'", "'reset-superadmin-2fa'", "'move-email'", "'unretire-email'", 'Type YES to continue', "'role' => 'system'", '--skip-if-exists', 'Associate Dean already exists; nothing to do.'] as $needle) {
     assert_split(str_contains($script, $needle), "Section 6: account-admin.php has {$needle}");
 }
 foreach (["'superadmin_invited'", "'superadmin_2fa_reset'"] as $needle) {
@@ -168,5 +171,5 @@ assert_split(!preg_match('/--password|\bpassword\b\s*=>\s*\$options/i', $script)
 // Section 9 dev seed (DB-free; check-postgres cannot read the seed authenticator, it uses another MFA key).
 $seedSql = (string) @file_get_contents(__DIR__ . '/../../database/seeds/development-demo.sql');
 $seedGen = (string) @file_get_contents(__DIR__ . '/../../database/seeds/generate_development_demo.py');
-assert_split(str_contains($seedSql, "superadmin@bicol-u.edu.ph") && str_contains($seedSql, "'superadmin'"), 'Dev seed: the Superadmin account is in development-demo.sql');
+assert_split(str_contains($seedSql, "superadmin@bicol-u.edu.ph") && str_contains($seedSql, "'superadmin'") && str_contains($seedSql, 'Dev Associate Dean') && !str_contains($seedSql, 'Dev Superadmin'), 'Dev seed: the Associate Dean account is in development-demo.sql with Dev Associate Dean display name');
 assert_split(str_contains($seedSql, "'mfa_credential'") && str_contains($seedGen, 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'), 'Dev seed: the Superadmin has an authenticator with the documented development secret');

@@ -7290,7 +7290,7 @@ function handle_faculty_profile_update(): void
         if ($sqlState === '23505') {
             safe_error_response('That email address is already used by another account.', 409);
         } elseif ($sqlState === '23514' || $sqlState === 'P0001') {
-            safe_error_response('Your profile could not be saved because your linked Student record does not match this account. Contact the Superadmin.', 409);
+            safe_error_response('Your profile could not be saved because your linked Student record does not match this account. Contact the Associate Dean.', 409);
         } else {
             safe_error_response('Internal server error.', 500);
         }
@@ -8091,7 +8091,7 @@ function faculty_resolve_catalog_course(
     $find->execute([$courseCode]);
     $existing = $find->fetch(PDO::FETCH_ASSOC);
     if (is_array($existing) && $existing['status'] === 'retired') { // ADM-001 SA16: a retired code cannot be typed again
-        throw new AttendanceSessionException('This course was retired. Ask the Superadmin to restore it.', 409, 'course_retired');
+        throw new AttendanceSessionException('This course was retired. Ask the Associate Dean to restore it.', 409, 'course_retired');
     }
     if (is_array($existing)) {
         // Record the lecture/lab split once for older courses that never had it.
@@ -8170,152 +8170,6 @@ function faculty_class_semester_label(string $semester): string
 function normalize_course_semester(?string $sem): ?string
 {
     return academic_term_semester($sem);
-}
-
-function handle_faculty_class_create(): void
-{
-    $context = [
-        'request_id' => request_id(),
-        'ip_address' => request_ip(),
-        'user_agent' => request_user_agent(),
-        'http_method' => request_method(),
-        'endpoint' => request_path(),
-    ];
-
-    try {
-        $config = app_config();
-        $pdo = create_pdo($config);
-        $authCtx = faculty_verify_auth($pdo, $config);
-
-        $body = request_body();
-        if (!$body['has_body']) {
-            safe_error_response('Request body required.', 400);
-            return;
-        }
-
-        $data = $body['data'];
-        $csName = normalize_spaces(validate_required_string($data, 'csName', 2, 255));
-        $courseId = (int) ($data['courseId'] ?? 0);
-        $courseCode = isset($data['courseCode']) ? normalize_spaces((string) $data['courseCode'], true) : '';
-        $courseName = isset($data['courseName']) ? normalize_spaces((string) $data['courseName']) : '';
-        $pdo->beginTransaction();
-        academic_terms_lock($pdo);
-        $term = academic_term_for_class_create($pdo, $data);
-        if ($term['end_date'] < (new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d')) {
-            throw new ValidationException(['academicTermId' => 'This term has ended. Pick a current or upcoming term.']);
-        }
-        $schoolYear = $term['school_year'];
-        $semester = faculty_class_semester_label($term['semester']);
-        $rawYearLevel = $data['yearLevel'] ?? 1;
-        $yearLevel = is_numeric($rawYearLevel) ? (int) $rawYearLevel : 0;
-        if ($yearLevel < 1 || $yearLevel > 6) {
-            throw new ValidationException(['yearLevel' => 'Year level must be an integer between 1 and 6.']);
-        }
-        $block = normalize_spaces(validate_optional_string($data, 'block', 1, 50), true) ?: 'A';
-        $labRoom = normalize_spaces(validate_optional_string($data, 'labRoom', 1, 100));
-        $lecRoom = normalize_spaces(validate_optional_string($data, 'lecRoom', 1, 100));
-        $meetings = array_key_exists('meetings', $data) ? class_meetings_validate($data['meetings']) : null;
-        [$lectureUnits, $labUnits] = faculty_parse_component_units($data);
-        if (mb_strlen($courseCode) > 50) {
-            throw new ValidationException(['courseCode' => 'Course code must be at most 50 characters.']);
-        }
-
-        $courseTitle = null;
-        if ($courseCode !== '') {
-            $course = faculty_resolve_catalog_course(
-                $pdo, $courseCode, $courseName, $lectureUnits, $labUnits, $yearLevel, $semester, (int) $authCtx['user_id']
-            );
-            $courseId = $course['courseId'];
-            $courseTitle = faculty_class_course_title($courseName, $course['catalogName']);
-        } elseif ($courseId > 0) {
-            $catalogStmt = $pdo->prepare('SELECT name, status FROM courses WHERE course_id = ?');
-            $catalogStmt->execute([$courseId]);
-            $catalog = $catalogStmt->fetch(PDO::FETCH_ASSOC);
-            if ($catalog === false) {
-                $courseId = 0;
-            } elseif ($catalog['status'] === 'retired') {
-                throw new AttendanceSessionException('This course was retired. Ask the Superadmin to restore it.', 409, 'course_retired');
-            } else {
-                $courseTitle = faculty_class_course_title($courseName, (string) $catalog['name']);
-            }
-        }
-
-        if ($courseId <= 0) {
-            $pdo->rollBack();
-            safe_error_response('Valid courseId or courseCode is required.', 400);
-            return;
-        }
-
-        class_rooms_require_active($pdo, $lecRoom, $labRoom, $meetings ?? []);
-        $conflictErr = faculty_check_schedule_conflict($pdo, $schoolYear, $semester, (int) $authCtx['user_id'], $lecRoom, $labRoom, 0, $meetings);
-        if ($conflictErr !== null) {
-            $pdo->rollBack();
-            safe_error_response($conflictErr, 422);
-            return;
-        }
-        $overlaps = class_meetings_overlap_gate($pdo, $data, $term['start_date'], $term['end_date'], (int) $authCtx['user_id'],
-            $meetings ?? array_merge(class_meetings_legacy($lecRoom, 'Lecture'), class_meetings_legacy($labRoom, 'Laboratory')), 0);
-
-        $termCode = "{$schoolYear}-{$semester}";
-
-        try {
-            $stmt = $pdo->prepare("
-                INSERT INTO class_sections (
-                    cs_name, course_id, course_title, instructor_user_id, semester, school_year, year_level, lab_room, lec_room, block, status, term_code, term_start_date, term_end_date, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active', ?, NULL, NULL, CURRENT_TIMESTAMP(6)) RETURNING cs_id
-            ");
-            $stmt->execute([
-                $csName, $courseId, $courseTitle, $authCtx['user_id'], $semester, $schoolYear, $yearLevel, $labRoom, $lecRoom, $block, $termCode
-            ]);
-            $newCsId = (int) $stmt->fetchColumn();
-            if ($meetings !== null) class_meetings_save($pdo, $newCsId, $meetings);
-
-            $macKey = config_key_bytes_at_least($config['audit']['mac_key_b64'], 32, 'AUDIT_MAC_KEY');
-            $auditCtx = audit_begin_operation($pdo);
-            audit_finish_operation($pdo, $auditCtx, [
-                'module_code' => 'class_management',
-                'action_code' => 'class_create',
-                'event_status' => 'Success',
-                'actor_user_id' => $authCtx['user_id'],
-                'actor_username' => $authCtx['login_email'],
-                'actor_role' => $authCtx['role'],
-                'actor_display_name' => $authCtx['display_name'],
-                'session_id' => $authCtx['session_id'],
-                'scope_cs_id' => $newCsId,
-                'target_type' => 'class_section',
-                'target_id' => (string) $newCsId,
-                'description' => "Created class section '{$csName}' for term {$termCode}.",
-                'reason' => null,
-                'http_method' => $context['http_method'],
-                'endpoint' => $context['endpoint'],
-                'request_id' => $context['request_id'],
-                'ip_address' => $context['ip_address'],
-                'user_agent' => $context['user_agent'],
-            ], $macKey, null, ['csId' => $newCsId, 'meetings' => $meetings ?? array_merge(class_meetings_legacy($lecRoom, 'Lecture'), class_meetings_legacy($labRoom, 'Laboratory'))]);
-            class_meetings_overlap_confirmed($pdo, $config, $authCtx, $context, $newCsId, $csName, $overlaps);
-
-            $pdo->commit();
-        } catch (\Throwable $e) {
-            if ($pdo->inTransaction()) { $pdo->rollBack(); }
-            throw $e;
-        }
-
-        json_response([
-            'status' => 'ok',
-            'message' => 'Class section created successfully.',
-            'csId' => $newCsId,
-        ], 201);
-    } catch (ValidationException $e) {
-        if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) { $pdo->rollBack(); }
-        validation_error_response($e->getErrors());
-    } catch (AttendanceSessionException $e) {
-        if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) { $pdo->rollBack(); }
-        attendance_session_exception_response($e);
-    } catch (\Throwable $e) {
-        if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) { $pdo->rollBack(); }
-        error_log('Faculty class create error: ' . sanitize_for_log($e));
-        safe_error_response('Internal server error.', 500);
-    }
 }
 
 function handle_faculty_class_update(): void

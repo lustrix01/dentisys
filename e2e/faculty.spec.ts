@@ -76,30 +76,12 @@ test.describe('Faculty Module E2E Tests', () => {
   });
 
 
-  test('Faculty creation offers only Dean terms for the current year', async ({ page }) => {
-    await page.route('**/api/faculty/classes', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', currentSchoolYear: '2026-2027', classes: [], academicTerms: [
-      { id: 12, schoolYear: '2026-2027', semester: 'Summer', startDate: '2027-05-01', endDate: '2027-07-31', classCount: 0 },
-      { id: 11, schoolYear: '2025-2026', semester: '1ST', startDate: '2025-08-01', endDate: '2025-12-31', classCount: 0 },
-    ] }) }));
-    await page.click('a[href="/classes"]');
-    await page.getByRole('button', { name: 'Create class', exact: true }).first().click();
-    const terms = page.getByLabel('Academic Term *');
-    await expect(terms).toHaveValue('12');
-    await expect(terms.locator('option')).toHaveCount(2);
-    await expect(terms).toContainText('Summer S.Y. 2026–2027');
-    await expect(terms).not.toContainText('2025–2026');
-    await terms.selectOption('12');
-  });
-
-  test('Faculty creation explains when the Dean has no current-year term', async ({ page }) => {
+  test('Faculty Classes & Rosters does not expose Create class and labels roster import as Import roster', async ({ page }) => {
     await page.route('**/api/faculty/classes', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', currentSchoolYear: '2026-2027', classes: [], academicTerms: [] }) }));
     await page.click('a[href="/classes"]');
-    await page.getByRole('button', { name: 'Create class', exact: true }).first().click();
-    await expect(page.getByText('No open term. Ask the Superadmin to add the terms for 2026-2027.')).toBeVisible();
-    await expect(page.getByLabel('Academic Term *')).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Save class section' })).toBeEnabled();
-    await page.getByRole('button', { name: 'Save class section' }).click();
-    await expect(page.getByText('No open term is available for 2026-2027. Ask the Superadmin to add the term, then try again.').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /Create class/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Import class and roster/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Import roster', exact: true })).toBeVisible();
   });
 
   test('faculty dashboard renders properly', async ({ page }) => {
@@ -272,7 +254,7 @@ test.describe('Faculty Module E2E Tests', () => {
 
     await page.click('a[href="/classes"]');
     await page.getByRole('button', { name: 'Add student' }).first().click();
-    await expect(page.getByText(/Students are registered by the Superadmin/)).toBeVisible();
+    await expect(page.getByText(/Students are registered by the Associate Dean/)).toBeVisible();
     await page.getByPlaceholder('Search by Student Number or full name...').fill('2021-dent-0501');
     await expect(page.getByText('2021-DENT-0501')).toBeVisible();
     await page.locator('input[type="checkbox"]').first().check();
@@ -280,69 +262,6 @@ test.describe('Faculty Module E2E Tests', () => {
     await expect(page.getByText('Enrolled 1 student.')).toBeVisible();
     expect(enrollPayloads).toEqual([{ csId: 77, studentIds: [501] }]);
     expect(createCalled).toBe(false);
-  });
-
-  test('Save Class Section on a blank form explains what is missing and sends nothing', async ({ page }) => {
-    let createCalls = 0;
-    await page.route('**/api/faculty/classes', async route => {
-      if (route.request().method() === 'POST') { createCalls++; await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ status: 'ok', csId: 92 }) }); }
-      else await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', currentSchoolYear: '2026-2027', academicTerms: [{ id: 1, schoolYear: '2026-2027', semester: '1ST', startDate: '2026-08-01', endDate: '2026-12-31', classCount: 0 }], classes: [] }) });
-    });
-    await page.click('a[href="/classes"]');
-    await page.getByRole('button', { name: 'Create class', exact: true }).first().click();
-    await page.getByLabel('Academic Term *').selectOption('');
-    await expect(page.getByText('Enter a course code.')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Save class section' }).click();
-    await expect(page.getByText(/details need attention before saving:/)).toBeVisible();
-    await expect(page.getByText('Enter a course code.', { exact: true })).toBeVisible();
-    await expect(page.getByText('Choose an academic term.', { exact: true })).toBeVisible();
-    await expect(page.getByText('Choose a lecture room.', { exact: true })).toBeVisible();
-    await expect(page.getByPlaceholder('e.g. DENT 301')).toHaveAttribute('aria-invalid', 'true');
-    await page.getByPlaceholder('e.g. DENT 301').fill('NEW602');
-    await expect(page.getByText('Enter a course code.', { exact: true })).toHaveCount(0);
-    expect(createCalls).toBe(0);
-  });
-
-  test('Create Class records lecture and laboratory units with a separate schedule for each', async ({ page }) => {
-    let created: Record<string, unknown> | null = null;
-    await page.route('**/api/faculty/classes', async route => {
-      if (route.request().method() === 'POST') {
-        created = route.request().postDataJSON();
-        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ status: 'ok', csId: 91, message: 'Class section created successfully.' }) });
-      } else await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', currentSchoolYear: '2026-2027', academicTerms: [{ id: 1, schoolYear: '2026-2027', semester: '1ST', startDate: '2026-08-01', endDate: '2026-12-31', classCount: 0 }], classes: [] }) });
-    });
-    await page.route('**/api/faculty/courses', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', courses: [] }) }));
-    await page.route('**/api/faculty/students', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }));
-
-    await page.click('a[href="/classes"]');
-    await page.getByRole('button', { name: 'Create class' }).first().click();
-    await page.getByPlaceholder('e.g. DENT 301').fill('NEW601');
-    await page.getByPlaceholder('e.g. Restorative Dentistry I').fill('Advanced Clinic');
-    await page.getByPlaceholder('e.g. 4B or Section 3-A').fill('6A');
-    await page.getByRole('radio', { name: 'Lecture & Lab' }).click();
-    await page.getByLabel('Lecture Units *').fill('2');
-    await page.getByLabel('Laboratory Units *').fill('1.5');
-    await expect(page.getByText('Lecture Schedule', { exact: true })).toBeVisible();
-    await expect(page.getByText('Laboratory Schedule', { exact: true })).toBeVisible();
-    await page.getByRole('radio', { name: 'Lecture only' }).click();
-    await page.getByLabel('Lecture Room Venue *').selectOption('Room 101');
-    await page.getByRole('button', { name: 'Mon', exact: true }).click();
-    await page.getByRole('button', { name: 'Tue', exact: true }).click();
-    await page.getByLabel('Lecture Mon end time').selectOption('10:00 AM');
-    await page.getByLabel('Lecture Tue start time').selectOption('03:00 PM');
-    await page.getByLabel('Lecture Tue end time').selectOption('05:00 PM');
-    await expect(page.getByText('Room 101 • Mon 8:00 AM - 10:00 AM; Tue 3:00 PM - 5:00 PM')).toBeVisible();
-    await page.getByRole('button', { name: 'Save class section' }).click();
-    await expect.poll(() => created?.meetings).toEqual([
-      { component: 'Lecture', day: 'Mon', room: 'Room 101', startTime: '08:00', endTime: '10:00' },
-      { component: 'Lecture', day: 'Tue', room: 'Room 101', startTime: '15:00', endTime: '17:00' },
-    ]);
-    await page.getByRole('button', { name: 'Create class', exact: true }).first().click();
-    // Lab only: the lecture units and lecture schedule disappear.
-    await page.getByRole('radio', { name: 'Lab only' }).click();
-    await expect(page.getByLabel('Lecture Units *')).toHaveCount(0);
-    await expect(page.getByText('Lecture Schedule', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('Laboratory Schedule', { exact: true })).toBeVisible();
   });
 
   test('A retired room warns on the class card and in the edit form, and the dropdown hides retired rooms', async ({ page }) => {

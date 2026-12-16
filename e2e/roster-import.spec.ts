@@ -54,9 +54,8 @@ async function setup(page: Page, failEmail = '') {
   await page.locator('button[type="submit"]').click();
   await expect(page).toHaveURL('/');
   await page.locator('a[href="/classes"]').click();
-  await page.getByRole('button', { name: 'Import class and roster', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Import Class and Roster', exact: true })).toBeVisible();
-  await expect(page.getByLabel('Target class section')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Import roster', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /Import Roster/i })).toBeVisible();
   return { creates, enrolls, classCreates };
 }
 
@@ -74,9 +73,8 @@ test('provisional PDF keeps rows read-only, flags unregistered students, and enr
   await page.getByLabel('Class list or student roster file').setInputFiles('e2e/fixtures/provisional-roster.pdf');
   await page.getByText('Extracting and analyzing registrar student records...').waitFor({ state: 'hidden' });
   await expect(page.getByText('Parsed Students (3)', { exact: true })).toBeVisible();
-  await expect(page.getByText('Not registered - ask the Superadmin to add them')).toHaveCount(2);
+  await expect(page.getByText(/Not registered.*Associate Dean/i)).toHaveCount(2);
   await expect(page.getByLabel('First name for 2099-1234-56789', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Import into one of my existing classes instead' }).click();
   await expect(page.getByLabel('Target class section')).toBeVisible();
   await page.getByLabel('Target class section').selectOption('11');
   await expect(page.getByText('Already in class').first()).toBeVisible();
@@ -92,12 +90,12 @@ test('CSV import enrolls registered students and blocks unregistered rows as rea
     buffer: Buffer.from('Student ID,First Name,Last Name,Email\n2099-0001-00001,Ana Maria,Reyes,ana.fixture@bicol-u.edu.ph\n2099-5555-66666,Bea,Santos,bea.unregistered@bicol-u.edu.ph'),
   });
   await expect(page.getByText('Parsed Students (2)', { exact: true })).toBeVisible();
-  await expect(page.getByText('Not registered - ask the Superadmin to add them')).toHaveCount(1);
+  await expect(page.getByText(/Not registered.*Associate Dean/i)).toHaveCount(1);
   await expect(page.getByLabel('Include student 2099-5555-66666', { exact: true })).toBeDisabled();
   await page.getByLabel('Include student 2099-0001-00001', { exact: true }).check();
   await page.getByRole('checkbox', { name: /I reviewed the source course/ }).check();
   await page.getByRole('button', { name: 'Confirm & import (1) Students' }).click();
-  await expect(page.getByRole('heading', { name: 'Import Class and Roster', exact: true })).not.toBeVisible();
+  await expect(page.getByRole('heading', { name: /Import Roster/i })).not.toBeVisible();
   expect(creates).toHaveLength(0);
   expect(enrolls).toEqual([{ csId: 11, studentIds: [7002] }]);
 });
@@ -108,57 +106,33 @@ const classList = (over: Partial<ClassListOptions> = {}): ClassListOptions => ({
   students: [{ id: '2099-0001-00001', name: 'Reyes, Ana Maria', email: 'ana.fixture@bicol-u.edu.ph' }, { id: '2099-0001-00002', name: 'Santos, Ben', email: 'ben.fixture@bicol-u.edu.ph' }], ...over,
 });
 
-test('official class list for a class that does not exist creates it, then enrolls matched students', async ({ page }) => {
+test('official class list that matches none of the Faculty classes does not create a class and tells Faculty to ask the Associate Dean', async ({ page }) => {
   const pdf = await makeClassListPdf(page, classList());
   const { creates, enrolls, classCreates } = await setup(page);
   await page.getByLabel('Class list or student roster file').setInputFiles({ name: 'fictional-class-list.pdf', mimeType: 'application/pdf', buffer: pdf });
   await page.getByText('Extracting and analyzing registrar student records...').waitFor({ state: 'hidden' });
   await expect(page.getByText('Parsed Students (2)', { exact: true })).toBeVisible();
-  await expect(page.getByText('None of your classes matches this file, so a new class is created from it.', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Target class section')).toHaveCount(0);
-  await expect(page.getByLabel('Course Code', { exact: true })).toHaveValue('NEW 200');
-  await expect(page.getByLabel('Course Title', { exact: true })).toHaveValue('Fictional Studies');
-  await expect(page.getByLabel('Section', { exact: true })).toHaveValue('DMD-1A');
-  await expect(page.getByLabel('Lecture Units')).toHaveValue('2');
-  await expect(page.getByLabel('Laboratory Units')).toHaveValue('0');
-  await expect(page.getByText('Laboratory Units 0: this class is graded Lecture only.')).toBeVisible();
-  await expect(page.getByLabel('Meeting 1 room')).toHaveValue('CDM 1');
-  await expect(page.getByLabel('Meeting 3 day')).toHaveValue('Fri');
-  await expect(page.getByText('Enter a room.', { exact: true })).toHaveCount(2);
-  await page.getByLabel('Meeting 2 room').fill('CDM2');
-  await page.getByLabel('Meeting 3 room').fill('CDM2');
-  await expect(page.getByText('Enter a room.', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Create class and add 0 students' })).toBeDisabled();
-  await page.getByLabel('Include student 2099-0001-00001', { exact: true }).check();
-  await page.getByLabel('Include student 2099-0001-00002', { exact: true }).check();
-  await page.getByRole('checkbox', { name: /I reviewed the class details/ }).check();
-  await page.getByRole('button', { name: 'Create class and add 2 students' }).click();
-  await expect(page.getByRole('heading', { name: 'Import Class and Roster', exact: true })).not.toBeVisible();
-  expect(classCreates).toHaveLength(1);
-  expect(classCreates[0]).toMatchObject({ csName: 'NEW 200-DMD-1A', block: 'DMD-1A', courseCode: 'NEW 200', courseName: 'Fictional Studies', academicTermId: 5, yearLevel: 1, lectureUnits: 2, labUnits: null, lecRoom: 'CDM 1' });
-  expect(classCreates[0].meetings).toEqual([
-    { component: 'Lecture', day: 'Mon', room: 'CDM 1', startTime: '09:00', endTime: '11:00' },
-    { component: 'Laboratory', day: 'Thu', room: 'CDM2', startTime: '12:00', endTime: '17:00' },
-    { component: 'Laboratory', day: 'Fri', room: 'CDM2', startTime: '12:00', endTime: '17:00' },
-  ]);
+  await expect(page.getByText(/No matching class found/i)).toBeVisible();
+  await expect(page.getByText(/Ask the Associate Dean to create this class first/i)).toBeVisible();
+  await expect(page.getByLabel('Course Code', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Create class/i })).toHaveCount(0);
+  await expect(page.getByLabel('Target class section')).toBeVisible();
+  expect(classCreates).toHaveLength(0);
   expect(creates).toHaveLength(0);
-  expect(enrolls).toEqual([{ csId: 21, studentIds: [7002, 7003] }]);
+  expect(enrolls).toHaveLength(0);
 });
 
-test("official class list for one of the Faculty's own classes asks to import into it and creates no class", async ({ page }) => {
+test("official class list for one of the Faculty's own classes matches it and enrolls matched students without creating a class", async ({ page }) => {
   const pdf = await makeClassListPdf(page, classList({ code: 'TEST101', section: 'A', title: 'Fixture Course', students: [{ id: '2099-0001-00003', name: 'Cruz, Dana', email: 'dana.fixture@bicol-u.edu.ph' }] }));
   const { creates, enrolls, classCreates } = await setup(page);
   await page.getByLabel('Class list or student roster file').setInputFiles({ name: 'fictional-class-list.pdf', mimeType: 'application/pdf', buffer: pdf });
   await expect(page.getByText('Parsed Students (1)', { exact: true })).toBeVisible();
-  await expect(page.getByText('This file matches TEST101-A. Import into it?')).toBeVisible();
   await expect(page.getByLabel('Target class section')).toHaveValue('11');
-  await expect(page.getByText('Picked from the file. Change it if this is wrong.', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Course Code', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Import into this class' }).click();
   await page.getByLabel('Include student 2099-0001-00003', { exact: true }).check();
   await page.getByRole('checkbox', { name: /I reviewed the source course/ }).check();
   await page.getByRole('button', { name: 'Confirm & import (1) Students' }).click();
-  await expect(page.getByRole('heading', { name: 'Import Class and Roster', exact: true })).not.toBeVisible();
+  await expect(page.getByRole('heading', { name: /Import Roster/i })).not.toBeVisible();
   expect(classCreates).toHaveLength(0);
   expect(creates).toHaveLength(0);
   expect(enrolls).toEqual([{ csId: 11, studentIds: [7004] }]);
@@ -184,13 +158,16 @@ test('Select all matched ticks all matched registered students and keeps rows re
   await expect(page.getByRole('button', { name: 'Clear selection' })).toBeVisible();
 });
 
-test('a class list that matches none of the Faculty classes can switch to an existing class', async ({ page }) => {
+test('a class list that matches none of the Faculty classes lets Faculty pick an existing class without creating one', async ({ page }) => {
   const pdf = await makeClassListPdf(page, classList());
-  await setup(page);
+  const { enrolls, classCreates } = await setup(page);
   await page.getByLabel('Class list or student roster file').setInputFiles({ name: 'fictional-class-list.pdf', mimeType: 'application/pdf', buffer: pdf });
-  await expect(page.getByText('None of your classes matches this file, so a new class is created from it.', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Target class section')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Import into one of my existing classes instead' }).click();
-  await expect(page.getByLabel('Target class section')).toHaveValue('11');
-  await expect(page.getByText('Picked from the file. Change it if this is wrong.', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/No matching class found/i)).toBeVisible();
+  await page.getByLabel('Target class section').selectOption('11');
+  await page.getByLabel('Include student 2099-0001-00001', { exact: true }).check();
+  await page.getByRole('checkbox', { name: /I reviewed the source course/ }).check();
+  await page.getByRole('button', { name: 'Confirm & import (1) Students' }).click();
+  await expect(page.getByRole('heading', { name: /Import Roster/i })).not.toBeVisible();
+  expect(classCreates).toHaveLength(0);
+  expect(enrolls).toEqual([{ csId: 11, studentIds: [7002] }]);
 });

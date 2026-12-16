@@ -925,10 +925,10 @@ export const FaceRegistration: React.FC = () => {
                 <strong>Protected reference:</strong> An encrypted reference derived from your enrollment is kept so attendance can be checked. It expires every semester, and you must re-enroll to keep using face check-in.
               </li>
               <li>
-                <strong>Revocation and deletion:</strong> Enrolled Students submit a revocation request with a reason on this page for Superadmin review; approval permanently deletes your encrypted reference. Your reference is also deleted when the Superadmin directly revokes your enrollment, when you update your face (the old reference is replaced), when it expires at the end of the semester, when your Student account becomes inactive, or when your account is deleted.
+                <strong>Revocation and deletion:</strong> Enrolled Students submit a revocation request with a reason on this page for Associate Dean review; approval permanently deletes your encrypted reference. Your reference is also deleted when the Associate Dean directly revokes your enrollment, when you update your face (the old reference is replaced), when it expires at the end of the semester, when your Student account becomes inactive, or when your account is deleted.
               </li>
               <li>
-                <strong>Who can see your enrollment status:</strong> You, the Faculty of your classes, the Dean and the Superadmin can see whether you are enrolled. No one can see your reference or camera captures.
+                <strong>Who can see your enrollment status:</strong> You, the Faculty of your classes, the Dean and the Associate Dean can see whether you are enrolled. No one can see your reference or camera captures.
               </li>
               <li>
                 <strong>Manual attendance alternative:</strong> Face check-in is voluntary. If you refuse, revoke, or cannot use it, authorized manual attendance by your Class Secretary or Faculty remains available, and it never affects your standing.
@@ -1276,7 +1276,7 @@ export const FaceRegistration: React.FC = () => {
                     <span className="font-semibold">Reason:</span> {profile.pendingRevokeRequest.reason}
                   </p>
                   <p className="leading-relaxed">
-                    Your face registration stays active for attendance check-in until the Superadmin approves this request.
+                    Your face registration stays active for attendance check-in until the Associate Dean approves this request.
                   </p>
                 </div>
               </div>
@@ -1301,7 +1301,7 @@ export const FaceRegistration: React.FC = () => {
                   </span>
                 </div>
                 <p className="break-words leading-relaxed">
-                  <span className="font-semibold">Superadmin reason:</span> {profile.latestRejectedRevokeRequest.reviewNote}
+                  <span className="font-semibold">Associate Dean reason:</span> {profile.latestRejectedRevokeRequest.reviewNote}
                 </p>
                 <p className="leading-relaxed text-rose-800 dark:text-rose-300">
                   Your face registration stays active. You may submit a new revocation request below.
@@ -1395,7 +1395,7 @@ export const FaceRegistration: React.FC = () => {
       >
         <div className="space-y-4">
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            Submit a revocation request for Superadmin review. Your face registration stays active for attendance check-in until the Superadmin approves and permanently deletes your encrypted reference.
+            Submit a revocation request for Associate Dean review. Your face registration stays active for attendance check-in until the Associate Dean approves and permanently deletes your encrypted reference.
           </p>
 
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -1464,7 +1464,7 @@ export const FaceRegistration: React.FC = () => {
       >
         <div className="space-y-4">
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            Cancelling withdraws your pending revocation request from the Superadmin queue. Your current face registration stays active for attendance check-in.
+            Cancelling withdraws your pending revocation request from the Associate Dean queue. Your current face registration stays active for attendance check-in.
           </p>
           <div className="flex justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
             <button

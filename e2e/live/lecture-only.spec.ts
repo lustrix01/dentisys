@@ -29,13 +29,16 @@ test('a lecture-only course is graded as Lecture only, end to end', async ({ pag
   const suffix = Date.now().toString(36).toUpperCase();
 
   // 1. Create the class through the app's own endpoint: Lecture 3 units, Laboratory 0.
-  const before = await json(await page.request.get('/api/faculty/classes', { headers }));
+  const facultyMe = await json(await page.request.get('/api/auth/me', { headers }));
+  const facultyUserId = Number(facultyMe.user_id ?? facultyMe.id);
+  const superHeaders = await superadminAuthHeaders(page.request);
+  const before = await json(await page.request.get('/api/admin/classes/filters', { headers: superHeaders }));
   const term = (before.academicTerms ?? []).find((t: JsonRecord) => t.id !== null && t.schoolYear === before.currentSchoolYear);
-  expect(term, 'the demo needs a Dean term for the current school year').toBeTruthy();
+  expect(term, 'the demo needs an open term for the current school year').toBeTruthy();
   const csName = `LIVE-LO-${suffix}`;
-  const created = await page.request.post('/api/faculty/classes', {
-    headers,
-    data: { csName, academicTermId: term.id, courseCode: `LO-${suffix}`, courseName: 'Live lecture-only check', yearLevel: 1, block: 'A', lectureUnits: 3, labUnits: 0 },
+  const created = await page.request.post('/api/admin/classes', {
+    headers: superHeaders,
+    data: { facultyUserId, csName, academicTermId: term.id, courseCode: `LO-${suffix}`, courseName: 'Live lecture-only check', yearLevel: 1, block: 'A', lectureUnits: 3, labUnits: 0 },
   });
   const createdBody = await json(created);
   expect(created.status(), JSON.stringify(createdBody)).toBe(201);
@@ -75,7 +78,6 @@ test('a lecture-only course is graded as Lecture only, end to end', async ({ pag
   expect(config.componentWeights).toBeUndefined();
 
   // 4. One made-up student, one assessment per category, Midterm 84 and Final 92.
-  const superHeaders = await superadminAuthHeaders(page.request);
   const student = await json(await page.request.post('/api/admin/people/students', {
     headers: superHeaders,
     data: { studentNumber: `LO-${suffix}`, firstName: 'Live', lastName: 'Lectureonly', email: `live.lo.${suffix.toLowerCase()}@bicol-u.edu.ph`, yearLevel: 1, sendInvitation: false },

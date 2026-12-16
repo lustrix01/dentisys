@@ -6,7 +6,7 @@ Use them only on a local development or disposable test stack — never on a ser
 | Role | Password |
 |---|---|
 | Admin | `Admin123!` |
-| Superadmin | `Superadmin123!` |
+| Associate Dean | `Superadmin123!` |
 | Faculty | `Faculty123!` |
 | Secretary | `Secretary123!` |
 | Student | `Student123!` |
@@ -18,7 +18,7 @@ Every account of a role uses that role's password. Current school year in the se
 | Role | E-mail | Notes |
 |---|---|---|
 | Admin | `admin@bicol-u.edu.ph` | Dean (admin pages only) |
-| Superadmin | `superadmin@bicol-u.edu.ph` | Signs in at `/superadmin/sign-in` (the shared `/login` refuses it) with the password, then the 6-digit code from authenticator secret `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP` (dev only) |
+| Associate Dean | `superadmin@bicol-u.edu.ph` | Signs in at `/superadmin/sign-in` (the shared `/login` refuses it) with the password, then the 6-digit code from authenticator secret `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP` (dev only); display name `Dev Associate Dean` |
 | Faculty | `faculty@bicol-u.edu.ph` | Teaches CLINIC-4A and CLINIC-4B this year, plus past sections |
 | Secretary | `secretary@bicol-u.edu.ph` | Bea Mercado Alonzo, class secretary of CLINIC-4B (4th year, block B) |
 | Student | `student@bicol-u.edu.ph` | Juan Miguel Reyes Dela Cruz, 1st year, DENT-1A |

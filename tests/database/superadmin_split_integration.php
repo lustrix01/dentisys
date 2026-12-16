@@ -338,7 +338,7 @@ expect_same($spSkipMailBefore + 1, $spOutbox($spSkipEmail), 'Section 6: --skip-i
 $spSkipAudit1 = $spRows("SELECT actor_role, reason FROM audit_events WHERE action_code = 'superadmin_invited' AND description LIKE ? ORDER BY event_id", ['%(' . $spSkipEmail . ').']);
 expect_true(count($spSkipAudit1) === $spSkipInvitedBefore + 1 && $spSkipAudit1[count($spSkipAudit1) - 1]['actor_role'] === 'system' && $spSkipAudit1[count($spSkipAudit1) - 1]['reason'] === 'Created at server setup', 'Section 6: --skip-if-exists audits superadmin_invited as system with the reason');
 [$spSkipCode2, $spSkipOut2] = $mvRun(['create-superadmin', '--skip-if-exists', '--email', $spSkipEmail, '--first', 'Sam', '--last', "Super{$spLetters}", '--reason', 'Created at server setup'], "YES\n");
-expect_true($spSkipCode2 === 0 && str_contains($spSkipOut2, 'Superadmin already exists; nothing to do.'), 'Section 6: --skip-if-exists exits 0 with no-op message when a Pending Activation Superadmin exists');
+expect_true($spSkipCode2 === 0 && str_contains($spSkipOut2, 'Associate Dean already exists; nothing to do.'), 'Section 6: --skip-if-exists exits 0 with no-op message when a Pending Activation Superadmin exists');
 $spSkipLive2 = $spRows("SELECT token_id FROM security_tokens WHERE user_id = ? AND purpose = 'faculty_invitation' AND used_at IS NULL AND revoked_at IS NULL", [$spSkipId]);
 expect_true($spCount("SELECT COUNT(*) FROM user_accounts WHERE role = 'superadmin'") === 1 && (int) $spOne("SELECT user_id FROM user_accounts WHERE role = 'superadmin'") === $spSkipId, 'Section 6: --skip-if-exists leaves the existing Pending Activation Superadmin untouched');
 expect_true(count($spSkipLive2) === 1 && (int) $spSkipLive2[0]['token_id'] === (int) $spSkipLive1[0]['token_id'], 'Section 6: --skip-if-exists does not revoke or reissue the invitation token');
@@ -388,7 +388,7 @@ $spSkipActiveEmail = "sp-skip-active-{$spTag}@bicol-u.edu.ph";
 $spTokensBeforeSkip = $spCount('SELECT COUNT(*) FROM security_tokens');
 $spInvitedBeforeSkip = $spCount("SELECT COUNT(*) FROM audit_events WHERE action_code = 'superadmin_invited'");
 [$spSkipActiveCode, $spSkipActiveOut] = $mvRun(['create-superadmin', '--skip-if-exists', '--email', $spSkipActiveEmail, '--first', 'Other', '--last', "Admin{$spLetters}", '--reason', 'Created at server setup'], "YES\n");
-expect_true($spSkipActiveCode === 0 && str_contains($spSkipActiveOut, 'Superadmin already exists; nothing to do.'), 'Section 6: --skip-if-exists exits 0 with no-op message when an Active Superadmin exists');
+expect_true($spSkipActiveCode === 0 && str_contains($spSkipActiveOut, 'Associate Dean already exists; nothing to do.'), 'Section 6: --skip-if-exists exits 0 with no-op message when an Active Superadmin exists');
 expect_true($spCount("SELECT COUNT(*) FROM user_accounts WHERE role = 'superadmin'") === 1 && (int) $spOne("SELECT user_id FROM user_accounts WHERE role = 'superadmin'") === $spNewId && $spOne('SELECT login_email FROM user_accounts WHERE user_id = ?', [$spNewId]) === $spNewEmail, 'Section 6: --skip-if-exists leaves the Active Superadmin untouched');
 expect_true($spOutbox($spSkipActiveEmail) === 0 && $spCount('SELECT COUNT(*) FROM security_tokens') === $spTokensBeforeSkip && $spCount("SELECT COUNT(*) FROM audit_events WHERE action_code = 'superadmin_invited'") === $spInvitedBeforeSkip, 'Section 6: --skip-if-exists sends no email and writes no tokens or audit rows when Active Superadmin exists');
 
@@ -423,7 +423,7 @@ expect_same(401, integration_http_json('/api/auth/mfa/enroll/start', $spSetup, [
 // DS13: 2FA cannot be turned off; recovery codes can be regenerated. DS14: the login email is read-only. D5: Change Name works as for the Dean.
 $spForgetStep($spNewId);
 [$spRevokeStatus, $spRevoke] = $spPost('/api/auth/mfa/settings/revoke', ['code' => $spTotp($spSecret)], $spSession);
-expect_true($spRevokeStatus === 403 && ($spRevoke['code'] ?? '') === 'two_factor_required' && ($spRevoke['message'] ?? '') === '2FA is required for the Superadmin and cannot be turned off.' && $spSecretOf($spNewId) === $spSecret, 'DS13: turning 2FA off is refused with 403 two_factor_required and the authenticator stays');
+expect_true($spRevokeStatus === 403 && ($spRevoke['code'] ?? '') === 'two_factor_required' && ($spRevoke['message'] ?? '') === '2FA is required for the Associate Dean and cannot be turned off.' && $spSecretOf($spNewId) === $spSecret, 'DS13: turning 2FA off is refused with 403 two_factor_required and the authenticator stays');
 $spForgetStep($spNewId);
 [$spRegenStatus, $spRegen] = $spPost('/api/auth/mfa/settings/recovery-codes', ['code' => $spTotp($spSecret)], $spSession);
 expect_true($spRegenStatus === 200 && is_array($spRegen['recovery_codes'] ?? null) && count($spRegen['recovery_codes']) >= 1, 'DS13: regenerating recovery codes works as for the Dean');

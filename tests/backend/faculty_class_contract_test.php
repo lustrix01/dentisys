@@ -41,6 +41,10 @@ assert_faculty_class_contract(str_contains($controller, "'schedule' => null"), '
 // Recipient selection must never turn an email match into an identity link.
 assert_faculty_class_contract(!str_contains($controller, 'function handle_faculty_student_create('), 'handle_faculty_student_create handler is removed');
 assert_faculty_class_contract(!str_contains($controller, 'function handle_faculty_student_update('), 'handle_faculty_student_update handler is removed');
+assert_faculty_class_contract(!str_contains($controller, 'function handle_faculty_class_create('), 'handle_faculty_class_create handler is removed');
+assert_faculty_class_contract(preg_match("/'method' => 'POST',\s*'path' => '\/api\/faculty\/classes'/", $routes) === 0, 'POST /api/faculty/classes route is removed');
+assert_faculty_class_contract(preg_match("/'method' => 'GET',\s*'path' => '\/api\/faculty\/classes'/", $routes) === 1, 'GET /api/faculty/classes route remains registered');
+assert_faculty_class_contract(preg_match("/'method' => 'POST',\s*'path' => '\/api\/admin\/classes'/", $routes) === 1, 'POST /api/admin/classes route is registered');
 foreach (['handle_faculty_class_enroll_students'] as $name) {
     $start = strpos($controller, 'function ' . $name . '(): void');
     assert_faculty_class_contract($start !== false, $name . ' handler exists');

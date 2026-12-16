@@ -54,7 +54,6 @@ import {
   type AcademicTerm,
   getFacultyCoursesApi,
   getFacultyStudentsApi,
-  createFacultyClassApi,
   updateFacultyClassApi,
   getAvailableStudentsForClassApi,
   enrollStudentsInClassApi,
@@ -104,23 +103,6 @@ const componentsFromUnits = (lectureUnits?: number | null, labUnits?: number | n
   return null;
 };
 
-const slotTypesFor = (components: CourseComponents): Array<'Lecture' | 'Laboratory'> => (
-  components === 'both' ? ['Lecture', 'Laboratory'] : components === 'lecture' ? ['Lecture'] : ['Laboratory']
-);
-
-const defaultSlotFor = (type: 'Lecture' | 'Laboratory'): ClassSessionSlot => {
-  const config = type === 'Lecture'
-    ? { room: '', days: [] as string[], startTime: '08:00 AM', endTime: '09:00 AM' }
-    : { room: '', days: [] as string[], startTime: '10:00 AM', endTime: '01:00 PM' };
-  return {
-    id: `session-${type.toLowerCase()}`,
-    type,
-    ...config,
-    ...(type === 'Lecture' ? { lectureData: config } : { labData: config }),
-  };
-};
-
-// Class sections store canonical semester codes; show readable labels.
 const canonicalSemester = (value: string | null | undefined): '1ST' | '2ND' | 'SUMMER' => {
   const upper = (value || '').toUpperCase();
   if (upper.includes('2ND') || upper.includes('SECOND')) return '2ND';
@@ -223,7 +205,6 @@ export const ClassesAndRosters: React.FC = () => {
   // Selected Class & Modals
   const [selectedClass, setSelectedClass] = useState<FacultyClassItem | null>(null);
   const [isPrintingClassList, setIsPrintingClassList] = useState(false);
-  const [isCreateClassOpen, setIsCreateClassOpen] = useState(false);
 
   // Student Enrollment Modal States
   const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
@@ -255,36 +236,9 @@ export const ClassesAndRosters: React.FC = () => {
   const [availSearchQuery, setAvailSearchQuery] = useState('');
   const [isSubmittingEnroll, setIsSubmittingEnroll] = useState(false);
 
-  // Form States: New Class Creation
-  const [newCourseId, setNewCourseId] = useState<number>(0);
-  const [newCourseCode, setNewCourseCode] = useState('');
-  const [newCourseName, setNewCourseName] = useState('');
-  const [newBlock, setNewBlock] = useState('');
   const [newSchoolYear, setNewSchoolYear] = useState('');
   const [academicTerms, setAcademicTerms] = useState<AcademicTerm[]>([]);
-  const [newTermId, setNewTermId] = useState('');
-  const [newYearLevel, setNewYearLevel] = useState(4);
-  // Course components: lecture and/or laboratory, each with its own units
-  // and its own schedule.
-  const [newComponents, setNewComponents] = useState<CourseComponents>('lecture');
-  const [newLectureUnits, setNewLectureUnits] = useState('3');
-  const [newLabUnits, setNewLabUnits] = useState('1');
 
-  // Session Slots: User can customize sessions (Lecture/Lab, Room, Days, Time)
-  const [sessionSlots, setSessionSlots] = useState<ClassSessionSlot[]>([
-    {
-      id: 'session-1',
-      type: 'Lecture',
-      room: '',
-      days: [],
-      startTime: '08:00 AM',
-      endTime: '09:00 AM',
-    },
-  ]);
-  const [isSubmittingClass, setIsSubmittingClass] = useState(false);
-  const [createAttempted, setCreateAttempted] = useState(false);
-
-  // Form States: Edit Class Section
   const [editingClass, setEditingClass] = useState<FacultyClassItem | null>(null);
   const [editCourseCode, setEditCourseCode] = useState('');
   const [editCourseName, setEditCourseName] = useState('');
@@ -308,11 +262,9 @@ export const ClassesAndRosters: React.FC = () => {
   const [editLabUnits, setEditLabUnits] = useState('1');
   const [editSchoolYear, setEditSchoolYear] = useState('2025-2026');
   const [editError, setEditError] = useState<string | null>(null);
-  const [classOverlap, setClassOverlap] = useState<{ overlaps: BookingOverlap[]; mode: 'create' | 'edit' } | null>(null);
-  // ATT-008: a schedule save that moves or revokes N upcoming auto-sessions asks first; keeps the overlap choice already made.
+  const [classOverlap, setClassOverlap] = useState<{ overlaps: BookingOverlap[]; mode: 'edit' } | null>(null);
   const [autoChange, setAutoChange] = useState<{ count: number; confirmOverlap: boolean } | null>(null);
   const autoGoBackRef = useRef<HTMLButtonElement>(null);
-  const [serverClash, setServerClash] = useState<string | null>(null);
   const [isUpdatingClass, setIsUpdatingClass] = useState(false);
 
   const [notification, setNotificationState] = useState<{ type: 'success' | 'info'; message: React.ReactNode } | null>(null);
@@ -352,7 +304,6 @@ export const ClassesAndRosters: React.FC = () => {
       setNewSchoolYear(currentSy);
       const terms = (clsRes.academicTerms ?? []).filter(term => term.id !== null && term.schoolYear === currentSy);
       setAcademicTerms(terms);
-      setNewTermId(previous => terms.some(term => String(term.id) === previous) ? previous : String(terms[0]?.id ?? ''));
       if (!syInitializedRef.current && currentSy) {
         setSelectedSchoolYear(currentSy);
         syInitializedRef.current = true;
@@ -804,212 +755,6 @@ export const ClassesAndRosters: React.FC = () => {
     }
   };
 
-  // Catalog course matching the typed code (shared across Faculty).
-  const selectedCatalogCourse = useMemo(
-    () => courses.find(c => c.courseCode.toLowerCase() === newCourseCode.trim().toLowerCase()) ?? null,
-    [courses, newCourseCode]
-  );
-  // Units are part of the shared catalog: fixed once recorded for a course.
-  const catalogUnitsLocked = Boolean(selectedCatalogCourse
-    && componentsFromUnits(selectedCatalogCourse.lectureUnits, selectedCatalogCourse.labUnits));
-
-  // Keep exactly one schedule per selected component (lecture and/or lab).
-  useEffect(() => {
-    setSessionSlots(prev => slotTypesFor(newComponents).map(type => prev.find(slot => slot.type === type) ?? defaultSlotFor(type)));
-  }, [newComponents]);
-
-  // Schedule Conflict Detection: verifies all session slots against active classes
-  const scheduleConflict = useMemo<string | null>(() => {
-    return checkScheduleConflicts(sessionSlots, classes, newSchoolYear);
-  }, [sessionSlots, classes, newSchoolYear]);
-
-  useEffect(() => { setServerClash(null); }, [sessionSlots]);
-
-  const handleUpdateSlot = (id: string, updates: Partial<ClassSessionSlot>) => {
-    setSessionSlots(prev =>
-      prev.map(s => {
-        if (s.id !== id) return s;
-
-        // If toggling type between Lecture and Laboratory
-        if (updates.type && updates.type !== s.type) {
-          const nextType = updates.type;
-          const currentConfig = {
-            room: s.room,
-            days: s.days,
-            startTime: s.startTime,
-            endTime: s.endTime,
-          };
-          const oldCache = s.type === 'Lecture' ? { lectureData: currentConfig } : { labData: currentConfig };
-          const cachedForNext = nextType === 'Lecture' ? s.lectureData : s.labData;
-
-          if (cachedForNext) {
-            return {
-              ...s,
-              ...oldCache,
-              type: nextType,
-              room: cachedForNext.room,
-              days: cachedForNext.days,
-              startTime: cachedForNext.startTime,
-              endTime: cachedForNext.endTime,
-            };
-          } else {
-            // Keep user's inputted room, days, and times without wiping anything
-            return {
-              ...s,
-              ...oldCache,
-              type: nextType,
-            };
-          }
-        }
-
-        // Standard updates (room, days, times)
-        const updated = { ...s, ...updates };
-        const currentConfig = {
-          room: updated.room,
-          days: updated.days,
-          startTime: updated.startTime,
-          endTime: updated.endTime,
-        };
-        if (updated.type === 'Lecture') {
-          updated.lectureData = currentConfig;
-        } else {
-          updated.labData = currentConfig;
-        }
-        return updated;
-      })
-    );
-  };
-
-  const handleOpenCreateClassModal = () => {
-    if (!newSchoolYear) {
-      showFeedback('Current active school year is unavailable. Class creation is disabled.', 'error');
-      return;
-    }
-    // Switch filter to the current active school year so the faculty member can immediately see the new class
-    if (selectedSchoolYear !== 'all' && selectedSchoolYear !== newSchoolYear) {
-      setSelectedSchoolYear(newSchoolYear);
-    }
-    setSelectedClassFilterId('all');
-    setNewCourseId(0);
-    setNewCourseCode('');
-    setNewCourseName('');
-    setNewYearLevel(4);
-    setNewBlock('');
-    setNewComponents('lecture');
-    setNewLectureUnits('3');
-    setNewLabUnits('1');
-    setSessionSlots([defaultSlotFor('Lecture')]);
-    setCreateAttempted(false);
-    setIsCreateClassOpen(true);
-  };
-
-  // Field problems for the Create Class form (shown inline once Save was pressed).
-  const createClassProblems = useMemo(() => {
-    const out: { key: string; label: string; message: string }[] = [];
-    const add = (key: string, label: string, message: string) => out.push({ key, label, message });
-    const unitsMsg = 'Enter units between 0.5 and 20.';
-    if (!newCourseCode.trim()) add('code', 'Course Code', 'Enter a course code.');
-    if (!newCourseName.trim()) add('title', 'Course Title', 'Enter the course title.');
-    if (newComponents !== 'lab' && parseUnitsInput(newLectureUnits) === null) add('lecUnits', 'Lecture Units', unitsMsg);
-    if (newComponents !== 'lecture' && parseUnitsInput(newLabUnits) === null) add('labUnits', 'Laboratory Units', unitsMsg);
-    if (!newBlock.trim()) add('block', 'Section / Block', 'Enter the section or block.');
-    if (academicTerms.length === 0) add('term', 'Academic term', `No open term is available for ${newSchoolYear}. Ask the Superadmin to add the term, then try again.`);
-    else if (!newTermId || !academicTerms.some(term => String(term.id) === newTermId)) add('term', 'Academic term', 'Choose an academic term.');
-    sessionSlots.forEach(slot => {
-      const kind = slot.type.toLowerCase();
-      if (!slot.room.trim()) add(`room-${slot.id}`, `${slot.type} room`, `Choose a ${kind} room.`);
-      else { const retired = firstRetiredSlotRoom([slot]); if (retired) add(`room-${slot.id}`, `${slot.type} room`, retired); }
-      if (slot.days.length === 0) add(`days-${slot.id}`, `${slot.type} days`, `Pick at least one ${kind} day.`);
-    });
-    return out;
-  }, [newCourseCode, newCourseName, newComponents, newLectureUnits, newLabUnits, newBlock, newTermId, newSchoolYear, academicTerms, sessionSlots, rooms]);
-  const shownProblems = createAttempted ? createClassProblems : [];
-  const problemMsg = (key: string) => shownProblems.find(p => p.key === key)?.message;
-  const invalidCls = 'border-rose-300 dark:border-rose-700 bg-rose-50/60 dark:bg-rose-950/30';
-  const fieldCls = (key: string, base: string) => (problemMsg(key) ? invalidCls : base);
-  const fieldErr = (key: string) => {
-    const msg = problemMsg(key);
-    return msg ? <p id={`err-${key}`} className="mt-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400">{msg}</p> : null;
-  };
-  const fieldAria = (key: string) => (problemMsg(key) ? { 'aria-invalid': true as const, 'aria-describedby': `err-${key}` } : {});
-  const focusCreateField = (key: string) => {
-    const el = document.getElementById(`create-${key}`);
-    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    el?.focus({ preventScroll: true });
-  };
-
-  // Handler: Create Class via authoritative API with strict conflict prevention
-  const handleCreateClass = async (e: React.FormEvent | null, confirmOverlap = false) => {
-    e?.preventDefault();
-    if (createClassProblems.length > 0) {
-      setCreateAttempted(true);
-      focusCreateField(createClassProblems[0].key);
-      return;
-    }
-    if (scheduleConflict) {
-      showFeedback(scheduleConflict, 'error');
-      return;
-    }
-    if (!newSchoolYear) {
-      showFeedback('Classes can only be created for the current active school year. Reload the page to load the current school year.', 'error');
-      return;
-    }
-
-    let targetCourseId = newCourseId;
-    if (!targetCourseId || targetCourseId <= 0) {
-      const found = courses.find(c => c.courseCode.toLowerCase() === newCourseCode.trim().toLowerCase());
-      if (found) {
-        targetCourseId = found.id;
-      }
-    }
-
-    const csName = `${newCourseCode.trim()}-${newBlock.trim()}`;
-    const includesLecture = newComponents !== 'lab';
-    const includesLab = newComponents !== 'lecture';
-    const lectureUnits = includesLecture ? parseUnitsInput(newLectureUnits) : null;
-    const labUnits = includesLab ? parseUnitsInput(newLabUnits) : null;
-
-    const { lecRoom, labRoom, meetings } = formatSessionsForSubmission(sessionSlots);
-
-    setIsSubmittingClass(true);
-    try {
-      const res = await createFacultyClassApi({
-        csName,
-        courseId: targetCourseId > 0 ? targetCourseId : undefined,
-        courseCode: newCourseCode.trim(),
-        courseName: newCourseName.trim(),
-        academicTermId: Number(newTermId),
-        yearLevel: newYearLevel,
-        block: newBlock.trim(),
-        lecRoom: includesLecture ? (lecRoom || undefined) : undefined,
-        labRoom: includesLab ? (labRoom || undefined) : undefined,
-        lectureUnits,
-        labUnits,
-        meetings,
-        confirmOverlap: confirmOverlap || undefined,
-      });
-      setClassOverlap(null);
-
-      showFeedback(res.message || `Class section ${csName} created successfully for the current school year (${formatSchoolYear(newSchoolYear)}).`, 'success');
-      setIsCreateClassOpen(false);
-      setCreateAttempted(false);
-      setSelectedClassFilterId('all');
-      if (selectedSchoolYear !== 'all' && selectedSchoolYear !== newSchoolYear) {
-        setSelectedSchoolYear(newSchoolYear);
-      }
-      await fetchData();
-    } catch (err: any) {
-      const found = overlapsFrom(err, 'CLASS_SESSION_OVERLAP');
-      if (found) { setClassOverlap({ overlaps: found, mode: 'create' }); return; }
-      setClassOverlap(null);
-      if (/conflict/i.test(err.message || '')) setServerClash(err.message);
-      showFeedback(err.message || 'Failed to create class section.', 'error');
-    } finally {
-      setIsSubmittingClass(false);
-    }
-  };
-
-  // Handler: Enroll Selected Students via authoritative API
   const handleEnrollStudents = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!targetEnrollCsId || targetEnrollCsId <= 0) {
@@ -1581,23 +1326,13 @@ const handleSendAllStudentInvites = async () => {
             </>
           }
           right={
-            <>
-              <button
-                onClick={() => setIsClassRosterImportOpen(true)}
-                className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3.5 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 transition-all hover:bg-emerald-100 dark:hover:bg-emerald-900/40 active:scale-[0.99] cursor-pointer whitespace-nowrap sm:min-h-0"
-              >
-                <Upload className="w-4 h-4 shrink-0" />
-                <span>Import class and roster</span>
-              </button>
-              <button
-                onClick={handleOpenCreateClassModal}
-                disabled={!newSchoolYear}
-                className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-clinical-600 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-clinical-600/20 transition-all hover:bg-clinical-700 active:scale-[0.99] cursor-pointer whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
-              >
-                <Plus className="w-4 h-4 shrink-0" />
-                <span>Create class</span>
-              </button>
-            </>
+            <button
+              onClick={() => setIsClassRosterImportOpen(true)}
+              className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-clinical-600 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-clinical-600/20 transition-all hover:bg-clinical-700 active:scale-[0.99] cursor-pointer whitespace-nowrap sm:min-h-0"
+            >
+              <Upload className="w-4 h-4 shrink-0" />
+              <span>Import roster</span>
+            </button>
           }
         />
       )}
@@ -1615,20 +1350,10 @@ const handleSendAllStudentInvites = async () => {
                 {searchQuery
                   ? 'No class sections match your search query.'
                   : (selectedSchoolYear !== 'all' && selectedSchoolYear !== newSchoolYear)
-                    ? `Viewing past school year (${formatSchoolYear(selectedSchoolYear)}). Past school-year records are view-only. Class creation is only permitted for the current school year (${formatSchoolYear(newSchoolYear)}).`
-                    : 'You do not have any class sections assigned for the selected criteria. Create a class section to get started.'}
+                    ? `Viewing past school year (${formatSchoolYear(selectedSchoolYear)}). Past school-year records are view-only.`
+                    : 'You do not have any class sections assigned for the selected criteria. Ask the Associate Dean to create and assign a class section.'}
               </p>
               {searchQuery && <button type="button" onClick={() => setSearchQuery('')} className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"><X className="h-3.5 w-3.5" />Clear filters</button>}
-              {!searchQuery && (selectedSchoolYear === 'all' || selectedSchoolYear === newSchoolYear) && (
-                <button
-                  onClick={handleOpenCreateClassModal}
-                  disabled={!newSchoolYear}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer shadow-md shadow-emerald-600/20"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Create class section</span>
-                </button>
-              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -2148,7 +1873,7 @@ const handleSendAllStudentInvites = async () => {
             </div>
 
             <div role="note" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-              Students are registered by the Superadmin. If a Student is missing from this list, ask the Superadmin to add them first.
+              Students are registered by the Associate Dean. If a Student is missing from this list, ask the Associate Dean to add them first.
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2203,7 +1928,7 @@ const handleSendAllStudentInvites = async () => {
                             <StudentName name={st.name} studentKey={st.studentId} nested />
                           </span>
                           <span className="block font-mono text-[11px] text-slate-500 dark:text-slate-400">{st.studentId}</span>
-                          {!validEmail && <span className="block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Non-BU email - ask Superadmin to move email first</span>}
+                          {!validEmail && <span className="block text-[10px] font-semibold text-rose-600 dark:text-rose-300">Non-BU email - ask Associate Dean to move email first</span>}
                         </span>
                       </span>
                       {st.yearLevel ? (
@@ -2242,361 +1967,6 @@ const handleSendAllStudentInvites = async () => {
         </Modal>
       )}
 
-      {/* Modal: Create Class Manually via Authoritative API */}
-      {isCreateClassOpen && (
-        <Modal isOpen={isCreateClassOpen} onClose={() => setIsCreateClassOpen(false)} title="Create New Class Section">
-          <form onSubmit={handleCreateClass} noValidate className="space-y-4 text-xs">
-            {/* Academic School Year (Strictly current year only) */}
-            <div className="rounded-xl border p-3 text-xs border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <CalendarDays className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span className="font-bold text-xs">
-                  Academic Year: <span className="font-extrabold underline decoration-emerald-500">{newSchoolYear ? formatSchoolYear(newSchoolYear) : 'Loading...'}</span> (current active year)
-                </span>
-              </div>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-200/70 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 whitespace-nowrap">
-                Current year only
-              </span>
-            </div>
-
-            {academicTerms.length === 0 && <p role="status" className="rounded-xl border p-3 text-xs border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">No open term. Ask the Superadmin to add the terms for {newSchoolYear}.</p>}
-            {/* Course Code & Title */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="create-code" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Course Code *</label>
-                <input
-                  id="create-code"
-                  type="text"
-                  required
-                  maxLength={50}
-                  {...fieldAria('code')}
-                  list="course-catalog-codes"
-                  value={newCourseCode}
-                  onChange={(e) => {
-                    const code = e.target.value.toUpperCase();
-                    setNewCourseCode(code);
-                    const found = courses.find(c => c.courseCode.toLowerCase() === code.trim().toLowerCase());
-                    if (found) {
-                      setNewCourseId(found.id);
-                      setNewCourseName(found.name);
-                      setNewYearLevel(Math.min(Math.max(found.yearLevel || 1, 1), 6));
-                      const catalogComponents = componentsFromUnits(found.lectureUnits, found.labUnits);
-                      if (catalogComponents) {
-                        setNewComponents(catalogComponents);
-                        setNewLectureUnits(String(found.lectureUnits ?? 0));
-                        setNewLabUnits(String(found.labUnits ?? 0));
-                      }
-                    } else {
-                      setNewCourseId(0);
-                    }
-                  }}
-                  placeholder="e.g. DENT 301"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-slate-800 dark:text-slate-100 font-medium ${fieldCls('code', 'border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900')}`}
-                />
-                {fieldErr('code')}
-                <datalist id="course-catalog-codes">
-                  {courses.map(c => (
-                    <option key={c.id} value={c.courseCode}>{c.name} ({c.units} Units, year {c.yearLevel})</option>
-                  ))}
-                </datalist>
-              </div>
-
-              <div>
-                <label htmlFor="create-title" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  {selectedCatalogCourse ? 'Course Title for Your Class *' : 'Course Title *'}
-                </label>
-                <input
-                  id="create-title"
-                  type="text"
-                  required
-                  {...fieldAria('title')}
-                  value={newCourseName}
-                  onChange={(e) => setNewCourseName(e.target.value)}
-                  placeholder="e.g. Restorative Dentistry I"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-slate-800 dark:text-slate-100 font-medium ${fieldCls('title', 'border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900')}`}
-                />
-                {fieldErr('title')}
-                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-                  {selectedCatalogCourse
-                    ? `Catalog name: ${selectedCatalogCourse.name}. A different title here shows only for your class.`
-                    : 'New course code: it will be added to the shared course catalog.'}
-                </p>
-              </div>
-            </div>
-
-            {/* Course components and units */}
-            <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 space-y-3">
-              <div>
-                <span className="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Course Components *</span>
-                <div role="radiogroup" aria-label="Course components" className="grid grid-cols-3 gap-2">
-                  {([
-                    ['both', 'Lecture & Lab'],
-                    ['lecture', 'Lecture only'],
-                    ['lab', 'Lab only'],
-                  ] as const).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      aria-checked={newComponents === value}
-                      disabled={catalogUnitsLocked}
-                      onClick={() => setNewComponents(value)}
-                      className={`px-2.5 py-2 rounded-xl border text-xs font-bold transition-all disabled:cursor-not-allowed ${
-                        newComponents === value
-                          ? 'border-emerald-500 bg-emerald-600 text-white shadow-xs'
-                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                {newComponents !== 'lab' && (
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block">
-                    Lecture Units *
-                    <input
-                      type="number"
-                      min={0.5}
-                      max={20}
-                      step={0.5}
-                      id="create-lecUnits"
-                      required
-                      {...fieldAria('lecUnits')}
-                      readOnly={catalogUnitsLocked}
-                      value={newLectureUnits}
-                      onChange={(e) => setNewLectureUnits(e.target.value)}
-                      className={`mt-1 w-full px-3.5 py-2.5 rounded-xl border text-slate-800 dark:text-slate-100 font-medium ${fieldCls('lecUnits', 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800')}`}
-                    />
-                    {fieldErr('lecUnits')}
-                  </label>
-                )}
-                {newComponents !== 'lecture' && (
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block">
-                    Laboratory Units *
-                    <input
-                      type="number"
-                      min={0.5}
-                      max={20}
-                      step={0.5}
-                      id="create-labUnits"
-                      required
-                      {...fieldAria('labUnits')}
-                      readOnly={catalogUnitsLocked}
-                      value={newLabUnits}
-                      onChange={(e) => setNewLabUnits(e.target.value)}
-                      className={`mt-1 w-full px-3.5 py-2.5 rounded-xl border text-slate-800 dark:text-slate-100 font-medium ${fieldCls('labUnits', 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800')}`}
-                    />
-                    {fieldErr('labUnits')}
-                  </label>
-                )}
-              </div>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                {catalogUnitsLocked
-                  ? 'Components and units come from the shared course catalog for this code.'
-                  : 'Lecture and laboratory each get their own schedule below.'}
-              </p>
-            </div>
-
-            {/* Section / Block, Year Level & Semester */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="create-block" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Section / Block *</label>
-                <input
-                  id="create-block"
-                  type="text"
-                  required
-                  maxLength={50}
-                  {...fieldAria('block')}
-                  value={newBlock}
-                  onChange={(e) => setNewBlock(e.target.value.toUpperCase())}
-                  placeholder="e.g. 4B or Section 3-A"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-slate-800 dark:text-slate-100 font-medium ${fieldCls('block', 'border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900')}`}
-                />
-                {fieldErr('block')}
-              </div>
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Year Level *</label>
-                <select
-                  value={newYearLevel}
-                  onChange={(e) => setNewYearLevel(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-medium cursor-pointer"
-                >
-                  <option value={1}>Year 1</option>
-                  <option value={2}>Year 2</option>
-                  <option value={3}>Year 3</option>
-                  <option value={4}>Year 4</option>
-                  <option value={5}>Year 5</option>
-                  <option value={6}>Year 6</option>
-                </select>
-              </div>
-              <div className="sm:col-span-2">
-                <label htmlFor="create-term" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Academic Term *</label>
-                <select id="create-term" required disabled={academicTerms.length === 0}
-                  {...fieldAria('term')}
-                  value={newTermId}
-                  onChange={(e) => setNewTermId(e.target.value)}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-slate-800 dark:text-slate-100 font-medium cursor-pointer ${fieldCls('term', 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800')}`}
-                >
-                  <option value="">{academicTerms.length === 0 ? 'No open term available' : 'Choose a term'}</option>
-                  {academicTerms.map(term => <option key={term.id} value={String(term.id)}>{semesterLabel(term.semester)} {formatSchoolYear(term.schoolYear)} ({termDate(term.startDate)} – {termDate(term.endDate, true)})</option>)}
-                </select>
-                {fieldErr('term')}
-              </div>
-            </div>
-
-            {/* SESSION CONFIGURATION (CUSTOMIZABLE LECTURE / LAB & ROOM) */}
-            <div className="space-y-3.5">
-              <label className="font-bold text-slate-800 dark:text-slate-100 text-xs block">
-                Schedules & Rooms
-              </label>
-
-              {sessionSlots.map((slot) => (
-                <div
-                  key={slot.id}
-                  className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 space-y-3.5"
-                >
-                  <div className="flex items-center gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-2.5">
-                    <span className={`w-2 h-2 rounded-full ${slot.type === 'Lecture' ? 'bg-emerald-500' : 'bg-sky-500'}`}></span>
-                    <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-300 uppercase tracking-wider">
-                      {slot.type} Schedule
-                    </span>
-                  </div>
-
-                  {/* Choose Room Venue with RoomSelector */}
-                  <div className={problemMsg(`room-${slot.id}`) ? `p-1.5 rounded-xl border ${invalidCls}` : undefined}>
-                    <RoomSelector
-                      key={`${slot.id}-${slot.type}-room`}
-                      id={`create-room-${slot.id}`}
-                      label={`${slot.type} Room Venue *`}
-                      value={slot.room}
-                      onChange={(r) => handleUpdateSlot(slot.id, { room: r })}
-                      placeholder={`Choose ${slot.type} Room`}
-                    />
-                    {fieldErr(`room-${slot.id}`)}
-                  </div>
-
-                  {/* Days Selection */}
-                  <div>
-                    <span className="font-semibold text-slate-600 dark:text-slate-400 block mb-1.5 text-[11px]">
-                      {slot.type} Day(s) *
-                    </span>
-                    <div id={`create-days-${slot.id}`} tabIndex={-1} {...fieldAria(`days-${slot.id}`)}
-                      className={`flex flex-wrap gap-1.5 ${problemMsg(`days-${slot.id}`) ? 'p-1.5 rounded-xl ring-1 ring-rose-300 dark:ring-rose-700 bg-rose-50/60 dark:bg-rose-950/30' : ''}`}>
-                      {SCHEDULE_DAYS.map(day => {
-                        const isDaySelected = slot.days.includes(day);
-                        return (
-                          <button
-                            key={`${slot.id}-${day}`}
-                            type="button"
-                            onClick={() => {
-                              const nextDays = isDaySelected
-                                ? slot.days.filter(d => d !== day)
-                                : [...slot.days, day];
-                              handleUpdateSlot(slot.id, { days: nextDays });
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                              isDaySelected
-                                ? 'bg-emerald-600 text-white shadow-xs'
-                                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-slate-400'
-                            }`}
-                          >
-                            {day}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {fieldErr(`days-${slot.id}`)}
-                    <div className="flex items-center gap-2 mt-1.5 text-[10px]">
-                      <span className="text-slate-500 dark:text-slate-400 font-semibold">Presets:</span>
-                      {SCHEDULE_PRESETS.map(preset => (
-                        <button
-                          key={`${slot.id}-preset-${preset.label}`}
-                          type="button"
-                          onClick={() => handleUpdateSlot(slot.id, { days: preset.days })}
-                          className="text-emerald-600 dark:text-emerald-400 font-bold hover:underline cursor-pointer"
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Time Range */}
-                  <MeetingTimes component={slot.type} days={slot.days} value={slot.dayTimes ?? {}} defaultStart={slot.startTime} defaultEnd={slot.endTime}
-                    onChange={dayTimes => handleUpdateSlot(slot.id, { dayTimes })} />
-                </div>
-              ))}
-            </div>
-
-            {/* Generated Schedule Preview */}
-            <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs space-y-1">
-              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Class Schedule Preview</span>
-              {sessionSlots.map((slot) => (
-                <div key={`prev-${slot.id}`} className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <span className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${
-                    slot.type === 'Lecture'
-                      ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300'
-                      : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                  }`}>
-                    {slot.type}
-                  </span>
-                  <span>
-                    {slot.room || 'Venue TBA'} &bull; {slot.days.length > 0 ? slot.days.map(day => `${day} ${displayMeetingTime(slot.dayTimes?.[day]?.startTime ?? slot.startTime)} - ${displayMeetingTime(slot.dayTimes?.[day]?.endTime ?? slot.endTime)}`).join('; ') : 'No days selected'}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            {serverClash && (
-              <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">{serverClash}</p>
-            )}
-
-            {/* Conflict Error Banner (its missing room/day text is already shown inline after Save) */}
-            {scheduleConflict && (createAttempted || !/^(Choose|Select) /.test(scheduleConflict)) && !shownProblems.some(p => p.key.startsWith('room-') || p.key.startsWith('days-')) && (
-              <div className="flex items-start gap-3 rounded-xl border p-3 text-xs border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200 animate-fade-in">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{scheduleConflict}</span>
-              </div>
-            )}
-
-            {shownProblems.length > 0 && (
-              <div role="alert" className="flex items-start gap-3 rounded-xl border p-3 text-xs border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200 animate-fade-in">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <div>
-                  <p>{shownProblems.length === 1 ? '1 detail needs' : `${shownProblems.length} details need`} attention before saving:</p>
-                  <ul className="mt-1 list-disc pl-4 font-medium">
-                    {shownProblems.map(p => <li key={p.key}>{p.label}: {p.message}</li>)}
-                  </ul>
-                </div>
-              </div>
-            )}
-
-            {/* Modal Actions */}
-            <div className="pt-2 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsCreateClassOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold cursor-pointer hover:bg-slate-200"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmittingClass}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold shadow-md shadow-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
-              >
-                {isSubmittingClass ? 'Saving...' : 'Save class section'}
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
-
-
-
-      {/* Modal: Edit Class Section Details */}
       {editingClass && (
         <Modal
           isOpen={!!editingClass}
@@ -2707,7 +2077,6 @@ const handleSendAllStudentInvites = async () => {
               Semester and school year stay fixed. The course title you enter shows only for your class.
             </p>
 
-            {/* Course components and units: same choices as Create Class */}
             <div className={`rounded-xl border p-3 space-y-2.5 ${editCodeIsNew && editCodeChanged ? 'border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30' : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50'}`}>
               <span className="font-bold text-slate-700 dark:text-slate-300 block">Course Components *</span>
               <div role="radiogroup" aria-label="Course components" className="grid grid-cols-3 gap-2">
@@ -2961,9 +2330,9 @@ const handleSendAllStudentInvites = async () => {
       <OverlapConfirmModal
         forClass
         overlaps={classOverlap?.overlaps ?? null}
-        busy={isSubmittingClass || isUpdatingClass}
+        busy={isUpdatingClass}
         onCancel={() => setClassOverlap(null)}
-        onConfirm={() => void (classOverlap?.mode === 'edit' ? handleUpdateClass(null, true) : handleCreateClass(null, true))}
+        onConfirm={() => void handleUpdateClass(null, true)}
       />
 
       {/* ATT-008: copies OverlapConfirmModal (Go back focused, accent Save). */}

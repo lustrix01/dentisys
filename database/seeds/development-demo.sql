@@ -154,7 +154,7 @@ FROM (VALUES
     (125, 'samuel.barrameda@bicol-u.edu.ph', '$2y$10$C4JygFNbn/ISoVUs6J1HMeSItSvxMk.8ZMlzch4J284p9777BJoDq', 'student', 'Samuel Espiritu Barrameda', 'Student', 'Active', '2026-08-10 01:00:00', NULL, NULL, 'Samuel', 'Espiritu', 'Barrameda', NULL),
     (126, 'frances.feliciano@bicol-u.edu.ph', '$2y$10$C4JygFNbn/ISoVUs6J1HMeSItSvxMk.8ZMlzch4J284p9777BJoDq', 'student', 'Frances Ignacio Feliciano', 'Student', 'Active', '2026-08-10 01:00:00', NULL, NULL, 'Frances', 'Ignacio', 'Feliciano', NULL),
     (127, 'markanthony.rosales@bicol-u.edu.ph', '$2y$10$C4JygFNbn/ISoVUs6J1HMeSItSvxMk.8ZMlzch4J284p9777BJoDq', 'student', 'Mark Anthony Fernandez Rosales', 'Student', 'Active', '2026-08-10 01:00:00', NULL, NULL, 'Mark Anthony', 'Fernandez', 'Rosales', NULL),
-    (128, 'superadmin@bicol-u.edu.ph', '$2y$10$uZbI3OxqhoD8TC4dipeipePgmY1pAm1ZVzby50yHFpu7oVFMdo26O', 'superadmin', 'Dev Superadmin', 'Superadmin', 'Active', '2024-01-05 01:00:00', '2024-01-05 01:00:00', NULL, 'Dev', NULL, 'Superadmin', NULL)
+    (128, 'superadmin@bicol-u.edu.ph', '$2y$10$uZbI3OxqhoD8TC4dipeipePgmY1pAm1ZVzby50yHFpu7oVFMdo26O', 'superadmin', 'Dev Associate Dean', 'Associate Dean', 'Active', '2024-01-05 01:00:00', '2024-01-05 01:00:00', NULL, 'Dev', NULL, 'Associate Dean', NULL)
 ) AS v(user_id, login_email, password_hash, role, display_name, title, status, created_at, approved_at,
        name_prefix, first_name, middle_name, last_name, name_suffix)
 WHERE (SELECT go FROM seed_run)

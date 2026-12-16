@@ -46,7 +46,7 @@ assert_superadmin(str_contains($migration, "status varchar(10) NOT NULL DEFAULT 
 
 // Faculty: retired courses leave the picker and cannot be typed again (SA15, SA16).
 assert_superadmin(str_contains($faculty, "FROM courses WHERE status = 'active' ORDER BY course_code ASC"), 'The Faculty course picker lists active courses only');
-assert_superadmin(substr_count($faculty, "'This course was retired. Ask the Superadmin to restore it.', 409, 'course_retired'") === 2, 'A retired course (typed code or id) is refused with the Superadmin message (section 8)');
+assert_superadmin(str_contains($faculty, "'This course was retired. Ask the Associate Dean to restore it.', 409, 'course_retired'"), 'A retired course (typed code or id) is refused with the Associate Dean message (section 8)');
 
 // Deactivation (SA19-SA23).
 $deactivate = substr($controller, (int) strpos($controller, 'function people_end_sessions'), 4200); // the shared helper sits right before people_deactivate
@@ -63,7 +63,7 @@ assert_superadmin(str_contains($controller, "'isDean'") && !str_contains($contro
 assert_superadmin(str_contains($controller, "'faculty_has_current_classes'") && str_contains($controller, 'Reassign or archive them first.'), 'A Faculty member with current classes is refused with the list');
 
 // Sign-in message (answer 4).
-assert_superadmin((new InactiveAccountException('Disabled'))->getMessage() === 'Account status: Disabled. Contact the Superadmin.', 'A deactivated account sees the existing message plus "Contact the Superadmin."');
+assert_superadmin((new InactiveAccountException('Disabled'))->getMessage() === 'Account status: Disabled. Contact the Associate Dean.', 'A deactivated account sees the existing message plus "Contact the Associate Dean."');
 assert_superadmin((new InactiveAccountException('Pending Activation'))->getMessage() === 'Account status: Pending Activation', 'Other statuses keep their message');
 
 // Audit catalogue: codes, Dean visibility, class-work scope.

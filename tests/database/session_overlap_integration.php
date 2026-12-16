@@ -188,12 +188,12 @@ $pdo->prepare('UPDATE attendance_sessions SET room = ? WHERE session_id = ?')->e
 [$ovStatus] = integration_http_json('/api/faculty/attendance/session/update', $seedFacultyAccessToken, ['sessionId' => $ovOld, 'classEndTime' => '10:45']);
 expect_same(422, $ovStatus, 'A scheduled session whose saved room is retired cannot be saved until the room changes');
 $ovRevoke($ovOld);
-$ovClassPayload = static fn(array $extra): array => $extra + ['csName' => 'OV Class ' . $ovSuffix, 'courseCode' => 'OVC' . $ovSuffix, 'courseName' => 'Overlap Fixture',
+$ovClassPayload = static fn(array $extra): array => $extra + ['facultyUserId' => $ovFacultyId, 'csName' => 'OV Class ' . $ovSuffix, 'courseCode' => 'OVC' . $ovSuffix, 'courseName' => 'Overlap Fixture',
     'semester' => '1ST', 'schoolYear' => $ovYear, 'yearLevel' => 4, 'block' => 'OV', 'lectureUnits' => 3, 'labUnits' => null];
-[$ovStatus, $ovBody] = integration_http_json('/api/faculty/classes', $seedFacultyAccessToken, $ovClassPayload(['lecRoom' => $ovRetiredName]));
+[$ovStatus, $ovBody] = integration_http_json('/api/admin/classes', $superAccessToken, $ovClassPayload(['lecRoom' => $ovRetiredName]));
 expect_same(422, $ovStatus, 'Creating a class with a retired lecture room is refused: ' . json_encode($ovBody));
 expect_true(str_contains(json_encode($ovBody), $ovRetiredMessage), 'The class refusal names the retired room');
-[$ovStatus] = integration_http_json('/api/faculty/classes', $seedFacultyAccessToken, $ovClassPayload(['meetings' => [['component' => 'Lecture', 'day' => 'Mon', 'room' => $ovRetiredName, 'startTime' => '20:00', 'endTime' => '21:00']]]));
+[$ovStatus] = integration_http_json('/api/admin/classes', $superAccessToken, $ovClassPayload(['meetings' => [['component' => 'Lecture', 'day' => 'Mon', 'room' => $ovRetiredName, 'startTime' => '20:00', 'endTime' => '21:00']]]));
 expect_same(422, $ovStatus, 'Creating a class with a retired meeting room is refused');
 
 // (g) F5: a scheduled session does not open while the same class still has a session running from yesterday.
@@ -260,10 +260,10 @@ if ($ovEndedId === false) {
     $ovEndedId = $ovRestore['id'];
     $pdo->prepare("UPDATE academic_terms SET start_date = '2020-01-01', end_date = '2020-02-01' WHERE id = ?")->execute([$ovEndedId]);
 }
-[$ovStatus, $ovBody] = integration_http_json('/api/faculty/classes', $seedFacultyAccessToken, $ovClassPayload(['academicTermId' => (int) $ovEndedId, 'semester' => 'Summer', 'lecRoom' => 'Ended Room ' . $ovSuffix]));
+[$ovStatus, $ovBody] = integration_http_json('/api/admin/classes', $superAccessToken, $ovClassPayload(['academicTermId' => (int) $ovEndedId, 'semester' => 'Summer', 'lecRoom' => 'Ended Room ' . $ovSuffix]));
 expect_true($ovStatus === 422 && str_contains(json_encode($ovBody), 'This term has ended. Pick a current or upcoming term.'), 'Creating a class in an ended term is refused: ' . json_encode($ovBody));
-[, $ovListBody] = integration_http_get_json('/api/faculty/classes', $seedFacultyAccessToken);
-expect_true(!in_array((int) $ovEndedId, array_column($ovListBody['academicTerms'] ?? [], 'id'), true), 'The create form is not offered an ended term');
+[, $ovFiltersBody] = integration_http_get_json('/api/admin/classes/filters', $superAccessToken);
+expect_true(!in_array((int) $ovEndedId, array_column($ovFiltersBody['academicTerms'] ?? [], 'id'), true), 'The Associate Dean create form filters do not offer an ended term');
 if ($ovRestore) {
     $pdo->prepare('UPDATE academic_terms SET start_date = ?, end_date = ? WHERE id = ?')->execute([$ovRestore['start_date'], $ovRestore['end_date'], $ovEndedId]);
 } else {

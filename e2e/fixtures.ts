@@ -69,12 +69,12 @@ const KNOWN_API_PATHS = new Set([
 ]);
 
 const GET_ONLY_API_PATHS = new Set([
-  '/api/rooms', '/api/admin/email-logs', '/api/admin/people', '/api/admin/courses', '/api/admin/rooms', '/api/admin/overview', '/api/admin/face-flags', '/api/admin/face-revoke-requests', '/api/admin/people/filters', '/api/admin/classes', '/api/admin/classes/filters', '/api/admin/classes/detail',
+  '/api/rooms', '/api/admin/email-logs', '/api/admin/people', '/api/admin/courses', '/api/admin/rooms', '/api/admin/overview', '/api/admin/face-flags', '/api/admin/face-revoke-requests', '/api/admin/people/filters', '/api/admin/classes/filters', '/api/admin/classes/detail',
   '/api/health', '/api/runtime-config', '/api/auth/me', '/api/auth/google/link/status', '/api/auth/faculty/invitation', '/api/auth/student/invitation', '/api/auth/mfa/settings', '/api/admin/faculty-invitations',
   '/api/admin/dashboard/kpis', '/api/admin/audit-logs', '/api/admin/reports/summary', '/api/secretary/invitation', '/api/secretary/invitations',
   '/api/secretary/dashboard/kpis', '/api/secretary/attendance', '/api/secretary/attendance/session/active', '/api/secretary/profile', '/api/secretary/settings',
   '/api/secretary/activity', '/api/faculty/activity', '/api/faculty/attendance-activity',
-  '/api/faculty/dashboard/kpis', '/api/faculty/students', '/api/faculty/assessments',
+  '/api/faculty/dashboard/kpis', '/api/faculty/students', '/api/faculty/assessments', '/api/faculty/classes',
   '/api/faculty/attendance', '/api/faculty/attendance/sessions', '/api/faculty/email-logs', '/api/faculty/reports/summary', '/api/faculty/courses', '/api/faculty/retention',
   '/api/faculty/classes/available-students',
   '/api/student/dashboard', '/api/student/classes', '/api/student/retention',
@@ -87,10 +87,10 @@ const GET_ONLY_API_PATHS = new Set([
 ]);
 
 const MULTI_METHOD_API_PATHS = new Set([
-  '/api/admin/faculty-invitations', '/api/admin/rooms',
+  '/api/admin/faculty-invitations', '/api/admin/rooms', '/api/admin/classes',
   '/api/admin/academic-terms', '/api/admin/retention/criteria', '/api/admin/profile', '/api/admin/settings',
   '/api/secretary/profile', '/api/secretary/settings', '/api/faculty/students', '/api/faculty/assessments',
-  '/api/faculty/scores', '/api/faculty/profile', '/api/faculty/settings', '/api/faculty/classes',
+  '/api/faculty/scores', '/api/faculty/profile', '/api/faculty/settings',
   '/api/faculty/classes/auto-sessions', '/api/faculty/classes/grade-submission', '/api/faculty/assessment-presets',
   '/api/student/profile', '/api/notifications', '/api/faculty/excused-requests', '/api/secretary/excused-requests',
 ]);
@@ -126,8 +126,11 @@ function responseFor(pathname: string, method: string): unknown {
   if (pathname === '/api/admin/face-revoke-requests') return { status: 'ok', requests: [], total: 0, page: 1, pageSize: 50, pendingCount: 0 };
   if (pathname === '/api/admin/people/filters') return { status: 'ok', courses: [], classes: [] };
   if (pathname === '/api/admin/courses') return { status: 'ok', courses: [] };
-  if (pathname === '/api/admin/classes') return { classes: [], total: 0, page: 1, pageSize: 50, counts: { active: 0, archived: 0 } };
-  if (pathname === '/api/admin/classes/filters') return { schoolYears: [], currentSchoolYear: '2026-2027', courses: [], faculty: [] };
+  if (pathname === '/api/admin/classes') {
+    if (method === 'POST') return { status: 'ok', message: 'Class section created successfully.', csId: 1, enrolledCount: 0, class: null };
+    return { classes: [], total: 0, page: 1, pageSize: 50, counts: { active: 0, archived: 0 } };
+  }
+  if (pathname === '/api/admin/classes/filters') return { schoolYears: [], currentSchoolYear: '2026-2027', courses: [], faculty: [], academicTerms: [], catalogCourses: [] };
   if (pathname === '/api/admin/classes/detail') return { class: null, roster: [] };
   if (pathname === '/api/admin/rooms') return { status: 'ok', rooms: [], categories: [] };
   if (pathname === '/api/admin/overview') return {

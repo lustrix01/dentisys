@@ -31,7 +31,7 @@ test('Part A: class-work scope is a query filter, sent only when chosen, and the
   const dean = read('../pages/admin/AuditTrail.tsx');
   assert.doesNotMatch(dean.match(/DeanAuditTrail[^\n]*/)?.[0] ?? 'superadmin', /superadmin/); // the Dean page is Activity only
   assert.match(dean, /SuperadminAuditTrail[^\n]* superadmin /);
-  assert.match(audit, /Class work \(grades, attendance, retention\) is in '\+\(superadmin \? 'the Class work view\.' : 'Superadmin → Audit Trail\.'\)/);
+  assert.match(audit, /Class work \(grades, attendance, retention\) is in '\+\(superadmin \? 'the Class work view\.' : 'Associate Dean \u2192 Audit Trail\.'\)/);
 });
 
 test('Part B: Course Catalog edits, retires and restores through the API; no create, no preview data', () => {
@@ -52,22 +52,35 @@ test('Part C: People & Accounts deactivates and reactivates through the API and 
   assert.match(people, /Class Secretary, the Secretary sign-in is blocked too/);
 });
 
-test('Superadmin Classes (superadmin-classes.md): the page is live; read-only except Change Faculty; no preview data, no Create Class', () => {
+test('Associate Dean Classes (superadmin-classes.md): live page with Create Class, Import Class, and Change Faculty; no Edit/Archive/Restore', () => {
   const classes = read('../pages/admin/Classes.tsx');
-  for (const call of ['getAdminClassesApi', 'getAdminClassFiltersApi', 'getAdminClassDetailApi', 'changeClassFacultyApi']) assert.ok(classes.includes(`${call}(`), call);
+  for (const call of ['getAdminClassesApi', 'getAdminClassFiltersApi', 'getAdminClassDetailApi', 'changeClassFacultyApi', 'createAdminClassApi']) assert.ok(classes.includes(`${call}(`), call);
   for (const route of ['/admin/classes?', '/admin/classes/filters', '/admin/classes/detail?csId=', '/admin/classes/change-faculty']) assert.ok(api.includes(route), route);
-  assert.doesNotMatch(classes, /Preview data|PREVIEW|Preview roster only|Sample data/i); // no sample data, no notice banner
-  assert.doesNotMatch(classes, /Create Class|Add Class|Edit Class|Archive Class|Restore/); // creating, editing, archiving and restoring stay with Faculty
+  assert.match(api, /export function createAdminClassApi/);
+  assert.match(api, /'POST',\s*'\/admin\/classes'/);
+  assert.doesNotMatch(api, /export function createFacultyClassApi|export function createClassApi/);
+  assert.doesNotMatch(classes, /Preview data|PREVIEW_CLASSES|Preview roster only|Sample data/i);
+  assert.doesNotMatch(classes, /Edit Class|Archive Class|Restore/);
+  assert.match(classes, /Create class/i);
+  assert.match(classes, /Import class/i);
+  assert.match(classes, /AdminClassImportModal/);
   assert.match(classes, /Change Faculty/);
-  assert.match(classes, /UserRoundCog/); // D17: the icon button
-  assert.match(classes, /item\.canChangeFaculty &&/); // hidden, not disabled, where the server says no (D17)
-  assert.match(classes, /Class Secretary/); // Class Details shows the Secretary row
-  assert.match(classes, /useSearchParams/); // D16: ?facultyId= filters the page
-  assert.match(classes, /\(deactivated\)/); // D15
-  assert.match(classes, /Enter a reason of 8 to 240 characters\./); // 14.6
+  assert.match(classes, /UserRoundCog/);
+  assert.match(classes, /item\.canChangeFaculty &&/);
+  assert.match(classes, /Class Secretary/);
+  assert.match(classes, /useSearchParams/);
+  assert.match(classes, /\(deactivated\)/);
+  assert.match(classes, /Enter a reason of 8 to 240 characters\./);
   assert.match(classes, /Active Classes/);
   assert.match(classes, /Archived Classes/);
   assert.match(classes, /Clear filters/);
+  const facultyClasses = read('../pages/faculty/ClassesAndRosters.tsx');
+  assert.doesNotMatch(facultyClasses, /createFacultyClassApi|createClassApi/);
+  assert.doesNotMatch(facultyClasses, /Create class|Create New Class Section|Import class and roster/i);
+  const rosterModal = read('../components/RosterImportModal.tsx');
+  assert.doesNotMatch(rosterModal, /createFacultyClassApi|createClassApi/);
+  assert.doesNotMatch(rosterModal, /Import Class and Roster/);
+  assert.match(rosterModal, /Import Roster/i);
 });
 
 test('DS22 My Activity: the Dean Audit Trail has the Faculty settings, no list switch, no role filter, no attention cards', () => {
@@ -87,12 +100,17 @@ test('DS21 People & Accounts: the Dean row has a Dean badge, the action rules of
   assert.ok(api.includes('/admin/people/transfer-dean'));
 });
 
-test('Section 8: user-visible wording names the Superadmin where the Superadmin now acts', () => {
-  assert.doesNotMatch(api, /Contact the Dean/);
+test('Section 8: user-visible wording names the Associate Dean where the Associate Dean acts', () => {
+  assert.doesNotMatch(api, /Contact the Dean|Contact the Superadmin/);
   assert.match(read('../components/RoomSelector.tsx'), /was retired\. Pick another room\./);
-  assert.doesNotMatch(read('../components/RoomSelector.tsx') + read('../components/AutoSessionsPanel.tsx'), /by the Dean|Ask the Dean/);
-  assert.match(read('../components/AutoSessionsPanel.tsx'), /Ask the Superadmin to set it in Rooms\./);
-  assert.match(read('../pages/faculty/ClassesAndRosters.tsx'), /Ask the Superadmin to add the term/);
+  assert.doesNotMatch(read('../components/RoomSelector.tsx') + read('../components/AutoSessionsPanel.tsx'), /by the Dean|Ask the Dean|by the Superadmin|Ask the Superadmin/);
+  assert.match(read('../components/AutoSessionsPanel.tsx'), /Ask the Associate Dean to set it in Rooms\./);
+  assert.match(read('../pages/faculty/ClassesAndRosters.tsx'), /ask the Associate Dean to add them first/);
+  assert.match(read('../pages/auth/SsoLogin.tsx'), /Associate Dean Sign In/);
+  assert.match(read('../pages/admin/Profile.tsx'), /Associate Dean access/);
+  assert.match(read('../components/MfaSettingsCard.tsx'), /2FA is required for the Associate Dean and cannot be turned off\./);
+  assert.match(read('../pages/admin/FaceEnrolmentFlags.tsx'), /Associate Dean review/);
+  assert.match(read('../pages/student/FaceRegistration.tsx'), /Associate Dean review/);
 });
 
 test('DS5-DS6 the Dean Dashboard drops the audit widget; the Overview shows Latest Audit Events (10 rows, link to the Superadmin Audit Trail)', () => {

@@ -1925,24 +1925,6 @@ export function getFacultyCoursesApi(): Promise<{ status: string; courses: Cours
   return request('GET', '/faculty/courses');
 }
 
-export function createFacultyClassApi(data: {
-  meetings?: ClassMeeting[];
-  csName: string;
-  courseId?: number;
-  courseCode?: string;
-  courseName?: string;
-  academicTermId: number;
-  yearLevel: number;
-  block?: string;
-  lecRoom?: string;
-  labRoom?: string;
-  lectureUnits?: number | null;
-  labUnits?: number | null;
-  confirmOverlap?: boolean;
-}): Promise<{ status: string; message: string; csId: number }> {
-  return request('POST', '/faculty/classes', data);
-}
-
 export function updateFacultyClassApi(data: {
   meetings?: ClassMeeting[];
   csId: number;
@@ -2878,8 +2860,19 @@ export type AdminClassRow = {
   current: boolean; canChangeFaculty: boolean;
 };
 export type AdminClassRosterStudent = { studentNo: string; name: string; firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null; email: string; yearLevel: number; status: string };
+export type AdminCatalogCourse = {
+  courseId: number;
+  courseCode: string;
+  title: string;
+  lectureUnits: number | null;
+  labUnits: number | null;
+  yearLevel: number;
+  semester: string;
+};
 export type AdminClassFilters = {
   schoolYears: string[]; currentSchoolYear: string; courses: Array<{ courseId: number; courseCode: string; title: string }>;
+  catalogCourses?: AdminCatalogCourse[];
+  academicTerms?: AcademicTerm[];
   faculty: Array<{ userId: number; name: string; status: string; firstName?: string | null; middleName?: string | null; lastName?: string | null; suffix?: string | null }>;
 };
 export function getAdminClassesApi(params: { view?: 'active' | 'archived'; schoolYear?: string; semester?: string; courseId?: number; facultyId?: number; q?: string; page?: number }): Promise<{ classes: AdminClassRow[]; total: number; page: number; pageSize: number; counts: { active: number; archived: number } }> {
@@ -2891,6 +2884,26 @@ export function getAdminClassesApi(params: { view?: 'active' | 'archived'; schoo
 }
 export function getAdminClassFiltersApi(): Promise<AdminClassFilters> {
   return request('GET', '/admin/classes/filters');
+}
+export function createAdminClassApi(data: {
+  facultyUserId: number;
+  csName: string;
+  courseId?: number;
+  courseCode?: string;
+  courseName?: string;
+  academicTermId: number;
+  yearLevel: number;
+  block?: string;
+  lecRoom?: string;
+  labRoom?: string;
+  lectureUnits?: number | null;
+  labUnits?: number | null;
+  meetings?: ClassMeeting[];
+  studentIds?: number[];
+  confirmOverlap?: boolean;
+  confirmScheduleOverlap?: boolean;
+}): Promise<{ status: string; message: string; csId: number; enrolledCount: number; class: AdminClassRow }> {
+  return request('POST', '/admin/classes', data);
 }
 export function getAdminClassDetailApi(csId: number): Promise<{ class: AdminClassRow; roster: AdminClassRosterStudent[] }> {
   return request('GET', `/admin/classes/detail?csId=${csId}`);

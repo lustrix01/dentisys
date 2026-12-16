@@ -496,7 +496,7 @@ expect_true(count($scTrailRow) >= 1 && str_contains(json_encode($scTrailRow[0]),
 // Notices: in-app to old Faculty, new Faculty, the Class Secretary, and active enrolled Students with active accounts (NTF-002).
 $scNote = static fn(int $user): array => $scRows("SELECT title, body, entity_id FROM notifications WHERE recipient_user_id = ? AND notification_type = 'class_assignment' AND entity_id = ? ORDER BY notification_id", [$user, (string) $scK1]);
 $scLabel = "SCA{$scTag} (SC-K1-{$scTag})";
-expect_same([['title' => 'Class moved', 'body' => "{$scLabel} was moved to Sc Bravo {$scLetters} by the Superadmin. Reason: {$scReason}. It no longer appears in your classes.", 'entity_id' => (string) $scK1]], $scNote($scFa), 'Notice: the previous Faculty member is told the class moved');
+expect_same([['title' => 'Class moved', 'body' => "{$scLabel} was moved to Sc Bravo {$scLetters} by the Associate Dean. Reason: {$scReason}. It no longer appears in your classes.", 'entity_id' => (string) $scK1]], $scNote($scFa), 'Notice: the previous Faculty member is told the class moved');
 expect_same([['title' => 'Class assigned to you', 'body' => "{$scLabel} is now yours. Its students, grades, attendance and sessions came with it. Reason: {$scReason}.", 'entity_id' => (string) $scK1]], $scNote($scFb), 'Notice: the new Faculty member is told the class is theirs');
 $scSecretaryNote = $scNote($scSecretary);
 expect_true(count($scSecretaryNote) === 1 && $scSecretaryNote[0]['body'] === "Your class {$scLabel} now has Sc Bravo {$scLetters} as its Faculty member.", 'Notice: the Class Secretary is told who the Faculty member is now');
@@ -551,3 +551,52 @@ expect_true($scBlockStatus === 409 && ($scBlock['code'] ?? '') === 'faculty_has_
 expect_same(200, $scMoveStatus, 'SA21: the last class moves to another Faculty member');
 [$scClearStatus] = $scPost('/api/admin/people/deactivate', ['userId' => $scFx, 'reason' => 'Left the college this term.']);
 expect_same(200, $scClearStatus, 'SA21: after Change Faculty the deactivation block clears');
+
+[$scFacCreateStatus] = $scPost('/api/faculty/classes', ['csName' => "SC-FAC-NO-{$scTag}", 'courseId' => $scCourse1, 'schoolYear' => $scYear, 'semester' => '1ST', 'yearLevel' => 1], $scTokenFa);
+expect_same(405, $scFacCreateStatus, '15.1: POST /api/faculty/classes is removed and returns 405');
+expect_same(200, $scGet('/api/faculty/classes', $scTokenFa)[0], '15.1: GET /api/faculty/classes stays available for Faculty');
+[$scAnonCreateStatus] = integration_http_json('/api/admin/classes', '', ['facultyUserId' => $scFa, 'csName' => "SC-ANON-{$scTag}", 'courseId' => $scCourse1, 'yearLevel' => 1]);
+expect_same(401, $scAnonCreateStatus, '15.1: anonymous POST /api/admin/classes returns 401');
+foreach (['Dean' => $scTokenDean, 'Faculty' => $scTokenFa, 'Secretary' => $scTokenSecretary, 'Student' => $scTokenStudent] as $scRoleName => $scRoleToken) {
+    [$scDenyStatus] = $scPost('/api/admin/classes', ['facultyUserId' => $scFa, 'csName' => "SC-DENY-{$scTag}", 'courseId' => $scCourse1, 'yearLevel' => 1], $scRoleToken);
+    expect_same(403, $scDenyStatus, "15.1: {$scRoleName} is refused on POST /api/admin/classes");
+}
+[$scFilters151Status, $scFilters151] = $scGet('/api/admin/classes/filters');
+expect_true($scFilters151Status === 200 && is_array($scFilters151['academicTerms'] ?? null) && is_array($scFilters151['catalogCourses'] ?? null) && count($scFilters151['catalogCourses']) > 0, '15.1: GET /api/admin/classes/filters returns academicTerms and catalogCourses');
+$scCreateTermId = (int) ($scFilters151['academicTerms'][0]['id'] ?? $scOne('SELECT id FROM academic_terms WHERE school_year = ? ORDER BY end_date DESC LIMIT 1', [$scYear]));
+[$scMissingFacStatus] = $scPost('/api/admin/classes', ['csName' => "SC-NOFAC-{$scTag}", 'courseId' => $scCourse1, 'academicTermId' => $scCreateTermId, 'yearLevel' => 2]);
+expect_true(in_array($scMissingFacStatus, [409, 422], true), '15.1: POST /api/admin/classes requires facultyUserId');
+foreach (['deactivated Faculty' => $scFd, 'invited Faculty' => $scFe, 'Dean' => $scDeanId] as $scBadFacLabel => $scBadFacId) {
+    [$scBadFacStatus] = $scPost('/api/admin/classes', ['facultyUserId' => $scBadFacId, 'csName' => "SC-BADFAC-{$scTag}", 'courseId' => $scCourse1, 'academicTermId' => $scCreateTermId, 'yearLevel' => 2]);
+    expect_true(in_array($scBadFacStatus, [409, 422], true), "15.1: POST /api/admin/classes refuses {$scBadFacLabel}");
+}
+[$scBadStuStatus] = $scPost('/api/admin/classes', [
+    'facultyUserId' => $scFa, 'csName' => "SC-BADSTU-{$scTag}", 'courseId' => $scCourse1,
+    'academicTermId' => $scCreateTermId, 'yearLevel' => 2, 'studentIds' => [999999999],
+]);
+expect_same(422, $scBadStuStatus, '15.1: POST /api/admin/classes rejects unknown studentIds with 422');
+expect_same(0, (int) $scOne('SELECT COUNT(*) FROM class_sections WHERE cs_name = ?', ["SC-BADSTU-{$scTag}"]), '15.1: invalid studentIds rolls back class creation atomically');
+$scCreateStudentId = (int) $scOne('SELECT student_id FROM students WHERE student_account_user_id = ?', [$scStudentAccount]);
+$scCreateMeetings = [['component' => 'Lecture', 'day' => 'Wed', 'room' => "SC Create Room {$scTag}", 'startTime' => '14:00', 'endTime' => '15:30']];
+[$scCreatedStatus, $scCreated] = $scPost('/api/admin/classes', [
+    'facultyUserId' => $scFa,
+    'csName' => "SC-NEW-{$scTag}",
+    'courseId' => $scCourse1,
+    'academicTermId' => $scCreateTermId,
+    'yearLevel' => 2,
+    'block' => '15A',
+    'meetings' => $scCreateMeetings,
+    'studentIds' => [$scCreateStudentId, $scCreateStudentId],
+]);
+$scNewCsId = (int) ($scCreated['csId'] ?? 0);
+expect_true($scCreatedStatus === 201 && ($scCreated['status'] ?? '') === 'ok' && $scNewCsId > 0 && (int) ($scCreated['enrolledCount'] ?? -1) === 1 && (int) ($scCreated['class']['faculty']['userId'] ?? 0) === $scFa, '15.1: Associate Dean creates class assigned to active Faculty with deduplicated studentIds: ' . json_encode($scCreated));
+expect_same($scFa, (int) $scOne('SELECT instructor_user_id FROM class_sections WHERE cs_id = ?', [$scNewCsId]), '15.1: created class persists instructor_user_id for assigned Faculty');
+expect_same(1, (int) $scOne('SELECT COUNT(*) FROM class_meetings WHERE cs_id = ?', [$scNewCsId]), '15.1: created class persists meetings');
+expect_same(1, (int) $scOne("SELECT COUNT(*) FROM enrollments WHERE cs_id = ? AND student_id = ? AND status = 'Active'", [$scNewCsId, $scCreateStudentId]), '15.1: created class atomically enrolls valid active studentIds');
+expect_true((int) $scOne("SELECT COUNT(*) FROM notifications WHERE recipient_user_id = ? AND notification_type = 'class_assignment' AND entity_id = ?", [$scFa, (string) $scNewCsId]) >= 1, '15.1: assigned Faculty receives class_assignment notification');
+expect_true((int) $scOne("SELECT COUNT(*) FROM notifications WHERE recipient_user_id = ? AND notification_type = 'class_enrollment' AND entity_id = ?", [$scStudentAccount, (string) $scNewCsId]) >= 1, '15.1: newly enrolled active Student receives class_enrollment notification');
+$scCreateAudit = $scRows("SELECT actor_role, actor_user_id, scope_cs_id FROM audit_events WHERE action_code = 'class_create' AND target_id = ?", [(string) $scNewCsId]);
+expect_true(count($scCreateAudit) === 1 && ($scCreateAudit[0]['actor_role'] ?? '') === 'superadmin' && (int) ($scCreateAudit[0]['actor_user_id'] ?? 0) === $superUserId, '15.1: class_create audit event records Associate Dean as actor');
+[, $scCreateTrail] = $scGet('/api/admin/audit-logs?q=' . rawurlencode("SC-NEW-{$scTag}"));
+$scCreateTrailRow = array_values(array_filter($scCreateTrail['entries'] ?? [], static fn(array $e): bool => ($e['details']['technical']['actionCode'] ?? '') === 'class_create'));
+expect_true(count($scCreateTrailRow) >= 1 && ($scCreateTrailRow[0]['who']['roleLabel'] ?? '') === 'Associate Dean', '15.1: Audit Trail labels superadmin actor as Associate Dean');

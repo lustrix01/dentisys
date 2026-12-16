@@ -243,7 +243,7 @@ function handle_mfa_settings_revoke(): void
             auth_controller_emit(auth_build_no_store_json_response([
                 'status' => 'error',
                 'code' => 'two_factor_required',
-                'message' => '2FA is required for the Superadmin and cannot be turned off.',
+                'message' => '2FA is required for the Associate Dean and cannot be turned off.',
             ], 403));
             return;
         }

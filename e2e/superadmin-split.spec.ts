@@ -119,7 +119,7 @@ test.describe('First sign-in of the Superadmin', () => {
     await page.click('button[type="submit"]');
     await expect(page).toHaveURL('/2fa/setup');
     await expect(page.getByRole('heading', { name: 'Set up 2FA' })).toBeVisible();
-    await expect(page.getByText('The Superadmin account needs 2FA. Scan the code with your authenticator app, then type the 6-digit code.')).toBeVisible();
+    await expect(page.getByText('The Associate Dean account needs 2FA. Scan the code with your authenticator app, then type the 6-digit code.')).toBeVisible();
     await page.locator('#mfa-setup-code').fill('123456');
     await page.getByRole('button', { name: 'Verify' }).click();
     await expect(page.getByText('AAAA-1111')).toBeVisible(); // the recovery codes are shown once

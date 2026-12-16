@@ -86,7 +86,7 @@ export function MfaSetup() {
             <p className="text-xs text-accent-600/80 dark:text-accent-400/80 mt-1">
               {codesStep
                 ? 'Each code signs you in once if you lose your phone. They are shown only now.'
-                : 'The Superadmin account needs 2FA. Scan the code with your authenticator app, then type the 6-digit code.'}
+                : 'The Associate Dean account needs 2FA. Scan the code with your authenticator app, then type the 6-digit code.'}
             </p>
           </div>
 

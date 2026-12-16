@@ -1,6 +1,6 @@
 # Account management contract (backlog 12.1): v4, agreed in /grill-me 2026-11-15
 
-Status: partly superseded by [dean-superadmin-split.md](dean-superadmin-split.md) (backlog 13.9, 2026-11-18): the Dean and the Superadmin are now separate accounts; the Superadmin does the in-app actions below (also on the Dean's account) and hands the Dean role over in the app; the server script creates the Superadmin and moves only the Superadmin's email, and `transfer-dean` is gone. Section 1's first two rulings and section 7's `transfer-dean` row no longer apply. Decisions agreed with the Owner in `/grill-me` (2026-11-15). The spec amendment (section 9) still needs the Owner's approval of its exact text. No code yet.
+Status: partly superseded by [dean-superadmin-split.md](dean-superadmin-split.md) (backlog 13.9, 2026-11-18) and relabeled to **Associate Dean** (internal `role = 'superadmin'`) in backlog 15.1 (2026-12-16): the Dean and the Associate Dean are separate accounts; the Associate Dean does the in-app actions below (also on the Dean's account) and hands the Dean role over in the app; the server script creates the Associate Dean and moves only the Associate Dean's email, and `transfer-dean` is gone. Section 1's first two rulings and section 7's `transfer-dean` row no longer apply.
 
 ## 1. Owner rulings
 
@@ -63,7 +63,7 @@ Nothing is sent to the old address.
 
 ## 5. Edit name (in the app)
 
-Where: People & Accounts → a Faculty or Student row → **Edit name**. Dialog title **Edit Name**: the five name fields (same fields, rules and messages as Change Name), plus **Reason** (required). Not on the Dean's own row (the Dean uses Change Name on their Profile). Pre-activation people use Faculty Invitations (Dean) for Faculty and **Edit student** (Superadmin on People & Accounts) for `Not invited` / `Invited` Students; Faculty cannot create or edit Student records.
+Where: People & Accounts → a Faculty or Student row → **Edit name**. Dialog title **Edit Name**: the five name fields (same fields, rules and messages as Change Name), plus **Reason** (required). Not on the Dean's own row (the Dean uses Change Name on their Profile). Pre-activation people use Faculty Invitations (Dean) for Faculty and **Edit student** (Associate Dean on People & Accounts) for `Not invited` / `Invited` Students; Faculty cannot create or edit Student records.
 
 `POST /api/admin/people/name` `{userId, name: {prefix, firstName, middleName, lastName, suffix}, reason}` → `{status:"ok", person}`. Nothing changed: 422 `name_unchanged`, no audit row. It recomposes `display_name` the same way Change Name does. Nobody is signed out.
 

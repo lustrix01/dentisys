@@ -380,9 +380,9 @@ export const Dashboard: React.FC = () => {
         <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold font-heading text-slate-800 dark:text-slate-100">First Steps</h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">1 Create your class &middot; 2 Add students &middot; 3 Set grade weights</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">1 Review assigned classes &middot; 2 Add students &middot; 3 Set grade weights</p>
           </div>
-          <button type="button" onClick={() => navigate('/classes')} className="px-4 py-2 rounded-xl bg-clinical-600 hover:bg-clinical-700 text-white text-xs font-bold">Create class</button>
+          <button type="button" onClick={() => navigate('/classes')} className="px-4 py-2 rounded-xl bg-clinical-600 hover:bg-clinical-700 text-white text-xs font-bold">Open classes</button>
         </div>
       )}
 

@@ -61,6 +61,7 @@ return [
     ['method' => 'POST', 'path' => '/api/admin/people/students/update', 'handler' => 'handle_admin_people'],
     ['method' => 'POST', 'path' => '/api/admin/people/students/invite', 'handler' => 'handle_admin_people'],
     ['method' => 'GET', 'path' => '/api/admin/classes', 'handler' => 'handle_admin_classes'],
+    ['method' => 'POST', 'path' => '/api/admin/classes', 'handler' => 'handle_admin_classes'],
     ['method' => 'GET', 'path' => '/api/admin/classes/filters', 'handler' => 'handle_admin_classes'],
     ['method' => 'GET', 'path' => '/api/admin/classes/detail', 'handler' => 'handle_admin_classes'],
     ['method' => 'POST', 'path' => '/api/admin/classes/change-faculty', 'handler' => 'handle_admin_classes'],
@@ -897,12 +898,6 @@ return [
         'method' => 'GET',
         'path' => '/api/faculty/courses',
         'handler' => 'handle_faculty_courses_get',
-        'has_params' => false,
-    ],
-    [
-        'method' => 'POST',
-        'path' => '/api/faculty/classes',
-        'handler' => 'handle_faculty_class_create',
         'has_params' => false,
     ],
     [

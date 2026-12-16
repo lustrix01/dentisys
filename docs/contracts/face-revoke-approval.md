@@ -4,7 +4,7 @@ Status: **AGREED** in `/grill-me` (2026-11-22); `spec.md` amendments approved by
 
 ## 1. Owner rulings (2026-11-22)
 
-1. **Superadmin approves Student revocations before deletion:** A Student cannot delete/revoke their enrolled face immediately. Submitting a revoke request requires an 8–240 character reason (reusing the standard reason validation). While pending, the Student's existing face remains active and usable for attendance check-in, and the Student may cancel the pending request. Once the Superadmin approves, DentiSys physically deletes the encrypted `.sface` reference (embodying the right to delete, as today) and marks the profile revoked (`consent_status = 'declined'`, `enrollment_status = 'revoked'`).
+1. **Associate Dean approves Student revocations before deletion:** A Student cannot delete/revoke their enrolled face immediately. Submitting a revoke request requires an 8–240 character reason (reusing the standard reason validation). While pending, the Student's existing face remains active and usable for attendance check-in, and the Student may cancel the pending request. Once the Associate Dean approves, DentiSys physically deletes the encrypted `.sface` reference (embodying the right to delete, as today) and marks the profile revoked (`consent_status = 'declined'`, `enrollment_status = 'revoked'`).
 2. **Consent-withdrawal API aligned (backlog 12.10, approved 2026-11-23):** `PUT /api/student/biometric/consent` (`granted: false`) never calls the sidecar to delete `.sface`. After running `student_biometric_expire_if_needed()`, it refuses active enrollments (or any non-null `protected_object_reference`) with `409 revocation_approval_required` and in-flight enrollments (`enrolling`, non-stale) with `409 biometric_enrollment_in_progress`. Pre-enrollment refusal (`no row`, `not_enrolled`, `expired`, `revoked`) remains allowed (`200 OK`), sets `consent_status = 'declined'`, preserves `enrollment_status` (`not_enrolled`/`expired`/`revoked`), and audits `biometric_consent_revoked` only if changed. Optional future Student UI for pausing consent while keeping `.sface` locked is tracked in backlog `12.11`.
 3. **Legacy `DELETE /api/student/biometrics` blocked:** Returns `409 revocation_approval_required` so direct calls cannot bypass the approval queue.
 4. **Update my face:**
@@ -56,11 +56,11 @@ Additive migration:
 | `GET /api/student/biometrics` | — | Existing profile payload plus `pendingRevokeRequest`: `null` or `{ requestId, reason, status: 'pending', createdAt }`, and `latestRejectedRevokeRequest`: `null` or `{ requestId, reason, reviewNote, reviewedAt }` (only when the Student's most recent revoke request since enrollment is `rejected` and there is no `pending` request). |
 | `POST /api/student/biometrics/revoke-request` | `{ reason }` (8–240 chars trimmed) | Requires `enrollment_status === 'active'` (`409 no_active_enrollment`) and no existing pending request (`409 revoke_request_pending`). Resolves term from active profile/term dates (fallback to current school year + active class semester if needed), inserts `pending` row, writes audit `biometric_revoke_requested`, returns `201 { status: 'ok', request, biometric }`. Existing `.sface` stays active. |
 | `DELETE /api/student/biometrics/revoke-request` | — | Cancels the Student's `pending` request (`404 no_pending_revoke_request` if none). Sets `status = 'cancelled'`, `cancelled_at = now()`, writes audit `biometric_revoke_request_cancelled`, returns `200 { status: 'ok', biometric }`. |
-| `DELETE /api/student/biometrics` | — | Returns `409 revocation_approval_required`: `"Face revocation requires Superadmin approval. Submit a revocation request with a reason."` |
+| `DELETE /api/student/biometrics` | — | Returns `409 revocation_approval_required`: `"Face revocation requires Associate Dean approval. Submit a revocation request with a reason."` |
 | `PUT /api/student/biometric/consent` | `{ granted, disclosureVersion }` | `granted: true` unchanged. `granted: false` never deletes `.sface`: runs `student_biometric_expire_if_needed()` first, returns `409 biometric_enrollment_in_progress` if fresh `enrolling` (recovers stale `enrolling`), returns `409 revocation_approval_required` if `active` or `protected_object_reference !== null`, and otherwise sets `consent_status = 'declined'` (`200 OK`, preserving `not_enrolled`/`expired`/`revoked`, auditing `biometric_consent_revoked` only on change). |
 | `POST /api/student/biometrics/enrollment` | Existing multipart form | When replacing an active face (`previous.protected_object_reference !== null`) and sidecar returns `matchesPrevious === false`: **do not** update `biometric_profiles`; delete the newly created `.sface` via sidecar `/v1/reference/revoke`; restore `enrollment_status = 'active'` with previous reference untouched; raise/refresh `F2` (`{ attemptedAt }`); fail challenge; write `biometric_enrollment_failed` (`face_update_mismatch`); return `409 face_update_mismatch` with `"Your face could not be matched to your current registration. If this is you, please request a revocation instead."` |
 
-### Superadmin (`superadmin_verify_auth`)
+### Associate Dean (`superadmin_verify_auth`)
 
 | Method & Path | Request | Response / Behaviour |
 |---|---|---|
@@ -74,8 +74,8 @@ Additive migration:
 
 - `biometric_revoke_requested` — Student requested face revocation (reason recorded).
 - `biometric_revoke_request_cancelled` — Student or system cancelled pending face revocation request.
-- `biometric_revoke_request_approved` — Superadmin approved face revocation request and deleted biometric template.
-- `biometric_revoke_request_rejected` — Superadmin rejected face revocation request (review note recorded).
+- `biometric_revoke_request_approved` — Associate Dean approved face revocation request and deleted biometric template.
+- `biometric_revoke_request_rejected` — Associate Dean rejected face revocation request (review note recorded).
 - `face_flag_raised` — `F2` (blocked mismatch attempt) and `F3` (3+ approved Student revokes in a term).
 
 No images, embeddings, or similarity scores ever enter audit rows or `detail` JSON (`BIO-009`).
@@ -84,12 +84,12 @@ No images, embeddings, or similarity scores ever enter audit rows or `detail` JS
 
 - **Student `FaceRegistration.tsx`:**
   - Registered view replaces direct "Revoke registration" with **Request revocation** (`components/Modal.tsx` with `Reason (at least 8 characters)`, 8–240 char validation before submit, matching `9.25`).
-  - Pending banner (when `pendingRevokeRequest` exists): shows submitted reason, submission date, `"Your face registration stays active for attendance check-in until the Superadmin approves this request."`, and **Cancel request** button (with confirmation). "Request revocation" is hidden while pending.
+  - Pending banner (when `pendingRevokeRequest` exists): shows submitted reason, submission date, `"Your face registration stays active for attendance check-in until the Associate Dean approves this request."`, and **Cancel request** button (with confirmation). "Request revocation" is hidden while pending.
   - Clicking **Update my face** while pending opens a confirmation `Modal` stating that updating will cancel the pending revocation request; confirming calls `DELETE /api/student/biometrics/revoke-request` and proceeds to Step 2 capture.
-  - Rejection banner (when `latestRejectedRevokeRequest` exists): shows the Superadmin's rejection reason and lets the Student submit a new request right away.
+  - Rejection banner (when `latestRejectedRevokeRequest` exists): shows the Associate Dean's rejection reason and lets the Student submit a new request right away.
   - `409 face_update_mismatch`: shows the server message (`"Your face could not be matched to your current registration. If this is you, please request a revocation instead."`) without clearing active registration state.
-  - Consent disclosure (Step 1) updated to state that revocation requests are reviewed by the Superadmin before deletion.
-- **Superadmin `FaceEnrolments` (`pages/admin/FaceEnrolmentFlags.tsx` extended):**
+  - Consent disclosure (Step 1) updated to state that revocation requests are reviewed by the Associate Dean before deletion.
+- **Associate Dean `FaceEnrolments` (`pages/admin/FaceEnrolmentFlags.tsx` extended):**
   - Page wrapper: `space-y-6 animate-fade-in max-w-7xl mx-auto`
   - Top `<Tabs variant="section">`: **Revoke Requests** (default, pending count badge) and **Flags** (open count badge).
   - **Revoke Requests** tab: `ListToolbar` with search, Status select (`Pending` default / `Approved` / `Rejected` / `Cancelled` / `All`), Course, Class section, Clear filters; pinned desktop table + `< 768 px` phone cards; Row actions: **Approve & delete face** (modal with Student's reason + optional note 8–240 chars if filled), **Reject** (modal with required 8–240 char reason), **Open in People & Accounts**.

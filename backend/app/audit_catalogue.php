@@ -64,7 +64,7 @@ function audit_catalogue(): array
         'trusted_device_remembered' => ['Device remembered', $S, true, false],
         'trusted_devices_forgotten' => ['Trusted devices forgotten', $S, true, false],
         'mfa_reset_by_dean' => ['2FA reset', $S, true, false],
-        'superadmin_2fa_reset' => ['Superadmin 2FA reset on the server', $S, true, false],
+        'superadmin_2fa_reset' => ['Associate Dean 2FA reset on the server', $S, true, false],
         'refresh_reuse_detected' => ['Stolen sign-in token blocked', $S, true, true],
         'profile_updated' => ['Name changed', $S, true, false],
         // Old steps that are no longer written (R13): labelled, own view only, behind the Sign-ins chip.
@@ -72,7 +72,7 @@ function audit_catalogue(): array
         'mfa_enrollment_started' => ['2FA setup started', $S, false, true],
         'development_mock_student_session_created' => ['Development mock sign-in', $S, false, true],
         // 5.2 People, accounts and roles
-        'superadmin_invited' => ['Superadmin invited', $P, true, false],
+        'superadmin_invited' => ['Associate Dean invited', $P, true, false],
         'first_dean_invited' => ['First Dean invited', $P, true, false],
         'first_dean_invitation_delivery_failed' => ['First Dean invitation failed', $P, true, false],
         'faculty_invited' => ['Faculty invited', $P, true, false],
@@ -818,7 +818,7 @@ function audit_who(array $r): array
     if ($name !== '' || $email !== '') {
         return [[
             'name' => $name !== '' ? $name : $email, 'email' => $email !== '' ? $email : null, 'role' => $role,
-            'roleLabel' => ['superadmin' => 'Superadmin', 'admin' => 'Dean', 'faculty' => 'Faculty', 'secretary' => 'Secretary', 'student' => 'Student'][$role] ?? ucfirst($role),
+            'roleLabel' => ['superadmin' => 'Associate Dean', 'admin' => 'Dean', 'faculty' => 'Faculty', 'secretary' => 'Secretary', 'student' => 'Student'][$role] ?? ucfirst($role),
         ], null];
     }
     $unknown = $r['actor_user_id'] === null && in_array($code, ['login_failed', 'google_login_denied', 'student_auth_eligibility_denied'], true);

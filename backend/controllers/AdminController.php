@@ -81,12 +81,12 @@ function superadmin_verify_auth(PDO $pdo, array $config): array
     }
 
     if ($authCtx['role'] !== 'superadmin') {
-        safe_error_response('Access denied. Superadmin privileges required.', 403);
+        safe_error_response('Access denied. Associate Dean privileges required.', 403);
         exit;
     }
 
     if (account_identity_fetch($pdo, (int) $authCtx['user_id']) === null) {
-        safe_error_response('Superadmin identity is unavailable.', 409);
+        safe_error_response('Associate Dean identity is unavailable.', 409);
         exit;
     }
 
@@ -473,7 +473,7 @@ function handle_admin_profile_get(): void
                 'id' => (string) $user['user_id'],
                 'name' => account_identity_display_name($user),
                 'email' => $user['login_email'],
-                'title' => $user['title'] ?? ($authCtx['role'] === 'superadmin' ? 'Superadmin' : 'Academic Dean'),
+                'title' => $user['title'] ?? ($authCtx['role'] === 'superadmin' ? 'Associate Dean' : 'Academic Dean'),
                 'theme' => $user['theme'] ?? 'light',
             ],
         ], 200);
@@ -512,7 +512,7 @@ function handle_admin_profile_update(): void
         if ($sqlState === '23505') {
             safe_error_response('That email address is already used by another account.', 409);
         } elseif ($sqlState === '23514' || $sqlState === 'P0001') {
-            safe_error_response('Your profile could not be saved because your linked Student record does not match this account. Contact the Superadmin.', 409);
+            safe_error_response('Your profile could not be saved because your linked Student record does not match this account. Contact the Associate Dean.', 409);
         } else {
             safe_error_response('Internal server error.', 500);
         }
@@ -638,7 +638,7 @@ function handle_admin_biometric_revoke(): void
             $revoked = student_biometric_invalidate(
                 $pdo, $config, $authCtx, $context, (int) $studentId, 'revoked',
                 'biometric_enrollment_revoked_by_dean',
-                'The Superadmin revoked the Student\'s biometric enrollment; re-enrollment is required.',
+                'The Associate Dean revoked the Student\'s biometric enrollment; re-enrollment is required.',
                 $reason
             );
             if (!$revoked) {
@@ -656,7 +656,7 @@ function handle_admin_biometric_revoke(): void
                     $recipientUserId,
                     'biometric_enrollment',
                     'Face check-in enrollment revoked',
-                    "The Superadmin revoked your face check-in enrollment. Re-enroll from Face Registration to use face check-in again; manual attendance remains available. Reason: {$reason}",
+                    "The Associate Dean revoked your face check-in enrollment. Re-enroll from Face Registration to use face check-in again; manual attendance remains available. Reason: {$reason}",
                     'student',
                     (string) $studentId,
                     'biometric-dean-revoke:' . $studentId . ':' . attendance_session_now_utc()->format('YmdHisu')

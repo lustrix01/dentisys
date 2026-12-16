@@ -96,8 +96,8 @@ test('Item 1: Roster import preview sorts unticked/flagged/error rows to top aft
 
   await loginAsFaculty(page);
   await page.locator('a[href="/classes"]').click();
-  await page.getByRole('button', { name: 'Import class and roster', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Import Class and Roster', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Import roster', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /Import Roster/i })).toBeVisible();
 
   await page.getByLabel('Class list or student roster file').setInputFiles({
     name: 'official-class-list.pdf',

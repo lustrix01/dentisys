@@ -345,13 +345,13 @@ function face_revoke_request_approve(PDO $pdo, array $config, array $actor, arra
 
     $afterProfile = student_biometric_snapshot(student_biometric_profile($pdo, $studentId, true));
     $auditReason = $note !== null
-        ? 'Student reason: ' . $req['reason'] . ' | Superadmin note: ' . $note
+        ? 'Student reason: ' . $req['reason'] . ' | Associate Dean note: ' . $note
         : 'Student reason: ' . $req['reason'];
     student_biometric_record_audit(
         $pdo, $config, $actor, $context,
         'biometric_revoke_request_approved',
         $studentId,
-        'Superadmin approved face revocation request and deleted the biometric template.',
+        'Associate Dean approved face revocation request and deleted the biometric template.',
         $auditReason,
         $beforeProfile,
         $afterProfile
@@ -444,7 +444,7 @@ function face_revoke_request_reject(PDO $pdo, array $config, array $actor, array
         $pdo, $config, $actor, $context,
         'biometric_revoke_request_rejected',
         $studentId,
-        'Superadmin rejected face revocation request.',
+        'Associate Dean rejected face revocation request.',
         $note,
         ['status' => 'pending', 'requestId' => (int) $requestId],
         ['status' => 'rejected', 'requestId' => (int) $requestId, 'reviewNote' => $note]

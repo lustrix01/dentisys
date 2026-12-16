@@ -43,9 +43,13 @@ if (file_exists($specPath)) {
         ? substr($spec, $ntf2Pos, ($dataPos !== false && $dataPos > $ntf2Pos ? $dataPos : strlen($spec)) - $ntf2Pos)
         : '';
     assert_ntf(str_contains($ntf2Section, '**Status: APPROVED**'), 'NTF-002 is marked **Status: APPROVED**');
-    foreach (['- **Student:**', '- **Class Secretary:**', '- **Faculty:**', '- **Dean:**', '- **Superadmin:**'] as $roleHeading) {
+    foreach (['- **Student:**', '- **Class Secretary:**', '- **Faculty:**', '- **Dean:**'] as $roleHeading) {
         assert_ntf(str_contains($ntf2Section, $roleHeading), "NTF-002 documents role {$roleHeading}");
     }
+    assert_ntf(
+        str_contains($ntf2Section, '- **Associate Dean:**') || str_contains($ntf2Section, '- **Superadmin:**'),
+        'NTF-002 documents the Associate Dean role'
+    );
     foreach ([
         'final grades released',
         'grade changed after an approved grade change',

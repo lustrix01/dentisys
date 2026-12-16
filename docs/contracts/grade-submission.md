@@ -12,7 +12,7 @@ A class's scores stay working drafts inside Grade Computation until Faculty expl
 |---|---|
 | Faculty | Publish/update/unpublish Midterm advisory for `periods`-mode classes before submission; Submit grades per class (any time); Withdraw within 24 h; after that Request grade change, edit the draft, Send for Dean approval with one reason, Pull back or Discard while pending. |
 | Dean | Grade Submissions page: Submissions tab and Change Requests tab; approves or rejects a whole batch (reject needs a reason). Teaches no class. |
-| Superadmin | Sets the submission deadline on Academic Terms; sees Grade Submissions read-only in Superadmin mode (Q19). Approves nothing. |
+| Associate Dean (`role = 'superadmin'`) | Sets the submission deadline on Academic Terms; sees Grade Submissions read-only (Q19). Approves nothing. |
 | Class Secretary | Attendance change requests on a submitted class are refused; during a draft sees the submitted copy (Q20). |
 | Student | No change: sees grades and attendance as submitted, never draft changes (Q2, Q7). On approval, a "Grade changed" notice when their grade changed (NTF-002). Join requests to a submitted class are refused (Q13). |
 
@@ -39,7 +39,7 @@ Deadline status, computed on every read from the current deadline and the latest
 7. A batch lists every student whose scores, attendance or grade changed, even when the grade is the same (Q16).
 8. Archiving as Finished needs the grades submitted; archiving is refused while a Draft or Pending batch exists (Q15). Cancelled and Created by mistake may be archived any time. Restoring a Finished class keeps it submitted.
 9. The automatic Completed archive at school-year end applies only to submitted classes.
-10. Change Faculty (CLS-003, Superadmin) works on a submitted class; the new Faculty member inherits the submission and any open batch.
+10. Change Faculty (CLS-003, Associate Dean) works on a submitted class; the new Faculty member inherits the submission and any open batch.
 11. Remedials after an approved change: standing recomputes as today; recorded attempts are never deleted; a student who no longer needs a remedial but has attempts shows "Grade changed after remedial was recorded" to the Faculty on that row.
 12. A draft never expires (Q21). The class card chip shows "Grade change draft".
 13. Secretary attendance requests: on a submitted class refused with "Grades for this class are submitted. Ask your Faculty."; requests pending from before the lock can be decided by Faculty only during the grace.
@@ -62,7 +62,7 @@ Deadline status, computed on every read from the current deadline and the latest
 ## Implementation notes (critic review, 2026-11-20)
 
 - **The lock check** `academic_class_section_is_past()` becomes "archived, or submitted with no open draft"; `academic_view_only_message()` gains "Grades for this class are submitted." Mutation paths that check the school year or archive state directly, not through it, get the same check: roster add and remove and class edit (`FacultyController`), Student invitations (`StudentAuthController`), joins (`class_join.php`, `ClassJoinController`), the weight save (rule 4), `auto_sessions_top_up_class` and `attendance_sessions_open_due` (rule 5). The roster and class-edit paths also stop refusing an unsubmitted past-year class (Q23).
-- **Places that show the year as Completed or past** switch to "submitted and past year": the Superadmin Classes `completed` label, the Faculty class list `isArchived` and `classVisible`, the student `isPast`.
+- **Places that show the year as Completed or past** switch to "submitted and past year": the Associate Dean Classes `completed` label, the Faculty class list `isArchived` and `classVisible`, the student `isPast`.
 - **The Faculty decision on a Secretary request** gets an explicit grace exemption (rule 13), since the lock otherwise refuses it.
 - **`bin/recompute-current-grades.php`** skips classes with an open batch.
 - **Archive:** the Finished check (rule 8) goes into the archive handler; the backfill (rule 15) skips classes that already have an archive reason.
@@ -90,7 +90,7 @@ Faculty (own classes only; others 403):
 | POST | `/api/faculty/classes/grade-change/pull-back` | `{csId}` | same object (batch `draft`) |
 | POST | `/api/faculty/classes/grade-change/discard` | `{csId}` | same object (no batch) |
 
-Dean (decides) and Superadmin (read-only GETs; POSTs 403):
+Dean (decides) and Associate Dean (read-only GETs; POSTs 403):
 
 | Method | Path | Input | Output |
 |---|---|---|---|
@@ -143,7 +143,7 @@ POST /api/faculty/classes/grade-change/send
 
 - Faculty class: status chip on the class card (`Not submitted`, `Midterm published`, `Late`, `Submitted`, `Submitted late`, `Grade change draft`, `Awaiting Dean approval`); pre-submit Midterm advisory lifecycle in the class picker's `Midterm advisory ▾` menu (`Publish Midterm advisory` / `Update advisory` / `Unpublish` in `periods` mode); banner per state (Q5, Q22): in grace "Submitted. You can withdraw until <date, time>." + Withdraw; submitted "Grades submitted on <date>." + Request grade change; draft "Grade change draft. Edit scores, then send for Dean approval." + Send for Dean approval / Discard; pending "Sent for Dean approval on <date>." + Pull back; rejected "Grade change rejected: <reason>." + Request grade change; approved "Grades submitted on <date>. Grade change approved on <date>." + Request another grade change, until the next grade change opens. Submit confirmation lists missing scores and Remedial/Irregular reenrollment impact, then the Confirm It Is You dialog asks for the password or authenticator code (also after the Dean's Approve confirmation). Grade Weights shows the weights-locked message (rule 4). See [grade-release-gates.md](grade-release-gates.md) for the Retention Monitoring and Email Management signpost banners.
 - Dean: sidebar item "Grade Submissions" with a pending count badge; tabs, filter bar and table copy the Attendance Monitoring Secretary requests tab; batch rows expand to their changes.
-- Superadmin: same page in Superadmin mode, without Approve / Reject.
+- Associate Dean: same page, without Approve / Reject.
 
 ## Spec amendments
 

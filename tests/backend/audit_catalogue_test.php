@@ -99,6 +99,8 @@ assert_audit_catalogue(audit_manila_iso('2026-10-17 16:00:00.123456') === '2026-
 assert_audit_catalogue($who === null && $whoText === 'Unknown account (typed: ghost@x.test)', 'A failed sign-in with no account shows the typed email');
 [, $systemText] = audit_who($row(['action_code' => 'attendance_session_auto_ended', 'actor_user_id' => null, 'actor_username' => null, 'actor_role' => null, 'actor_display_name' => null]));
 assert_audit_catalogue($systemText === 'System', 'Automatic jobs show System');
+[$adWho] = audit_who($row(['actor_role' => 'superadmin', 'actor_display_name' => 'Dev Associate Dean', 'actor_username' => 'superadmin@bicol-u.edu.ph']));
+assert_audit_catalogue(($adWho['roleLabel'] ?? null) === 'Associate Dean', 'Audit who maps superadmin role to Associate Dean');
 
 // Record fallbacks (R13) and changes.
 $lookups = ['class' => [5 => 'DENT 101-A'], 'assessment' => [], 'student' => [], 'enrollment' => [], 'session' => [], 'record' => [], 'user' => []];

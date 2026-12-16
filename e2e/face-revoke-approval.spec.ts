@@ -62,7 +62,7 @@ test.describe('Backlog 12.9 Face revocation approval, mismatch blocks, and repea
 
     await page.goto('/student/face-registration');
     await expect(
-      page.getByText(/Enrolled Students submit a revocation request with a reason on this page for Superadmin review/i),
+      page.getByText(/Enrolled Students submit a revocation request with a reason on this page for Associate Dean review/i),
     ).toBeVisible();
   });
 
@@ -132,7 +132,7 @@ test.describe('Backlog 12.9 Face revocation approval, mismatch blocks, and repea
     await expect(main.getByText('Revocation request pending')).toBeVisible();
     await expect(main.getByText('Replaced my phone and cannot pass check-in reliably.')).toBeVisible();
     await expect(
-      main.getByText('Your face registration stays active for attendance check-in until the Superadmin approves this request.'),
+      main.getByText('Your face registration stays active for attendance check-in until the Associate Dean approves this request.'),
     ).toBeVisible();
     await expect(main.getByRole('button', { name: 'Request revocation' })).toHaveCount(0);
 

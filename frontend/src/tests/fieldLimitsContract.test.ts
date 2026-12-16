@@ -30,10 +30,12 @@ test('Add Student: Student Number 3-50 characters, server errors under the field
   assert.doesNotMatch(classes, /createStudentApi|updateFacultyStudentApi/);
 });
 
-test('Create Class: course code and section/block stop at 50 characters', () => {
-  const src = read('pages/faculty/ClassesAndRosters.tsx');
-  assert.match(src, /id="create-code"[\s\S]{0,300}?maxLength=\{50\}/);
-  assert.match(src, /id="create-block"[\s\S]{0,300}?maxLength=\{50\}/);
+test('Create Class: Associate Dean Classes stops course code and section/block at 50 characters and Faculty no longer creates classes', () => {
+  const adminClasses = read('pages/admin/Classes.tsx');
+  assert.match(adminClasses, /createAdminClassApi/);
+  assert.ok((adminClasses.match(/maxLength=\{50\}/g) ?? []).length >= 2);
+  const facultyClasses = read('pages/faculty/ClassesAndRosters.tsx');
+  assert.doesNotMatch(facultyClasses, /createFacultyClassApi|createClassApi/);
 });
 
 test('Faculty correction reason: 500 characters, counter and inline server error', () => {
@@ -98,13 +100,12 @@ test('Form inputs carry the server limits: auth, faculty invitation, roster impo
   assert.match(invitation, /maxLength=\{50\} value=\{editSuffix\}/);
   assert.match(invitation, /maxLength=\{254\} value=\{editEmail\}/);
   const roster = read('components/RosterImportModal.tsx');
-  for (const pattern of [
-    /maxLength=\{50\} value=\{draft\.code\}/,
-    /maxLength=\{255\} value=\{draft\.title\}/,
-    /maxLength=\{50\} value=\{draft\.section\}/,
-    /maxLength=\{100\} value=\{meeting\.room\}/,
-  ]) assert.match(roster, pattern);
-  assert.doesNotMatch(roster, /createStudentApi/);
+  assert.doesNotMatch(roster, /createStudentApi|createFacultyClassApi|createClassApi/);
+  const adminClassImport = read('components/AdminClassImportModal.tsx');
+  assert.match(adminClassImport, /createAdminClassApi/);
+  assert.match(adminClassImport, /maxLength=\{50\}/);
+  assert.match(adminClassImport, /maxLength=\{255\}/);
+  assert.match(adminClassImport, /RoomSelector/);
   const adminImport = read('components/AdminStudentImportModal.tsx');
   for (const pattern of [
     /minLength=\{3\}\s+maxLength=\{50\}[\s\S]{0,80}?value=\{st\.studentId\}/,

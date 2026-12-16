@@ -24,16 +24,16 @@ async function submit(page: Page): Promise<void> {
 test.describe('Superadmin sign-in page', () => {
   test('shows its own heading, no Remember me box and a noindex meta; /login keeps the box and the Login heading', async ({ page }) => {
     await page.goto('/superadmin/sign-in');
-    await expect(page.getByRole('heading', { name: 'Superadmin Sign In' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Associate Dean Sign In' })).toBeVisible();
     await expect(page.getByLabel(BOX)).toHaveCount(0);
-    await expect(page).toHaveTitle('Superadmin Sign In · DentiSYS');
+    await expect(page).toHaveTitle('Associate Dean Sign In \u00B7 DentiSYS');
     await expect(page.locator('meta[name="robots"][content="noindex"]')).toHaveCount(1);
 
     await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Login', exact: true })).toBeVisible();
     await expect(page.getByLabel(BOX)).toBeVisible();
-    await expect(page.locator('meta[name="robots"]')).toHaveCount(0); // the noindex meta is removed again
-    await expect(page).not.toHaveTitle('Superadmin Sign In · DentiSYS');
+    await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+    await expect(page).not.toHaveTitle('Associate Dean Sign In \u00B7 DentiSYS');
   });
 
   test('the request carries sign_in_page "superadmin" and never remember; /login sends no sign_in_page', async ({ page }) => {
@@ -83,7 +83,7 @@ test.describe('Superadmin sign-in page', () => {
     await page.goto('/login?invitationRequired=1');
     await expect(banner).toBeVisible();
     await page.goto('/superadmin/sign-in?invitationRequired=1');
-    await expect(page.getByRole('heading', { name: 'Superadmin Sign In' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Associate Dean Sign In' })).toBeVisible();
     await expect(banner).toHaveCount(0);
   });
 

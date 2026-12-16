@@ -142,8 +142,8 @@ test.describe('Item 9.27 breadcrumbs', () => {
       ['/superadmin/rooms', [{ name: 'Home', href: '/' }, { name: 'Rooms' }]],
       ['/superadmin/face-enrolments', [{ name: 'Home', href: '/' }, { name: 'Face Enrolments' }]],
       ['/superadmin/audit-trail', [{ name: 'Home', href: '/' }, { name: 'Audit Trail' }]],
-      ['/superadmin/profile', [{ name: 'Home', href: '/' }, { name: 'Superadmin Profile' }]],
-      ['/superadmin/settings', [{ name: 'Home', href: '/' }, { name: 'Superadmin Settings' }]],
+      ['/superadmin/profile', [{ name: 'Home', href: '/' }, { name: 'Associate Dean Profile' }]],
+      ['/superadmin/settings', [{ name: 'Home', href: '/' }, { name: 'Associate Dean Settings' }]],
     ];
     for (const [route, expected] of routes) {
       await assertBreadcrumbs(page, route, expected);

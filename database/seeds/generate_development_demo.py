@@ -572,8 +572,8 @@ $guard$;
                      created if role == 'secretary' else None, None, s['first'], s['middle'], s['last'], None))
     # The one Superadmin (backlog 13.9): Active, with a fixed development authenticator (see SUPERADMIN_TOTP_SECRET).
     sa_created = datetime(2024, 1, 5, 1, 0)
-    rows.append((LAST_UID + 1, 'superadmin@' + DOMAIN, HASH['superadmin'], 'superadmin', 'Dev Superadmin', 'Superadmin', 'Active', sa_created,
-                 sa_created, None, 'Dev', None, 'Superadmin', None))
+    rows.append((LAST_UID + 1, 'superadmin@' + DOMAIN, HASH['superadmin'], 'superadmin', 'Dev Associate Dean', 'Associate Dean', 'Active', sa_created,
+                 sa_created, None, 'Dev', None, 'Associate Dean', None))
     rows.sort(key=lambda r: r[0])
     w('-- 1. Accounts (admin, superadmin, faculty, secretaries, students). Existing e-mails are left untouched.')
     w('INSERT INTO user_accounts (user_id, login_email, password_hash, role, display_name, title, status, created_at, approved_at,')
@@ -844,8 +844,9 @@ def build_md():
     w('')
     w('| Role | Password |')
     w('|---|---|')
+    role_labels = {'admin': 'Admin', 'superadmin': 'Associate Dean', 'faculty': 'Faculty', 'secretary': 'Secretary', 'student': 'Student'}
     for r in ('admin', 'superadmin', 'faculty', 'secretary', 'student'):
-        w(f'| {r.capitalize()} | `{PASSWORD[r]}` |')
+        w(f'| {role_labels[r]} | `{PASSWORD[r]}` |')
     w('')
     w('Every account of a role uses that role\'s password. Current school year in the seed: **' + CURRENT_SY + '**, 1st semester.')
     w('')
@@ -854,7 +855,7 @@ def build_md():
     w('| Role | E-mail | Notes |')
     w('|---|---|---|')
     w(f'| Admin | `admin@{DOMAIN}` | Dean (admin pages only) |')
-    w(f'| Superadmin | `superadmin@{DOMAIN}` | Signs in with the password, then the 6-digit code from authenticator secret `{SUPERADMIN_TOTP_SECRET}` (dev only) |')
+    w(f'| Associate Dean | `superadmin@{DOMAIN}` | Signs in at `/superadmin/sign-in` with the password, then the 6-digit code from authenticator secret `{SUPERADMIN_TOTP_SECRET}` (dev only) |')
     w(f'| Faculty | `faculty@{DOMAIN}` | Teaches CLINIC-4A and CLINIC-4B this year, plus past sections |')
     w(f'| Secretary | `secretary@{DOMAIN}` | Bea Mercado Alonzo, class secretary of CLINIC-4B (4th year, block B) |')
     w(f'| Student | `student@{DOMAIN}` | Juan Miguel Reyes Dela Cruz, 1st year, DENT-1A |')

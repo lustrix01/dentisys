@@ -17,6 +17,13 @@ const ARCHIVED = [
 const FILTERS = {
   schoolYears: ['2026-2027', '2025-2026'], currentSchoolYear: '2026-2027',
   courses: [{ courseId: 1, courseCode: 'DENT 101', title: 'Dental Anatomy' }, { courseId: 2, courseCode: 'DENT 202', title: 'Oral Pathology' }],
+  catalogCourses: [
+    { courseId: 1, courseCode: 'DENT 101', title: 'Dental Anatomy', lectureUnits: 2, labUnits: 1, yearLevel: 1, semester: '1ST' },
+    { courseId: 2, courseCode: 'DENT 202', title: 'Oral Pathology', lectureUnits: 3, labUnits: 0, yearLevel: 2, semester: '1ST' },
+  ],
+  academicTerms: [
+    { id: 5, schoolYear: '2026-2027', semester: '1ST', startDate: '2026-08-01', endDate: '2026-12-31', classCount: 2 },
+  ],
   faculty: [{ userId: 11, name: 'Dr. Reyes', status: 'active' }, { userId: 12, name: 'Dr. Lim', status: 'active' }, { userId: 77, name: 'Dr. Ana Cruz', status: 'active' }, { userId: 13, name: 'Dr. Gone', status: 'deactivated' }],
 };
 const ROSTER = [
@@ -46,7 +53,7 @@ async function mockClasses(page: Page, seen: URLSearchParams[] = []) {
 test.describe('Superadmin Classes', () => {
   test.beforeEach(async ({ page }) => { await signInAs(page, 'superadmin'); });
 
-  test('lists the classes from the API as cards; no preview data, no Create Class, no Edit/Archive/Restore', async ({ page }) => {
+  test('lists the classes from the API as cards; shows Create class and Import class; no preview data, no Edit/Archive/Restore', async ({ page }) => {
     await mockClasses(page);
     await page.goto('/superadmin/classes');
     await expect(page.getByRole('heading', { name: 'Oral Pathology' })).toBeVisible();
@@ -56,8 +63,25 @@ test.describe('Superadmin Classes', () => {
     await expect(page.getByRole('tab', { name: /Active Classes/ })).toContainText('2');
     await expect(page.getByRole('tab', { name: /Archived Classes/ })).toContainText('2');
     await expect(page.getByText(/Preview data/i)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Create Class/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Create class/i }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /Import class/i }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^(Edit|Archive|Restore)/ })).toHaveCount(0);
+  });
+
+  test('Create class and Import class modals open on Associate Dean Classes and list active Faculty only', async ({ page }) => {
+    await mockClasses(page);
+    await page.goto('/superadmin/classes');
+    await page.getByRole('button', { name: /Create class/i }).first().click();
+    const createDialog = page.getByRole('dialog');
+    await expect(createDialog).toBeVisible();
+    const facultySelect = createDialog.getByLabel(/Assigned Faculty/i);
+    await expect(facultySelect).toBeVisible();
+    const facultyOptions = await facultySelect.locator('option').allTextContents();
+    expect(facultyOptions.join('|')).toContain('Dr. Reyes');
+    expect(facultyOptions.join('|')).not.toContain('Dr. Gone');
+    await createDialog.getByRole('button', { name: /Cancel|Close/i }).first().click();
+    await page.getByRole('button', { name: /Import class/i }).first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
   });
 
   test('search and the Faculty filter go to the API; the Faculty filter marks a deactivated member; Clear filters resets', async ({ page }) => {

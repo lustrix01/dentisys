@@ -125,7 +125,7 @@ function handle_auth_identity_check(): void
             return;
         }
         if (!in_array($authCtx['role'], ['faculty', 'admin', 'superadmin'], true)) {
-            safe_error_response('Access denied. Faculty, Dean or Superadmin privileges required.', 403);
+            safe_error_response('Access denied. Faculty, Dean or Associate Dean privileges required.', 403);
             return;
         }
         if ($authCtx['role'] !== 'faculty' && account_identity_fetch($pdo, (int) $authCtx['user_id']) === null) {

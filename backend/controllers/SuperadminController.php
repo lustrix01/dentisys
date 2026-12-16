@@ -449,7 +449,7 @@ function people_sign_out(PDO $pdo, array $config, array $actor, array $data): ar
     $userId = (int) ($data['userId'] ?? 0);
     $reason = course_reason($data);
     $person = people_fetch_active($pdo, $userId);
-    people_end_sessions($pdo, $userId, 'Signed out by the Superadmin');
+    people_end_sessions($pdo, $userId, 'Signed out by the Associate Dean');
     audit_record_action($pdo, $config, $actor, 'people', 'sessions_ended_by_dean', 'user_account', (string) $userId,
         'Signed ' . $person['display_name'] . ' (' . ucfirst($person['kind']) . ') out everywhere.', ['reason' => $reason]);
     return ['person' => people_one($pdo, $userId, $person['kind'])];
@@ -464,12 +464,12 @@ function people_reset_2fa(PDO $pdo, array $config, array $actor, array $data): a
     $revoke = $pdo->prepare(
         "UPDATE security_tokens
          SET mfa_status = CASE WHEN purpose = 'mfa_credential' THEN 'revoked' ELSE mfa_status END,
-             revoked_at = ?, revocation_reason = 'Reset by the Superadmin'
+             revoked_at = ?, revocation_reason = 'Reset by the Associate Dean'
          WHERE user_id = ? AND purpose IN ('mfa_credential', 'mfa_recovery') AND revoked_at IS NULL"
     );
     $revoke->execute([(new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s.u'), $userId]);
     if ($revoke->rowCount() === 0) throw new SuperadminConflict('two_factor_off', 'This person does not use 2FA.');
-    people_end_sessions($pdo, $userId, '2FA reset by the Superadmin');
+    people_end_sessions($pdo, $userId, '2FA reset by the Associate Dean');
     audit_record_action($pdo, $config, $actor, 'people', 'mfa_reset_by_dean', 'user_account', (string) $userId,
         'Reset 2FA for ' . $person['display_name'] . ' (' . ucfirst($person['kind']) . ').', ['reason' => $reason]);
     return ['person' => people_one($pdo, $userId, $person['kind']), 'afterCommit' => static function () use ($config, $person): void {
@@ -806,13 +806,13 @@ function people_student_issue_invitation_in_tx(PDO $pdo, array $config, array $a
             throw new SuperadminConflict('student_identity_changed', 'Student identity changed while issuing the invitation.');
         }
     }
-    $issued = student_invitation_issue_token($pdo, $accountId, $studentId, null, 'Replaced by a Superadmin Student invitation');
+    $issued = student_invitation_issue_token($pdo, $accountId, $studentId, null, 'Replaced by an Associate Dean Student invitation');
     $linkUrl = app_url($config, '/activate-student', ['token' => $issued['rawToken']]);
     $subject = 'DentiSYS Student Invitation';
     $body = student_auth_activation_email($student, $linkUrl, (string) ($actor['display_name'] ?? ''));
     $emailId = student_invitation_outbox_insert($pdo, (int) $actor['user_id'], $email, $displayName, $subject, $body, uuid_v4_string());
     audit_record_action($pdo, $config, $actor, 'people', 'student_invited', 'security_token', (string) $issued['tokenId'],
-        'Superadmin invited Student ' . $student['student_number'] . ' (' . $displayName . ').', []);
+        'Associate Dean invited Student ' . $student['student_number'] . ' (' . $displayName . ').', []);
     return ['emailId' => $emailId, 'email' => $email, 'subject' => $subject, 'body' => $body, 'studentId' => $studentId];
 }
 
@@ -1164,7 +1164,7 @@ function people_student_resend(PDO $pdo, array $config, array $actor, int $userI
         if (!$c || strtolower((string) $c['student_status']) !== 'active') {
             throw new SuperadminConflict('student_not_active', 'Only an active Student can be invited.');
         }
-        $issued = student_invitation_issue_token($pdo, $userId, (int) $person['student_id'], null, 'Replaced by a Superadmin resend');
+        $issued = student_invitation_issue_token($pdo, $userId, (int) $person['student_id'], null, 'Replaced by an Associate Dean resend');
         $subject = 'DentiSYS Student Invitation';
         $body = student_auth_activation_email($c, app_url($config, '/activate-student', ['token' => $issued['rawToken']]), (string) ($actor['display_name'] ?? ''));
         $emailId = student_invitation_outbox_insert($pdo, (int) $actor['user_id'], (string) $person['login_email'], (string) $person['display_name'], $subject, $body, uuid_v4_string());
@@ -1186,7 +1186,7 @@ function people_student_resend(PDO $pdo, array $config, array $actor, int $userI
         || $c['archived_at'] !== null || $c['archive_reason'] !== null || !academic_school_year_is_current($pdo, (string) $c['school_year'])) {
         throw new SuperadminConflict('invitation_class_unavailable', 'The class for this invitation is no longer active. Ask the Faculty member to invite the Student again.');
     }
-    $issued = student_invitation_issue_token($pdo, $userId, (int) $person['student_id'], (int) $c['cs_id'], 'Replaced by a Superadmin resend');
+    $issued = student_invitation_issue_token($pdo, $userId, (int) $person['student_id'], (int) $c['cs_id'], 'Replaced by an Associate Dean resend');
     $subject = 'DentiSYS Student Invitation';
     $body = student_auth_activation_email($c, app_url($config, '/activate-student', ['token' => $issued['rawToken']]), (string) $c['faculty_name']);
     $emailId = student_invitation_outbox_insert($pdo, (int) $actor['user_id'], (string) $person['login_email'], (string) $person['display_name'], $subject, $body, uuid_v4_string());
@@ -1201,10 +1201,10 @@ function people_student_revoke(PDO $pdo, array $config, array $actor, int $userI
 {
     $pdo->beginTransaction();
     $person = people_pending_fetch($pdo, $userId, true);
-    $pdo->prepare("UPDATE security_tokens SET revoked_at = CURRENT_TIMESTAMP(6), revocation_reason = 'Revoked by the Superadmin'
+    $pdo->prepare("UPDATE security_tokens SET revoked_at = CURRENT_TIMESTAMP(6), revocation_reason = 'Revoked by the Associate Dean'
         WHERE purpose = 'student_activation' AND user_id = ? AND used_at IS NULL AND revoked_at IS NULL")->execute([$userId]);
     audit_record_action($pdo, $config, $actor, 'people', 'student_invitation_revoked_by_dean', 'user_account', (string) $userId,
-        'Revoked the pending Student invitation for ' . $person['display_name'] . '.', ['reason' => 'Revoked by the Superadmin']);
+        'Revoked the pending Student invitation for ' . $person['display_name'] . '.', ['reason' => 'Revoked by the Associate Dean']);
     $pdo->commit();
     return ['person' => null];
 }
@@ -1218,7 +1218,7 @@ function people_invitation(PDO $pdo, array $config, array $actor, array $data, s
     $context = ['request_id' => request_id(), 'ip_address' => request_ip(), 'user_agent' => request_user_agent(), 'http_method' => request_method(), 'endpoint' => request_path()];
     try {
         if ($action === 'revoke') {
-            if (!faculty_invitation_revoke_core($pdo, $config, $actor, $context, $userId, 'Revoked by the Superadmin')) {
+            if (!faculty_invitation_revoke_core($pdo, $config, $actor, $context, $userId, 'Revoked by the Associate Dean')) {
                 throw new SuperadminConflict('no_pending_invitation', 'This person has no pending invitation.');
             }
             return ['person' => null];

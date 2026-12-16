@@ -12,7 +12,7 @@ On the staff screens that show Students' class records, each Student name (and e
 |---|---|---|
 | Faculty | Grade Computation (all tabs, Full Matrix View, the Submit grades and Publish Midterm advisory dialogs), Retention Monitoring, Reports, Dashboard (at-risk list), Classes and Rosters (roster and join requests), Attendance Monitoring (including excused requests), Email Management (recipients, emails, preview) | My Activity, Profile |
 | Dean (`admin`) | Grade Submissions (grade change detail) | People and Accounts, Audit Trail, other pages |
-| Superadmin | Grade Submissions (read-only) | other pages |
+| Associate Dean (`role = 'superadmin'`) | Grade Submissions (read-only) | other pages |
 | Student, Class Secretary | none (Student pages and the roll call show names as before) | |
 
 Faculty names (the Faculty of a class) are not Student names and stay visible.
@@ -26,7 +26,7 @@ Faculty names (the Faculty of a class) are not Student names and stay visible.
 
 ## Show and Hide
 
-- Selecting any hidden name, or Show names on the name column header (on phone card lists: under the search box), opens Confirm It Is You ("Enter your password to show student names.", button Show names). Faculty green for Faculty, accent colour for the Dean and Superadmin.
+- Selecting any hidden name, or Show names on the name column header (on phone card lists: under the search box), opens Confirm It Is You ("Enter your password to show student names.", button Show names). Faculty green for Faculty, accent colour for the Dean and Associate Dean.
 - The check is the GRD-004 identity check: the account password, or the current authenticator code when authenticator 2FA is on; recovery codes are refused. It shares the Submit grades and Approve counter: 10 wrong attempts per user per 5 minutes.
 - One successful check shows names on every covered page, in every tab of that browser sign-in. The control then reads Hide names; there is no countdown and no message on timeout.
 - Names hide again on Hide names (in any tab, hides all tabs), after 15 minutes without activity (the same activity that counts for the 30-minute idle sign-out; a remembered 7-day sign-in hides too), and on sign-out. A page reload inside the 15 minutes keeps them shown.
@@ -38,7 +38,7 @@ Exports and prints keep full names (official forms, printed class list). While n
 
 ## API
 
-`POST /api/auth/identity-check` (Faculty, Dean, Superadmin; other roles 403).
+`POST /api/auth/identity-check` (Faculty, Dean, Associate Dean; other roles 403).
 
 | Input | Output |
 |---|---|

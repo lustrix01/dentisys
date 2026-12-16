@@ -61,7 +61,7 @@ export function SsoLogin({ superadmin = false }: { superadmin?: boolean }) {
   useEffect(() => {
     if (!superadmin) return;
     const previousTitle = document.title;
-    document.title = 'Superadmin Sign In · DentiSYS';
+    document.title = 'Associate Dean Sign In \u00B7 DentiSYS';
     const robots = document.createElement('meta');
     robots.name = 'robots';
     robots.content = 'noindex';
@@ -310,7 +310,7 @@ export function SsoLogin({ superadmin = false }: { superadmin?: boolean }) {
           {/* Login heading */}
           <div className="space-y-1">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white font-heading">
-              {superadmin ? 'Superadmin Sign In' : 'Login'}
+              {superadmin ? 'Associate Dean Sign In' : 'Login'}
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Enter your account details to continue

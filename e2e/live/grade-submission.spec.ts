@@ -40,14 +40,17 @@ test('Faculty submit a class, see it view-only, and withdraw it', async ({ page 
   const suffix = Date.now().toString(36).toUpperCase();
 
   // Fixture: one class in the current school year, two students, one assessment scored for the first student only.
-  const before = await json(await page.request.get('/api/faculty/classes', { headers }));
+  const facultyMe = await json(await page.request.get('/api/auth/me', { headers }));
+  const facultyUserId = Number(facultyMe.user_id ?? facultyMe.id);
+  const superHeaders = await superadminAuthHeaders(page.request);
+  const before = await json(await page.request.get('/api/admin/classes/filters', { headers: superHeaders }));
   const term = (before.academicTerms ?? []).find((t: JsonRecord) => t.id !== null && t.schoolYear === before.currentSchoolYear);
-  expect(term, 'the demo needs a Dean term for the current school year').toBeTruthy();
+  expect(term, 'the demo needs an open term for the current school year').toBeTruthy();
   const csName = `GS-${suffix}-A`;
   const courseName = `Live grade submission ${suffix}`;
-  const created = await page.request.post('/api/faculty/classes', {
-    headers,
-    data: { csName, academicTermId: term.id, courseCode: `GS-${suffix}`, courseName, yearLevel: 1, block: 'A', lectureUnits: 3, labUnits: 0 },
+  const created = await page.request.post('/api/admin/classes', {
+    headers: superHeaders,
+    data: { facultyUserId, csName, academicTermId: term.id, courseCode: `GS-${suffix}`, courseName, yearLevel: 1, block: 'A', lectureUnits: 3, labUnits: 0 },
   });
   const createdBody = await json(created);
   expect(created.status(), JSON.stringify(createdBody)).toBe(201);
@@ -80,7 +83,6 @@ test('Faculty submit a class, see it view-only, and withdraw it', async ({ page 
   const categories = [...(config.configuration?.midtermCategories ?? [])];
   expect(categories.length, JSON.stringify(config).slice(0, 400)).toBeGreaterThan(0);
 
-  const superHeaders = await superadminAuthHeaders(page.request);
   const makeStudent = async (number: string, lastName: string) => {
     const body = await json(await page.request.post('/api/admin/people/students', {
       headers: superHeaders,
@@ -172,15 +174,18 @@ test('Faculty publish Midterm advisory, update after score edits, and submit wit
   const headers = { Authorization: `Bearer ${login.access_token}` };
   const suffix = `${Date.now().toString(36).toUpperCase()}M`;
 
-  const before = await json(await page.request.get('/api/faculty/classes', { headers }));
+  const facultyMe2 = await json(await page.request.get('/api/auth/me', { headers }));
+  const facultyUserId2 = Number(facultyMe2.user_id ?? facultyMe2.id);
+  const superHeaders2 = await superadminAuthHeaders(page.request);
+  const before = await json(await page.request.get('/api/admin/classes/filters', { headers: superHeaders2 }));
   const term = (before.academicTerms ?? []).find((t: JsonRecord) => t.id !== null && t.schoolYear === before.currentSchoolYear);
-  expect(term, 'the demo needs a Dean term for the current school year').toBeTruthy();
+  expect(term, 'the demo needs an open term for the current school year').toBeTruthy();
 
   const csName = `GRG-${suffix}-A`;
   const courseName = `Live release gates ${suffix}`;
-  const created = await page.request.post('/api/faculty/classes', {
-    headers,
-    data: { csName, academicTermId: term.id, courseCode: `GRG-${suffix}`, courseName, yearLevel: 1, block: 'A', lectureUnits: 3, labUnits: 0 },
+  const created = await page.request.post('/api/admin/classes', {
+    headers: superHeaders2,
+    data: { facultyUserId: facultyUserId2, csName, academicTermId: term.id, courseCode: `GRG-${suffix}`, courseName, yearLevel: 1, block: 'A', lectureUnits: 3, labUnits: 0 },
   });
   const createdBody = await json(created);
   expect(created.status(), JSON.stringify(createdBody)).toBe(201);
@@ -219,7 +224,6 @@ test('Faculty publish Midterm advisory, update after score edits, and submit wit
   expect(midtermCategories.length, JSON.stringify(config).slice(0, 400)).toBeGreaterThan(0);
   expect(finalCategories.length, JSON.stringify(config).slice(0, 400)).toBeGreaterThan(0);
 
-  const superHeaders2 = await superadminAuthHeaders(page.request);
   const makeStudent = async (number: string, lastName: string) => {
     const body = await json(await page.request.post('/api/admin/people/students', {
       headers: superHeaders2,

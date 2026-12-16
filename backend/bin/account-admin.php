@@ -77,7 +77,7 @@ try {
             $pdo->query("SELECT pg_advisory_xact_lock(hashtext('dentisys_superadmin'))");
             if (account_admin_superadmin($pdo) !== null) {
                 $pdo->rollBack();
-                echo "Superadmin already exists; nothing to do.\n";
+                echo "Associate Dean already exists; nothing to do.\n";
                 exit(0);
             }
         }
@@ -85,15 +85,15 @@ try {
             'email' => (string) ($options['email'] ?? ''), 'prefix' => $options['prefix'] ?? null, 'firstName' => $options['first'] ?? null,
             'middleName' => $options['middle'] ?? null, 'lastName' => $options['last'] ?? null, 'suffix' => $options['suffix'] ?? null,
         ], $reason, $systemActor, $context);
-        account_admin_confirm(["create the Superadmin account for {$invitation['name']} ({$invitation['email']}) as Pending Activation, or replace its still-unused set-password link",
-            'email a set-password link to that address (expires in 7 days); the Superadmin sets up 2FA at the first sign-in']);
+        account_admin_confirm(["create the Associate Dean account for {$invitation['name']} ({$invitation['email']}) as Pending Activation, or replace its still-unused set-password link",
+            'email a set-password link to that address (expires in 7 days); the Associate Dean sets up 2FA at the first sign-in']);
         $pdo->commit();
         $link = app_url($config, '/activate-faculty', ['token' => $invitation['token']]);
         // Recorded in the email outbox (Email History) like Faculty invitations; there is no acting user, so the account is its own sender.
-        $sent = faculty_invitation_send_recorded($pdo, $config, (int) $invitation['userId'], $invitation['email'], $invitation['name'], 'DentiSYS Superadmin Invitation',
-            'Superadmin Invitation', email_superadmin_invitation_html($invitation['name'], $invitation['email'], $link), (int) $invitation['userId']);
+        $sent = faculty_invitation_send_recorded($pdo, $config, (int) $invitation['userId'], $invitation['email'], $invitation['name'], 'DentiSYS Associate Dean Invitation',
+            'Associate Dean Invitation', email_superadmin_invitation_html($invitation['name'], $invitation['email'], $link), (int) $invitation['userId']);
         if (!$sent) {
-            $pdo->prepare("UPDATE security_tokens SET revoked_at = CURRENT_TIMESTAMP(6), revocation_reason = 'Superadmin invitation email delivery failed' WHERE token_id = ? AND used_at IS NULL AND revoked_at IS NULL")
+            $pdo->prepare("UPDATE security_tokens SET revoked_at = CURRENT_TIMESTAMP(6), revocation_reason = 'Associate Dean invitation email delivery failed' WHERE token_id = ? AND used_at IS NULL AND revoked_at IS NULL")
                 ->execute([$invitation['tokenId']]);
             account_admin_fail('The invitation email was not delivered and its link was revoked. Fix mail delivery and run the command again.');
         }
@@ -102,9 +102,9 @@ try {
     } elseif ($command === 'reset-superadmin-2fa') {
         $pdo->beginTransaction();
         $superadmin = account_admin_superadmin($pdo);
-        if ($superadmin === null || $superadmin['status'] !== 'Active') account_admin_fail('Refused: there is no active Superadmin account.');
-        account_admin_confirm(["remove the authenticator and recovery codes of the Superadmin {$superadmin['display_name']} ({$superadmin['login_email']})",
-            'sign the Superadmin out everywhere; the next sign-in opens Set up 2FA']);
+        if ($superadmin === null || $superadmin['status'] !== 'Active') account_admin_fail('Refused: there is no active Associate Dean account.');
+        account_admin_confirm(["remove the authenticator and recovery codes of the Associate Dean {$superadmin['display_name']} ({$superadmin['login_email']})",
+            'sign the Associate Dean out everywhere; the next sign-in opens Set up 2FA']);
         $revoke = $pdo->prepare(
             "UPDATE security_tokens
              SET mfa_status = CASE WHEN purpose = 'mfa_credential' THEN 'revoked' ELSE mfa_status END,
@@ -112,19 +112,19 @@ try {
              WHERE user_id = ? AND purpose IN ('mfa_credential', 'mfa_recovery') AND revoked_at IS NULL"
         );
         $revoke->execute([(new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s.u'), $superadmin['user_id']]);
-        if ($revoke->rowCount() === 0) account_admin_fail('Refused: the Superadmin does not use 2FA.');
+        if ($revoke->rowCount() === 0) account_admin_fail('Refused: the Associate Dean does not use 2FA.');
         people_end_sessions($pdo, (int) $superadmin['user_id'], '2FA reset on the server');
         audit_record_action($pdo, $config, $systemActor, 'people', 'superadmin_2fa_reset', 'user_account', (string) $superadmin['user_id'],
-            "Reset 2FA for the Superadmin {$superadmin['display_name']} on the server.", ['reason' => $reason, 'context' => $context]);
+            "Reset 2FA for the Associate Dean {$superadmin['display_name']} on the server.", ['reason' => $reason, 'context' => $context]);
         $pdo->commit();
     } elseif ($command === 'move-email') {
         $email = validate_institutional_email((string) ($options['to'] ?? ''));
         $pdo->beginTransaction();
         $superadmin = account_admin_superadmin($pdo);
-        if ($superadmin === null || $superadmin['status'] !== 'Active') account_admin_fail('Refused: there is no active Superadmin account.');
+        if ($superadmin === null || $superadmin['status'] !== 'Active') account_admin_fail('Refused: there is no active Associate Dean account.');
         account_move_email_check($pdo, $superadmin, $email);
-        account_admin_confirm(["move the Superadmin {$superadmin['display_name']} from {$superadmin['login_email']} to {$email}", "retire {$superadmin['login_email']} for good",
-            'sign the Superadmin out, remove the password, 2FA and Google link, and email a password-setup link to the new address only']);
+        account_admin_confirm(["move the Associate Dean {$superadmin['display_name']} from {$superadmin['login_email']} to {$email}", "retire {$superadmin['login_email']} for good",
+            'sign the Associate Dean out, remove the password, 2FA and Google link, and email a password-setup link to the new address only']);
         $send = account_move_email($pdo, $config, array_merge($systemActor, ['context' => $context]), $superadmin, $email, $reason, false);
         $pdo->commit();
         $send();

@@ -164,12 +164,12 @@ expect_same((string) $termLaterClassId, (string) $readTermProfile()['reference_c
 expect_same('active', $readTermProfile()['enrollment_status'], 'Shortening with a later term keeps the enrollment active');
 expect_same('term-fixture-protected-object', $readTermProfile()['protected_object_reference'], 'Shortening with a later term preserves biometric material');
 $pdo->prepare("UPDATE biometric_profiles SET enrollment_status = 'expired', face_enrolled = 0, protected_object_reference = NULL, reference_expires_on = NULL, usable_sample_count = NULL WHERE student_id = ?")->execute([$termStudentId]);
-[$termClassHistoricalStatus] = integration_http_json('/api/faculty/classes', $seedFacultyAccessToken, ['csName' => 'TERM-REJECT', 'courseId' => 1, 'academicTermId' => $termId]);
-expect_same(422, $termClassHistoricalStatus, 'Class creation rejects a Dean term outside the configured current school year');
-[$termMissingCreateStatus] = integration_http_json('/api/faculty/classes', $seedFacultyAccessToken, ['csName' => 'TERM-NOT-DEFINED', 'courseId' => 1, 'schoolYear' => academic_current_school_year($pdo), 'semester' => 'Third Term']);
-expect_same(422, $termMissingCreateStatus, 'Class creation rejects identity without a Dean term');
+[$termClassHistoricalStatus] = integration_http_json('/api/admin/classes', $superAccessToken, ['facultyUserId' => $termFacultyId, 'csName' => 'TERM-REJECT', 'courseId' => 1, 'academicTermId' => $termId]);
+expect_same(422, $termClassHistoricalStatus, 'Class creation rejects a term outside the configured current school year');
+[$termMissingCreateStatus] = integration_http_json('/api/admin/classes', $superAccessToken, ['facultyUserId' => $termFacultyId, 'csName' => 'TERM-NOT-DEFINED', 'courseId' => 1, 'schoolYear' => academic_current_school_year($pdo), 'semester' => 'Third Term']);
+expect_same(422, $termMissingCreateStatus, 'Class creation rejects identity without a defined term');
 $firstDeanTerm = array_values(array_filter(academic_terms_read($pdo), static fn(array $term): bool => $term['school_year'] === academic_current_school_year($pdo) && $term['semester'] === '1ST'))[0];
-[$termChosenClassStatus, $termChosenClass] = integration_http_json('/api/faculty/classes', $seedFacultyAccessToken, ['csName' => 'TERM-CHOSEN', 'courseId' => 1, 'academicTermId' => (int) $firstDeanTerm['id'], 'schoolYear' => '1900-1901', 'semester' => 'Summer']);
+[$termChosenClassStatus, $termChosenClass] = integration_http_json('/api/admin/classes', $superAccessToken, ['facultyUserId' => $termFacultyId, 'csName' => 'TERM-CHOSEN', 'courseId' => 1, 'academicTermId' => (int) $firstDeanTerm['id'], 'schoolYear' => '1900-1901', 'semester' => 'Summer']);
 expect_same(201, $termChosenClassStatus, 'Class derives identity from selected Dean term instead of client fields');
 $chosenTermRow = $pdo->query('SELECT school_year, semester FROM class_sections WHERE cs_id = ' . (int) $termChosenClass['csId'])->fetch(PDO::FETCH_ASSOC);
 expect_same([academic_current_school_year($pdo), '1ST'], [$chosenTermRow['school_year'], $chosenTermRow['semester']], 'Chosen Dean identity is persisted');

@@ -9,12 +9,13 @@ const rosterPage = fs.readFileSync(path.join(currentDirectory, '../pages/faculty
 const layout = fs.readFileSync(path.join(currentDirectory, '../components/Layout.tsx'), 'utf8');
 const apiClient = fs.readFileSync(path.join(currentDirectory, '../services/apiClient.ts'), 'utf8');
 
-test('Faculty roster removes student profile editing and keeps class unenrollment guard', () => {
+test('Faculty roster removes student profile editing and class creation and keeps class unenrollment guard', () => {
   assert.doesNotMatch(rosterPage, /updateFacultyStudentApi\(/);
   assert.doesNotMatch(rosterPage, /createStudentApi\(/);
+  assert.doesNotMatch(rosterPage, /createFacultyClassApi\(/);
   assert.match(rosterPage, /await fetchData\(\);/);
   assert.match(rosterPage, /Select a class section before removing a Student enrolled in multiple assigned classes/);
-  assert.doesNotMatch(apiClient, /createStudentApi|updateFacultyStudentApi/);
+  assert.doesNotMatch(apiClient, /createStudentApi|updateFacultyStudentApi|createFacultyClassApi/);
 });
 
 test('Notification read state compares API string identifiers consistently', () => {

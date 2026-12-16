@@ -48,7 +48,7 @@ Today the registered page says "To register again, revoke this registration firs
 | Revoke, enrol again within 30 days | yes | F1 |
 | Dean revoke, enrol again | yes | none |
 
-## 4. Face Enrolment Flags page (Superadmin mode)
+## 4. Face Enrolment Flags page (Associate Dean, internal `superadmin`)
 
 Sidebar item **Face Enrolment Flags** after People & Accounts, route `/superadmin/face-flags`. Copies the People & Accounts table, filters and phone cards.
 

@@ -1,6 +1,6 @@
-# Dean and Superadmin split contract (backlog 13.9)
+# Dean and Associate Dean (internal `superadmin`) split contract (backlog 13.9; relabeled 15.1)
 
-Status: **Current** (built 2026-11-18). Approved by the Owner 2026-11-18, including the wording (section 8) and the spec amendment (section 11, applied to `spec.md`). Product questions closed in `/grill-me` (2026-11-18, run inline). Behaviour demo: [Dean and Superadmin Split](https://claude.ai/artifact/CZpFMRPReiXgE4Tkze8how). Reverses the Owner's 12.1 ruling of 2026-11-15 (`roles.md` section 1: one account) and replaces ADM-001 "Superadmin mode". No code yet. Rules are numbered DS1.. so code and tests can cite them.
+Status: **Current** (built 2026-11-18; user-facing Superadmin role relabeled to **Associate Dean** and class creation moved to Associate Dean in Backlog 15.1 on 2026-12-16 while keeping internal `role = 'superadmin'`, `/superadmin/*` routes, `/api/admin/*` API paths, and `superadmin@bicol-u.edu.ph` unchanged). Rules are numbered DS1.. so code and tests can cite them.
 
 ## 1. Owner rulings
 
@@ -58,7 +58,7 @@ Status: **Current** (built 2026-11-18). Approved by the Owner 2026-11-18, includ
 
 ### 4.1 Route ownership
 
-URLs stay as they are (AGENTS.md: preserve routes); only the role check changes. A new `superadmin_verify_auth()` copies `admin_verify_auth()` with role `superadmin` and the message "Access denied. Superadmin privileges required." (403).
+URLs stay as they are (AGENTS.md: preserve routes); only the role check changes. `superadmin_verify_auth()` copies `admin_verify_auth()` with internal role `superadmin` and the message "Access denied. Associate Dean privileges required." (403).
 
 | Routes | Role after |
 |---|---|

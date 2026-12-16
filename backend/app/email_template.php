@@ -228,15 +228,15 @@ function email_dean_invitation_html(string $name, string $email, string $link): 
 function email_superadmin_invitation_html(string $name, string $email, string $link): string
 {
     return email_render([
-        'preheader' => 'Superadmin account invitation',
+        'preheader' => 'Associate Dean account invitation',
         'greeting' => $name !== '' ? "Hello {$name}," : 'Hello,',
-        'intro' => ['You have been invited to set up the Superadmin account for DentiSYS.'],
+        'intro' => ['You have been invited to set up the Associate Dean account for DentiSYS.'],
         'details' => [
-            'title' => 'Superadmin Account Invitation',
+            'title' => 'Associate Dean Account Invitation',
             'rows' => [
                 ['Name', $name !== '' ? $name : 'Not provided'],
                 ['Email', $email],
-                ['Role', 'Superadmin'],
+                ['Role', 'Associate Dean'],
             ],
         ],
         'action_text' => 'Use the link below to set your password and activate the account. You will set up two-factor authentication the first time you sign in.',
@@ -307,9 +307,9 @@ function email_class_faculty_changed_html(string $name, string $preheader, array
 function email_two_factor_reset_html(string $name, string $email): string
 {
     return email_render([
-        'preheader' => 'The Superadmin reset your DentiSYS two-factor authentication.',
+        'preheader' => 'The Associate Dean reset your DentiSYS two-factor authentication.',
         'greeting' => $name !== '' ? "Hello {$name}," : 'Hello,',
-        'intro' => ['The Superadmin reset your DentiSYS two-factor authentication. Your authenticator app and recovery codes no longer work, and you were signed out on every device.'],
+        'intro' => ['The Associate Dean reset your DentiSYS two-factor authentication. Your authenticator app and recovery codes no longer work, and you were signed out on every device.'],
         'details' => [
             'title' => 'Account',
             'rows' => [
@@ -317,7 +317,7 @@ function email_two_factor_reset_html(string $name, string $email): string
             ],
         ],
         'action_text' => 'Sign in with your password. You can set up two-factor authentication again in your profile.',
-        'notice' => 'If you did not expect this change, contact the Superadmin.',
+        'notice' => 'If you did not expect this change, contact the Associate Dean.',
         'signature' => ['name' => 'DentiSYS Support', 'lines' => ['Bicol University College of Dental Medicine']],
     ]);
 }

@@ -428,7 +428,7 @@ export const FaceEnrolmentFlags: React.FC = () => {
 
           <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent-600 dark:text-accent-400" />
-            <p>Students submit a revocation request with a reason for Superadmin review. Their existing face stays active for check-in until you approve and permanently delete it.</p>
+            <p>Students submit a revocation request with a reason for Associate Dean review. Their existing face stays active for check-in until you approve and permanently delete it.</p>
           </div>
 
           {reqError && (

@@ -8,13 +8,15 @@ $meetingPayload = [
     ['component' => 'Lecture', 'day' => 'Mon', 'room' => 'Schedule Room ' . $scheduleSuffix, 'startTime' => '08:00', 'endTime' => '10:00'],
     ['component' => 'Lecture', 'day' => 'Tue', 'room' => 'Schedule Room ' . $scheduleSuffix, 'startTime' => '15:00', 'endTime' => '17:00'],
 ];
-[$meetingCreateStatus, $meetingCreateBody] = integration_http_json('/api/faculty/classes', $seedFacultyAccessToken, [
+$scheduleFacultyUserId = (int) $pdo->query("SELECT user_id FROM user_accounts WHERE login_email = 'faculty@bicol-u.edu.ph'")->fetchColumn();
+[$meetingCreateStatus, $meetingCreateBody] = integration_http_json('/api/admin/classes', $superAccessToken, [
+    'facultyUserId' => $scheduleFacultyUserId,
     'csName' => 'Meeting Fixture ' . $scheduleSuffix, 'courseCode' => 'MEET' . $scheduleSuffix,
     'courseName' => 'Meeting Schedule Fixture', 'semester' => '1ST', 'schoolYear' => '2026-2027',
     'yearLevel' => 4, 'block' => 'MEET', 'lectureUnits' => 3, 'labUnits' => null,
     'lecRoom' => $meetingPayload[0]['room'], 'meetings' => $meetingPayload,
 ]);
-expect_same(201, $meetingCreateStatus, 'Faculty creates atomic meetings with different weekday times: ' . json_encode($meetingCreateBody));
+expect_same(201, $meetingCreateStatus, 'Associate Dean creates atomic meetings with different weekday times: ' . json_encode($meetingCreateBody));
 $meetingClassId = (int) ($meetingCreateBody['csId'] ?? 0);
 expect_true($meetingClassId > 0, 'Meeting fixture receives a persisted class ID');
 $createMeetingAudit = $pdo->prepare("SELECT after_state_json FROM audit_events WHERE scope_cs_id = ? AND action_code = 'class_create'");

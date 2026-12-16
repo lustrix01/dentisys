@@ -58,7 +58,7 @@ const CHANGES_PREVIEW = 10;
 // Old look at xl (>= 1280 px); taller touch targets below it.
 const control = 'min-h-[44px] xl:min-h-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500';
 const pagerButton = 'min-h-[44px] xl:min-h-0 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 font-bold disabled:opacity-40';
-const ROLE_OPTIONS: Array<[string, string]> = [['', 'All roles'], ['superadmin', 'Superadmin'], ['admin', 'Dean'], ['faculty', 'Faculty'], ['secretary', 'Secretary'], ['student', 'Student'], ['system', 'System']];
+const ROLE_OPTIONS: Array<[string, string]> = [['', 'All roles'], ['superadmin', 'Associate Dean'], ['admin', 'Dean'], ['faculty', 'Faculty'], ['secretary', 'Secretary'], ['student', 'Student'], ['system', 'System']];
 
 const StatusBadge: React.FC<{ status: AuditStatus }> = ({ status }) => (
   <span className={`px-2 py-0.5 rounded-md text-[9px] font-extrabold uppercase ${statusClass[status]}`}>{status}</span>
@@ -498,7 +498,7 @@ export const AuditTrailPage: React.FC<Props> = ({ role, title, accent, superadmi
 
       {role === 'admin' && !own && (
         <p className="text-xs text-slate-500 dark:text-slate-400 no-print">
-          {classWork ? 'Class work (grades, attendance, retention) as recorded. This list is read-only.' : 'Class work (grades, attendance, retention) is in '+(superadmin ? 'the Class work view.' : 'Superadmin → Audit Trail.')}
+          {classWork ? 'Class work (grades, attendance, retention) as recorded. This list is read-only.' : 'Class work (grades, attendance, retention) is in '+(superadmin ? 'the Class work view.' : 'Associate Dean → Audit Trail.')}
         </p>
       )}
 

@@ -119,26 +119,29 @@ $token = $login['access_token'];
 [$status, $classes] = ui_request('GET', '/faculty/classes', $token);
 ui_expect($status === 200 && $classes['currentSchoolYear'] === '2026-2027', 'Configured school year is returned');
 $courseId = (int) $pdo->query('SELECT course_id FROM courses ORDER BY course_id LIMIT 1')->fetchColumn();
+$facultyUserId = (int) $pdo->query("SELECT user_id FROM user_accounts WHERE login_email = 'faculty@bicol-u.edu.ph'")->fetchColumn();
 $tag = bin2hex(random_bytes(4));
-$classPayload = ['courseId' => $courseId, 'csName' => 'UI verification ' . $tag, 'schoolYear' => '2026-2027', 'semester' => '1ST', 'yearLevel' => 1, 'block' => 'UI-' . $tag];
-[$status, $created] = ui_request('POST', '/faculty/classes', $token, $classPayload);
-ui_expect($status === 200 || $status === 201, 'Current-year class creation succeeds: ' . json_encode($created));
-$classId = (string) $pdo->query("SELECT cs_id FROM class_sections WHERE cs_name = " . $pdo->quote($classPayload['csName']))->fetchColumn();
-[$status] = ui_request('POST', '/faculty/classes', $token, array_merge($classPayload, ['schoolYear' => '2025-2026']));
-ui_expect($status === 422, 'Past-year class creation is rejected');
+$classPayload = ['facultyUserId' => $facultyUserId, 'courseId' => $courseId, 'csName' => 'UI verification ' . $tag, 'schoolYear' => '2026-2027', 'semester' => '1ST', 'yearLevel' => 1, 'block' => 'UI-' . $tag];
+[$status] = ui_request('POST', '/faculty/classes', $token, $classPayload);
+ui_expect($status === 405, 'Faculty POST /faculty/classes is removed (405 Method Not Allowed)');
 [$saLoginStatus, $saLogin] = ui_request('POST', '/auth/login', '', [
     'email' => 'superadmin@bicol-u.edu.ph',
     'password' => 'Superadmin123!',
     'sign_in_page' => 'superadmin',
 ]);
-ui_expect($saLoginStatus === 200, 'Superadmin password login for UI migration check');
+ui_expect($saLoginStatus === 200, 'Associate Dean password login for UI migration check');
 $superToken = (string) ($saLogin['access_token'] ?? '');
 if (!empty($saLogin['two_factor_required'])) {
     $saCode = mfa_compute_totp('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', intdiv(time(), 30) - 1)['code'];
     [$saMfaStatus, $saMfa] = ui_request('POST', '/auth/mfa/verify', (string) $saLogin['two_factor_challenge_token'], ['code' => $saCode]);
-    ui_expect($saMfaStatus === 200 && !empty($saMfa['access_token']), 'Superadmin 2FA verify for UI migration check');
+    ui_expect($saMfaStatus === 200 && !empty($saMfa['access_token']), 'Associate Dean 2FA verify for UI migration check');
     $superToken = (string) $saMfa['access_token'];
 }
+[$status, $created] = ui_request('POST', '/admin/classes', $superToken, $classPayload);
+ui_expect($status === 200 || $status === 201, 'Associate Dean current-year class creation succeeds: ' . json_encode($created));
+$classId = (string) $pdo->query("SELECT cs_id FROM class_sections WHERE cs_name = " . $pdo->quote($classPayload['csName']))->fetchColumn();
+[$status] = ui_request('POST', '/admin/classes', $superToken, array_merge($classPayload, ['schoolYear' => '2025-2026']));
+ui_expect($status === 422, 'Past-year class creation is rejected');
 $studentPayload = ['studentNumber' => 'UI-' . $tag, 'prefix' => 'Ms.', 'firstName' => 'Ana Maria', 'middleName' => 'De Leon', 'lastName' => 'Dela Cruz', 'suffix' => 'III', 'email' => 'ui-' . $tag . '@bicol-u.edu.ph', 'yearLevel' => 1];
 [$status] = ui_request('POST', '/faculty/students', $token, $studentPayload + ['classId' => $classId]);
 ui_expect($status === 405, 'Faculty POST /faculty/students is removed (405 Method Not Allowed)');

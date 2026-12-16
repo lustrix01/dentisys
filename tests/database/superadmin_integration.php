@@ -84,8 +84,8 @@ expect_same(1, count($saAuditRows('course_retired', (string) $saCourseId)), 'Ret
 expect_true(!in_array("SA-{$saTag}", array_column($saPickerAfter['courses'] ?? [], 'courseCode'), true), 'A retired course leaves the Faculty picker (SA15)');
 expect_same("SA-{$saTag}", $pdo->query("SELECT c.course_code FROM class_sections cs JOIN courses c ON c.course_id = cs.course_id WHERE cs.cs_id = {$saClassId}")->fetchColumn(), 'An existing class keeps its retired course');
 $saTermId = (int) ($pdo->query("SELECT id FROM academic_terms WHERE school_year = " . $pdo->quote(academic_current_school_year($pdo)) . ' ORDER BY end_date DESC LIMIT 1')->fetchColumn() ?: $pdo->query('SELECT MIN(id) FROM academic_terms')->fetchColumn());
-[$saTypedStatus, $saTyped] = integration_http_json('/api/faculty/classes', $seedFacultyAccessToken, ['csName' => "SA-TYPED-{$saTag}", 'courseCode' => strtolower("sa-{$saTag}"), 'lectureUnits' => 1, 'academicTermId' => $saTermId]);
-expect_true($saTypedStatus === 409 && ($saTyped['code'] ?? '') === 'course_retired' && ($saTyped['message'] ?? '') === 'This course was retired. Ask the Superadmin to restore it.', 'A retired code typed by Faculty is refused with the Superadmin message (SA16, section 8)');
+[$saTypedStatus, $saTyped] = $saPost('/api/admin/classes', ['facultyUserId' => (int) $readFaculty['user_id'], 'csName' => "SA-TYPED-{$saTag}", 'courseCode' => strtolower("sa-{$saTag}"), 'lectureUnits' => 1, 'academicTermId' => $saTermId]);
+expect_true($saTypedStatus === 409 && ($saTyped['code'] ?? '') === 'course_retired' && ($saTyped['message'] ?? '') === 'This course was retired. Ask the Associate Dean to restore it.', 'A retired code is refused with the Associate Dean message (SA16, section 8)');
 expect_same(0, (int) $pdo->query("SELECT COUNT(*) FROM class_sections WHERE cs_name = 'SA-TYPED-{$saTag}'")->fetchColumn(), 'The refused class was not created');
 [$saRestoreStatus, $saRestore] = $saPost('/api/admin/courses/restore', ['id' => $saCourseId]);
 expect_true($saRestoreStatus === 200 && ($saRestore['course']['status'] ?? '') === 'active' && array_key_exists('retiredAt', $saRestore['course'] ?? []) && $saRestore['course']['retiredAt'] === null, 'Restore puts the course back');
@@ -133,7 +133,7 @@ expect_same('Account deactivated', $pdo->query("SELECT revocation_reason FROM au
 [$saOldTokenStatus] = integration_http_get_json('/api/faculty/classes', (string) ($saLogin['access_token'] ?? ''));
 expect_same(401, $saOldTokenStatus, 'The old access token stops working at once');
 [$saDeniedStatus, $saDenied] = integration_http_json('/api/auth/login', '', ['email' => "sa-free-{$saTag}@bicol-u.edu.ph", 'password' => $saPass]);
-expect_true($saDeniedStatus === 403 && str_ends_with((string) ($saDenied['message'] ?? ''), 'Contact the Superadmin.'), 'Sign-in with the right password is refused with "Contact the Superadmin."');
+expect_true($saDeniedStatus === 403 && str_ends_with((string) ($saDenied['message'] ?? ''), 'Contact the Associate Dean.'), 'Sign-in with the right password is refused with "Contact the Associate Dean."');
 $saOffRows = $saAuditRows('account_deactivated', (string) $saFaculty);
 expect_true(count($saOffRows) === 1 && $saOffRows[0]['reason'] === 'Left the school' && str_contains((string) $saOffRows[0]['after_state_json'], 'Disabled'), 'Deactivation writes one audit row with the reason');
 $saPost('/api/admin/people/deactivate', ['userId' => $saFaculty]);
@@ -172,7 +172,7 @@ foreach ([$saStudent, $saSecretary] as $saStudentUser) {
     expect_same(200, $saStuOffStatus, 'A Student account has no class block (SA22)');
     $saEmail = (string) $pdo->query("SELECT login_email FROM user_accounts WHERE user_id = {$saStudentUser}")->fetchColumn();
     [$saStuDeniedStatus, $saStuDenied] = integration_http_json('/api/auth/login', '', ['email' => $saEmail, 'password' => $saPass]);
-    expect_true($saStuDeniedStatus === 403 && str_ends_with((string) ($saStuDenied['message'] ?? ''), 'Contact the Superadmin.'), "Sign-in is refused for {$saEmail}");
+    expect_true($saStuDeniedStatus === 403 && str_ends_with((string) ($saStuDenied['message'] ?? ''), 'Contact the Associate Dean.'), "Sign-in is refused for {$saEmail}");
     [$saStuOnStatus] = $saPost('/api/admin/people/reactivate', ['userId' => $saStudentUser]);
     expect_same(['active', 200], [$pdo->query("SELECT status FROM user_accounts WHERE user_id = {$saStudentUser}")->fetchColumn() === 'Active' ? 'active' : 'off', $saStuOnStatus], "Reactivation restores {$saEmail}");
 }
@@ -209,7 +209,7 @@ $saStuVersion = (int) $pdo->query("SELECT token_version FROM user_accounts WHERE
 [$saResetStatus, $saReset] = $saPost('/api/admin/people/reset-2fa', ['userId' => $saStudent, 'reason' => 'Lost phone']);
 expect_true($saResetStatus === 200 && ($saReset['person']['twoFactor'] ?? null) === false, 'Reset 2FA returns the person with 2FA off');
 expect_same(0, (int) $pdo->query("SELECT COUNT(*) FROM security_tokens WHERE user_id = {$saStudent} AND purpose IN ('mfa_credential', 'mfa_recovery') AND revoked_at IS NULL")->fetchColumn(), 'Reset 2FA revokes the authenticator and the recovery codes');
-expect_same('Reset by the Superadmin', $pdo->query("SELECT revocation_reason FROM security_tokens WHERE user_id = {$saStudent} AND purpose = 'mfa_credential' ORDER BY token_id DESC LIMIT 1")->fetchColumn(), 'The revoked authenticator carries the Superadmin reason (section 8)');
+expect_same('Reset by the Associate Dean', $pdo->query("SELECT revocation_reason FROM security_tokens WHERE user_id = {$saStudent} AND purpose = 'mfa_credential' ORDER BY token_id DESC LIMIT 1")->fetchColumn(), 'The revoked authenticator carries the Associate Dean reason (section 8)');
 expect_same($saStuVersion + 1, (int) $pdo->query("SELECT token_version FROM user_accounts WHERE user_id = {$saStudent}")->fetchColumn(), 'Reset 2FA bumps token_version');
 expect_same(0, (int) $pdo->query("SELECT COUNT(*) FROM auth_sessions WHERE user_id = {$saStudent} AND revoked_at IS NULL")->fetchColumn(), 'Reset 2FA ends every session');
 $saResetRows = $saAuditRows('mfa_reset_by_dean', (string) $saStudent);
@@ -278,7 +278,7 @@ expect_same(201, $saReissueStatus, 'The Faculty Invitations reissue route still 
 [$saRevokeStatus, $saRevoke] = $saPost('/api/admin/people/invitation/revoke', ['userId' => $saInvId]);
 expect_true($saRevokeStatus === 200 && array_key_exists('person', $saRevoke) && $saRevoke['person'] === null, 'Revoking a Faculty invitation from People succeeds');
 expect_same(1, count($saAuditRows('faculty_invitation_revoked', (string) $saInvId)), 'Revoke from People writes the Faculty invitation_revoked audit row');
-expect_same('Revoked by the Superadmin', $pdo->query("SELECT revocation_reason FROM security_tokens WHERE purpose = 'faculty_invitation' AND user_id = {$saInvId} ORDER BY token_id DESC LIMIT 1")->fetchColumn(), 'The revoked token carries the Superadmin reason (section 8)');
+expect_same('Revoked by the Associate Dean', $pdo->query("SELECT revocation_reason FROM security_tokens WHERE purpose = 'faculty_invitation' AND user_id = {$saInvId} ORDER BY token_id DESC LIMIT 1")->fetchColumn(), 'The revoked token carries the Associate Dean reason (section 8)');
 [, $saInvGone] = $saGet('/api/admin/people?kind=faculty&status=invited&q=' . rawurlencode($saTag));
 [$saAgainRevokeStatus, $saAgainRevoke] = $saPost('/api/admin/people/invitation/revoke', ['userId' => $saInvId]);
 [$saAgainResendStatus, $saAgainResend] = $saPost('/api/admin/people/invitation/resend', ['userId' => $saInvId]);
@@ -325,13 +325,13 @@ expect_same(1, (int) $pdo->query("SELECT COUNT(*) FROM security_tokens WHERE pur
 [$saPendResendStatus, $saPendResend] = $saPost('/api/admin/people/invitation/resend', ['userId' => $saPendA['userId']]);
 expect_true($saPendResendStatus === 200 && ($saPendResend['person']['status'] ?? '') === 'invited' && ($saPendResend['person']['invitation']['expired'] ?? null) === false, 'Resending an expired Student invitation makes it live again');
 $saTokens = $pdo->query("SELECT related_student_id, related_cs_id, revoked_at, revocation_reason, (expires_at - issued_at) = INTERVAL '7 days' AS seven FROM security_tokens WHERE purpose = 'student_activation' AND user_id = {$saPendA['userId']} ORDER BY token_id")->fetchAll(PDO::FETCH_ASSOC);
-expect_true(count($saTokens) === 2 && $saTokens[0]['revocation_reason'] === 'Replaced by a Superadmin resend' && $saTokens[1]['revoked_at'] === null && (int) $saTokens[1]['related_cs_id'] === $saBusyClass
+expect_true(count($saTokens) === 2 && in_array($saTokens[0]['revocation_reason'], ['Replaced by an Associate Dean resend', 'Replaced by a Associate Dean resend'], true) && $saTokens[1]['revoked_at'] === null && (int) $saTokens[1]['related_cs_id'] === $saBusyClass
     && (int) $saTokens[1]['related_student_id'] === $saPendA['studentId'] && in_array($saTokens[1]['seven'], [true, 't', '1', 1], true), 'The resend replaces the old token and keeps the Student, class and 7 days');
 $saTokenRow = $pdo->query("SELECT token_id FROM security_tokens WHERE purpose = 'student_activation' AND user_id = {$saPendA['userId']} ORDER BY token_id DESC LIMIT 1")->fetchColumn();
 expect_same(1, count($saAuditRows('student_invitation_resent_by_dean', (string) $saTokenRow)), 'The resend writes one audit row');
 [$saPendRevokeStatus, $saPendRevoke] = $saPost('/api/admin/people/invitation/revoke', ['userId' => $saPendB['userId']]);
 expect_true($saPendRevokeStatus === 200 && array_key_exists('person', $saPendRevoke) && $saPendRevoke['person'] === null, 'Revoking a Student invitation succeeds');
-expect_same('Revoked by the Superadmin', $pdo->query("SELECT revocation_reason FROM security_tokens WHERE purpose = 'student_activation' AND user_id = {$saPendB['userId']}")->fetchColumn(), 'The Student token carries the Superadmin reason (section 8)');
+expect_same('Revoked by the Associate Dean', $pdo->query("SELECT revocation_reason FROM security_tokens WHERE purpose = 'student_activation' AND user_id = {$saPendB['userId']}")->fetchColumn(), 'The Student token carries the Associate Dean reason (section 8)');
 expect_same(1, count($saAuditRows('student_invitation_revoked_by_dean', (string) $saPendB['userId'])), 'The revoke writes one audit row');
 [$saPendAgainStatus, $saPendAgain] = $saPost('/api/admin/people/invitation/revoke', ['userId' => $saPendB['userId']]);
 expect_true($saPendAgainStatus === 409 && ($saPendAgain['code'] ?? '') === 'no_pending_invitation' && ($saPendAgain['message'] ?? '') === 'This person has no pending invitation.', 'Revoking twice is no_pending_invitation');

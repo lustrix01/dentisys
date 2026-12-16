@@ -68,3 +68,4 @@ foreach (['auto_sessions_enabled', 'auto_sessions_disabled', 'auto_sessions_upda
 }
 $migration = (string) file_get_contents($root . 'database/migrations/067_auto_sessions.sql');
 auto_assert(true, str_contains($migration, 'uq_attendance_sessions_auto_slot') && str_contains($migration, 'auto_sessions_enabled'), 'migration 067 adds the setting and the unique slot index');
+auto_assert(true, str_contains((string) file_get_contents($root . 'backend/app/auto_sessions.php'), 'Ask the Associate Dean to set it in Rooms.'), 'auto_sessions room message names the Associate Dean');

@@ -4407,7 +4407,8 @@ expect_same(409, $gradedTermStatus, 'Semester cannot change after scores or grad
 // reuses the shared course (with a per-class title) for an existing code.
 $componentCode = 'ITC-' . $classEditFixtureSuffix;
 $componentYear = academic_current_school_year($pdo);
-[$componentCreateStatus, $componentCreateBody] = integration_http_json('/api/faculty/classes', $generatedFacultyAccessToken, [
+[$componentCreateStatus, $componentCreateBody] = integration_http_json('/api/admin/classes', $superAccessToken, [
+    'facultyUserId' => $userId,
     'csName' => $componentCode . '-A',
     'courseCode' => $componentCode,
     'courseName' => 'Integration Components Course',
@@ -4423,7 +4424,8 @@ $componentCourseStmt = $pdo->prepare('SELECT name, units, lecture_units, lab_uni
 $componentCourseStmt->execute([$componentCode]);
 $componentCourse = $componentCourseStmt->fetch(PDO::FETCH_ASSOC);
 expect_same(['3.0', '2.0', '1.0'], [(string) ($componentCourse['units'] ?? ''), (string) ($componentCourse['lecture_units'] ?? ''), (string) ($componentCourse['lab_units'] ?? '')], 'New catalog course stores total, lecture, and laboratory units');
-[$componentSecondStatus] = integration_http_json('/api/faculty/classes', $generatedFacultyAccessToken, [
+[$componentSecondStatus] = integration_http_json('/api/admin/classes', $superAccessToken, [
+    'facultyUserId' => $userId,
     'csName' => $componentCode . '-B',
     'courseCode' => strtolower($componentCode),
     'courseName' => 'My Own Section Title',
@@ -4435,7 +4437,8 @@ expect_same(['3.0', '2.0', '1.0'], [(string) ($componentCourse['units'] ?? ''), 
 expect_same(201, $componentSecondStatus, 'A second class reuses the existing course code');
 $componentCourseStmt->execute([$componentCode]);
 expect_same('Integration Components Course', $componentCourseStmt->fetch(PDO::FETCH_ASSOC)['name'] ?? null, 'Reusing a course code never renames the shared course');
-[$componentNoUnitsStatus] = integration_http_json('/api/faculty/classes', $generatedFacultyAccessToken, [
+[$componentNoUnitsStatus] = integration_http_json('/api/admin/classes', $superAccessToken, [
+    'facultyUserId' => $userId,
     'csName' => 'NOUNITS-' . $classEditFixtureSuffix,
     'courseCode' => 'NOUNITS-' . $classEditFixtureSuffix,
     'courseName' => 'No Units Course',
@@ -4444,7 +4447,8 @@ expect_same('Integration Components Course', $componentCourseStmt->fetch(PDO::FE
     'yearLevel' => 1,
 ]);
 expect_same(422, $componentNoUnitsStatus, 'A new course code requires lecture and/or laboratory units');
-[$componentYearStatus] = integration_http_json('/api/faculty/classes', $generatedFacultyAccessToken, [
+[$componentYearStatus] = integration_http_json('/api/admin/classes', $superAccessToken, [
+    'facultyUserId' => $userId,
     'csName' => $componentCode . '-C',
     'courseCode' => $componentCode,
     'semester' => '1st Semester',
@@ -4564,7 +4568,8 @@ expect_same(1, (int) $rosterNoticeCount->fetchColumn(), 'Repeated reactivation p
 $archiveFixture = strtoupper(bin2hex(random_bytes(3)));
 $archiveIds = [];
 foreach (['F', 'C', 'M', 'P'] as $archiveTag) {
-    [$archiveCreateStatus] = integration_http_json('/api/faculty/classes', $generatedFacultyAccessToken, [
+    [$archiveCreateStatus] = integration_http_json('/api/admin/classes', $superAccessToken, [
+        'facultyUserId' => $userId,
         'csName' => 'ARCH-' . $archiveFixture . '-' . $archiveTag,
         'courseCode' => $componentCode,
         'semester' => '1st Semester',

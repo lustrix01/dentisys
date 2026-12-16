@@ -179,7 +179,7 @@ export const MfaSettingsCard: React.FC<{
               <button type="button" onClick={() => setForgetOpen(true)} disabled={working || trustedCount === 0} className="rounded-xl bg-slate-800 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Forget my trusted devices</button>
             </div>
           )}
-          {required && <p className="text-xs text-slate-500 dark:text-slate-400">2FA is required for the Superadmin and cannot be turned off.</p>}
+          {required && <p className="text-xs text-slate-500 dark:text-slate-400">2FA is required for the Associate Dean and cannot be turned off.</p>}
         </div>
 
         {recoveryCodes.length > 0 && <div className="rounded-xl bg-amber-50 p-4"><p className="text-xs font-bold text-amber-800">Save these recovery codes now.</p><div className="mt-2 grid gap-2 font-mono text-xs sm:grid-cols-2">{recoveryCodes.map(item => <span key={item}>{item}</span>)}</div></div>}

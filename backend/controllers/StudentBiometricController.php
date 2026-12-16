@@ -178,7 +178,7 @@ function handle_student_biometric_consent(): void
                         $pdo->commit();
                     }
                     throw new StudentBiometricException(
-                        'Face revocation requires Superadmin approval. Submit a revocation request with a reason.',
+                        'Face revocation requires Associate Dean approval. Submit a revocation request with a reason.',
                         409,
                         'revocation_approval_required'
                     );
@@ -569,7 +569,7 @@ function handle_student_biometric_revoke(): void
         student_biometric_controller_context();
         // Direct student deletion ('biometric_enrollment_revoked') is superseded by Superadmin-approved revocation requests (12.9).
         throw new StudentBiometricException(
-            'Face revocation requires Superadmin approval. Submit a revocation request with a reason.',
+            'Face revocation requires Associate Dean approval. Submit a revocation request with a reason.',
             409,
             'revocation_approval_required'
         );
@@ -601,7 +601,7 @@ function handle_student_biometric_revoke_request_create(): void
             $pendingStmt = $pdo->prepare("SELECT request_id FROM face_revoke_requests WHERE student_id = ? AND status = 'pending' LIMIT 1 FOR UPDATE");
             $pendingStmt->execute([$studentId]);
             if ($pendingStmt->fetchColumn() !== false) {
-                throw new StudentBiometricException('A revocation request is already pending Superadmin review.', 409, 'revoke_request_pending');
+                throw new StudentBiometricException('A revocation request is already pending Associate Dean review.', 409, 'revoke_request_pending');
             }
             $term = student_biometric_resolve_revoke_term($pdo, $studentId, $row, $config);
             try {
@@ -622,7 +622,7 @@ function handle_student_biometric_revoke_request_create(): void
                 $created = $insert->fetch(PDO::FETCH_ASSOC);
             } catch (PDOException $e) {
                 if ($e->getCode() === '23505') {
-                    throw new StudentBiometricException('A revocation request is already pending Superadmin review.', 409, 'revoke_request_pending', [], $e);
+                    throw new StudentBiometricException('A revocation request is already pending Associate Dean review.', 409, 'revoke_request_pending', [], $e);
                 }
                 throw $e;
             }

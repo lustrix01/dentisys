@@ -40,13 +40,13 @@ It is not usage analytics, debugging output, or a click history. An event that s
 | Secretary | My Activity | Only rows their own account did. Same Sign-ins filter. |
 | Student | none (not now) | If added later: only rows their own account did. |
 | Dean | My Activity | Only rows their own account did. Same Sign-ins filter. |
-| Superadmin | Audit Trail, Activity view | **Overview**: people and accounts, roles, settings, terms, security events, biometric consent and deletion, plus everything the Superadmin's own account did. **Not** other people's successful sign-ins. |
-| Superadmin | Audit Trail, Class work view (`scope=class_work`) | **Only** class-work rows (Grading, Attendance, Retention areas), read-only, with Faculty, class, Student and date filters ([superadmin.md](superadmin.md) Part A). Never in the overview or the Dashboard. |
-| Superadmin | Overview "Latest audit events" | Newest 10 rows of the same overview. |
+| Associate Dean (`role = 'superadmin'`) | Audit Trail, Activity view | **Overview**: people and accounts, roles, settings, terms, security events, biometric consent and deletion, plus everything the Associate Dean's own account did. **Not** other people's successful sign-ins. |
+| Associate Dean (`role = 'superadmin'`) | Audit Trail, Class work view (`scope=class_work`) | **Only** class-work rows (Grading, Attendance, Retention areas), read-only, with Faculty, class, Student and date filters ([superadmin.md](superadmin.md) Part A). Never in the overview or the Dashboard. |
+| Associate Dean (`role = 'superadmin'`) | Overview "Latest audit events" | Newest 10 rows of the same overview. |
 
 Rows are written whether or not any screen shows them. Hidden class-work rows stay sealed in the database as evidence.
 
-**O1 — Investigations.** The Dean has no access to other people's rows. The Superadmin reads class-work rows read-only on the Audit Trail ([superadmin.md](superadmin.md) Part A, [dean-superadmin-split.md](dean-superadmin-split.md)); opening them is not itself audited. Faculty still see only their own class-work history in My Activity.
+**O1 — Investigations.** The Dean has no access to other people's rows. The Associate Dean reads class-work rows read-only on the Audit Trail ([superadmin.md](superadmin.md) Part A, [dean-superadmin-split.md](dean-superadmin-split.md)); opening them is not itself audited. Faculty still see only their own class-work history in My Activity.
 
 **O2 — Class Attendance Activity.** Stays as a class-records screen, not the personal audit trail: Faculty see attendance changes made by anyone (including Secretaries) in their own classes. It stays **unchanged** (Student, Section, Session, Change, Reason, By; Manila time); it reads attendance records, not audit rows.
 
@@ -68,13 +68,13 @@ Row wording for special cases: Who = **System** for automatic jobs; **Unknown ac
 
 **Filters and paging (every audit screen; decided 2026-10-17).** All filtering, sorting and paging happen on the server, 50 rows per page, over all rows the viewer may see (My Activity no longer stops at the newest 100).
 
-| Filter | Superadmin Audit Trail | My Activity | Notes |
+| Filter | Associate Dean Audit Trail | My Activity | Notes |
 |---|---|---|---|
 | Search | yes | yes | Matches who, what, record, and the students/records inside grouped rows. |
 | Area | yes | yes | Readable options matching section 5: Sign-in & security, People & accounts, Settings & terms, Grading, Attendance, Retention, Biometrics. A code's Area is the section it is listed in. Each screen lists only areas it can contain. |
 | Date | yes | yes | Presets Today, Last 7 days, This term (hidden when no term is current), plus a custom from–to range; Asia/Manila calendar days. |
 | Status | yes | yes | Success, Warning, Failed. |
-| Role | yes | — | Superadmin, Dean, Faculty, Secretary, Student, System. |
+| Role | yes | — | Associate Dean (`superadmin`), Dean, Faculty, Secretary, Student, System. |
 | Class | — | Faculty | Faculty's own classes. |
 | Sign-ins | yes (Superadmin's own) | yes | Chip, off by default; shows the viewer's own sign-in, sign-out and 2FA rows. Other people's successful sign-ins never appear in the Dean view; failures always do. |
 | Sort | yes | yes | Newest / oldest first. |
@@ -157,7 +157,7 @@ Legend: **Dean** = shown in the Superadmin overview (the column keeps its old na
 | Name corrected | account_name_changed_by_dean | Superadmin | name parts before → after, reason | yes | — | **NEW** |
 | Dean role handed over | dean_transferred | Superadmin | new Dean, outgoing Dean Faculty or deactivated, reason | yes | — | **NEW** |
 | Email unretired | email_unretired | System (server script) | email, reason | yes | — | **NEW** |
-| Superadmin invited / Superadmin 2FA reset on the server | superadmin_invited, superadmin_2fa_reset | System (server script) | email, reason | yes | — | **NEW** (13.9) |
+| Associate Dean invited / Associate Dean 2FA reset on the server | superadmin_invited, superadmin_2fa_reset | System (server script) | email, reason | yes | — | **NEW** (13.9; relabeled 15.1) |
 | Signed out everywhere | sessions_ended_by_dean | Superadmin | reason | yes | — | **NEW** |
 | Student invitation resent / revoked | student_invitation_resent_by_dean, student_invitation_revoked_by_dean | Superadmin | the resend targets the new token, the revoke the account; reason on revoke | yes | — | **NEW** |
 
@@ -224,7 +224,7 @@ Legend: **Dean** = shown in the Superadmin overview (the column keeps its old na
 | Face check failed | biometric_verification_failed | Student | error code only, no score | no | KEEP |
 | Face enrolment flagged / flag dismissed | face_flag_raised, face_flag_dismissed | System, Superadmin | flag kind (F1, F2) and dates only; the Superadmin's note on dismissal; never a score | yes | **NEW** |
 
-**O3 — Superadmin and biometrics.** The Superadmin sees consent changes and enrollment deletions (proof under the Data Privacy Act), not enrollment attempts or failed face checks.
+**O3 — Associate Dean and biometrics.** The Associate Dean sees consent changes and enrollment deletions (proof under the Data Privacy Act), not enrollment attempts or failed face checks.
 
 ### 5.8 Development only
 

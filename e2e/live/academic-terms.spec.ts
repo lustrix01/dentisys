@@ -27,24 +27,15 @@ test('Superadmin term dates persist and Faculty selects only current-year define
   await page.getByRole('dialog').getByRole('button', { name: 'Delete term' }).click();
   await expect(row).toHaveCount(0);
 
-  // A fresh browser context clears the Superadmin session before Faculty login.
-  const facultyContext = await page.context().browser()!.newContext({ baseURL: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:15173' });
-  const facultyPage = await facultyContext.newPage();
-  try {
-    await facultyPage.goto('/login');
-    await facultyPage.locator('input[inputmode="email"]').fill('faculty@bicol-u.edu.ph');
-    await facultyPage.locator('input[type="password"]').fill('Faculty123!');
-    await facultyPage.locator('button[type="submit"]').click();
-    await expect(facultyPage).toHaveURL('/');
-    await facultyPage.locator('a[href="/classes"]').click();
-    await facultyPage.getByRole('button', { name: 'Create class', exact: true }).first().click();
-    const dropdown = facultyPage.getByLabel('Academic Term *');
-    await expect(dropdown).toBeEnabled();
-    await expect(dropdown).toContainText('1st Semester S.Y. 2026–2027');
-    await expect(dropdown).toContainText('2nd Semester S.Y. 2026–2027');
-    await expect(dropdown).toContainText('Summer S.Y. 2026–2027');
-    await expect(dropdown).not.toContainText('2087–2088');
-    await dropdown.selectOption({ label: await dropdown.locator('option').filter({ hasText: 'Summer S.Y. 2026–2027' }).innerText() });
-    await expect(dropdown).not.toHaveValue('');
-  } finally { await facultyContext.close(); }
+  await page.locator('a[href="/superadmin/classes"]').click();
+  await page.getByRole('button', { name: /Create class/i }).first().click();
+  const createDialog = page.getByRole('dialog');
+  const dropdown = createDialog.getByLabel(/Academic Term/i);
+  await expect(dropdown).toBeEnabled();
+  await expect(dropdown).toContainText('1st Semester S.Y. 2026\u20132027');
+  await expect(dropdown).toContainText('2nd Semester S.Y. 2026\u20132027');
+  await expect(dropdown).toContainText('Summer S.Y. 2026\u20132027');
+  await expect(dropdown).not.toContainText('2087\u20132088');
+  await dropdown.selectOption({ label: await dropdown.locator('option').filter({ hasText: 'Summer S.Y. 2026\u20132027' }).innerText() });
+  await expect(dropdown).not.toHaveValue('');
 });

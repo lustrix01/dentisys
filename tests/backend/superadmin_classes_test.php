@@ -37,16 +37,18 @@ $handlerBody = static function (string $handler) use ($root): ?string {
     }
     return null;
 };
-foreach ([['GET', '/api/admin/classes'], ['GET', '/api/admin/classes/filters'], ['GET', '/api/admin/classes/detail'], ['POST', '/api/admin/classes/change-faculty']] as [$method, $path]) {
+foreach ([['GET', '/api/admin/classes'], ['POST', '/api/admin/classes'], ['GET', '/api/admin/classes/filters'], ['GET', '/api/admin/classes/detail'], ['POST', '/api/admin/classes/change-faculty']] as [$method, $path]) {
     $handler = $routeHandler($method, $path);
     $body = $handler === null ? null : $handlerBody($handler);
     assert_sc($handler !== null, "{$method} {$path} is routed");
-    assert_sc($body !== null && str_contains($body, 'superadmin_verify_auth(') && !preg_match('/(?<!super)admin_verify_auth\(/', $body), "{$method} {$path} checks the Superadmin role only (Dean, Faculty, Secretary, Student get 403)");
+    assert_sc($body !== null && str_contains($body, 'superadmin_verify_auth(') && !preg_match('/(?<!super)admin_verify_auth\(/', $body), "{$method} {$path} checks the Associate Dean role only (Dean, Faculty, Secretary, Student get 403)");
 }
-assert_sc($routeHandler('POST', '/api/admin/classes') === null && $routeHandler('GET', '/api/admin/classes/change-faculty') === null, 'Creating, editing, archiving and restoring are not offered here: no POST /api/admin/classes and no GET change-faculty');
+assert_sc($routeHandler('POST', '/api/faculty/classes') === null && $routeHandler('GET', '/api/faculty/classes') !== null, 'Faculty class creation route is removed while GET /api/faculty/classes stays');
+assert_sc($routeHandler('GET', '/api/admin/classes/change-faculty') === null, 'GET change-faculty is not offered');
 foreach (['/api/admin/classes/archive', '/api/admin/classes/restore', '/api/admin/classes/update', '/api/admin/classes/create'] as $path) {
-    assert_sc(!str_contains($routes, "'{$path}'"), "No {$path} route: those stay with Faculty (CLS-001, CLS-003)");
+    assert_sc(!str_contains($routes, "'{$path}'"), "No {$path} route: editing, archiving and restoring stay with Faculty");
 }
+assert_sc(!str_contains($read('backend/controllers/FacultyController.php'), 'function handle_faculty_class_create('), 'handle_faculty_class_create is removed from FacultyController');
 
 // ---- Data: no migration ----
 assert_sc(!preg_grep('/class_assign|faculty_chang/i', array_map('basename', glob($root . 'database/migrations/*.sql') ?: [])), 'No migration for Superadmin Classes (the owner is class_sections.instructor_user_id)');
@@ -82,6 +84,8 @@ assert_sc(str_contains($controller, 'FOR UPDATE'), 'Change Faculty locks the cla
 assert_sc(str_contains($controller, 'beginTransaction') && str_contains($controller, 'commit()'), 'Change Faculty runs in one transaction');
 assert_sc(str_contains($controller, "'class_assignment'") && str_contains($controller, 'notification_create_idempotent('), 'In-app notices use notification_create_idempotent with type class_assignment');
 assert_sc(str_contains($controller, "'class_faculty_changed'") && str_contains($controller, 'audit_record_action('), 'The change is audited as class_faculty_changed');
+assert_sc(str_contains($controller, "'class_create'") && str_contains($controller, 'facultyUserId') && str_contains($controller, 'academicTerms') && str_contains($controller, 'catalogCourses'), 'Admin classes controller supports class creation and returns academicTerms and catalogCourses in filters');
+assert_sc(str_contains($controller, 'by the Associate Dean.') && !str_contains($controller, 'by the Superadmin.'), 'Change Faculty notification names the Associate Dean');
 foreach (['Class moved', 'Class assigned to you'] as $subject) {
     assert_sc(str_contains($controller, "'{$subject}'"), "Email subject \"{$subject}\"");
 }

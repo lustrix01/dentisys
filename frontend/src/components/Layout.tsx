@@ -57,7 +57,7 @@ type NavItem = {
 
 const ROLE_TITLES: Record<string, string> = {
   admin: 'Office of the Dean',
-  superadmin: 'Superadmin',
+  superadmin: 'Associate Dean',
   faculty: 'Dental Faculty Member',
   secretary: 'Class Secretary',
   student: 'Dental Student',
@@ -571,9 +571,9 @@ const AppBackedLayout: React.FC<LayoutProps> = ({ children }) => {
     } else if (path === '/superadmin/overview') {
       crumbs.push({ name: 'Overview', path: '/superadmin/overview' });
     } else if (path === '/superadmin/profile') {
-      crumbs.push({ name: 'Superadmin Profile', path: '/superadmin/profile' });
+      crumbs.push({ name: 'Associate Dean Profile', path: '/superadmin/profile' });
     } else if (path === '/superadmin/settings') {
-      crumbs.push({ name: 'Superadmin Settings', path: '/superadmin/settings' });
+      crumbs.push({ name: 'Associate Dean Settings', path: '/superadmin/settings' });
     } else if (path === '/admin/terms' || path === '/superadmin/terms') {
       crumbs.push({ name: 'Academic Terms', path });
     } else if (path === '/admin/rooms' || path === '/superadmin/rooms') {

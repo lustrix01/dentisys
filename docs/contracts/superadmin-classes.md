@@ -1,30 +1,31 @@
-# Superadmin Classes: live records and Change Faculty
+# Associate Dean Classes: live records, Create/Import Class, and Change Faculty
 
-Owner choice (2026-11-19): "View + change Faculty". Settled with the Owner's `/grill-me` on 2026-11-19 (decisions D1-D19 below).
+Owner choices: "View + change Faculty" (2026-11-19, decisions D1-D20) and Backlog 15.1 (2026-12-16): user-facing Superadmin role relabeled to **Associate Dean** (internal `role = 'superadmin'`, `/superadmin/classes`, `/api/admin/classes`) and class creation (**Create class** and **Import class** from official BU Class List PDF) moved from Faculty (`POST /api/faculty/classes` removed) to Associate Dean.
 
 ## Rule
 
-The Superadmin sees every Faculty member's class sections and rosters, read-only, and may move an active class section of the current school year to another active Faculty member. Creating, editing, archiving and restoring stay with Faculty (CLS-001, CLS-003).
+The Associate Dean sees every Faculty member's class sections and rosters, creates new current-year classes assigned to an active Faculty member (manually or from an official BU Class List PDF with optional initial Student enrollment), and may move an active class section of the current school year to another active Faculty member. Editing, archiving, restoring, and existing-class roster import stay with Faculty (CLS-001, CLS-003).
 
 ## Per role
 
-| Role | Classes page | Change Faculty |
-|---|---|---|
-| Superadmin | All class sections, all school years, Active and Archived | Yes, current-year active classes only |
-| Dean, Faculty, Secretary, Student | No access (403) | No |
-| Faculty who lose a class | It leaves their Classes & Rosters, grades, attendance and reports at once | — |
-| Faculty who gain a class | It appears with everything in it, editable like their own | — |
+| Role | Classes page | Create / Import Class | Change Faculty |
+|---|---|---|---|
+| Associate Dean (`role = 'superadmin'`) | All class sections, all school years, Active and Archived | Yes, current-year open terms only | Yes, current-year active classes only |
+| Dean, Faculty, Secretary, Student | No access (403) | No (`POST /api/faculty/classes` removed -> 405; `POST /api/admin/classes` -> 403) | No |
+| Faculty who lose a class | It leaves their Classes & Rosters, grades, attendance and reports at once | — | — |
+| Faculty who gain a class | It appears with everything in it, editable like their own | — | — |
 
 ## Data
 
 No migration. The owner of a class is `class_sections.instructor_user_id`; Change Faculty updates that column. Grade weights are not on the class: they belong to Faculty member + course + semester + school year (`grading_configs` with `grading_categories` and `grading_category_periods`, shared by all of that person's sections of the course), and assessments point at those categories (`assessments.grading_category_id`). So Change Faculty also copies the previous Faculty member's configuration for the class's course and term to the new Faculty member and points this class's assessments at the copied categories, so every grade stays the same; the previous Faculty member's configuration is left as it is for their other sections (D20). Everything else stays on the class: students, assessments, scores, grades, attendance records, scheduled and auto sessions, remedials, retention entries, Class Secretary, join code and pending join requests, room and schedule. Audit rows keep their real actor.
 
-## API (Superadmin only; others 403, no token 401)
+## API (Associate Dean only; others 403, no token 401)
 
 | Method | Path | Input | Output |
 |---|---|---|---|
 | GET | `/api/admin/classes` | `view=active\|archived` (default active), `schoolYear`, `semester=1ST\|2ND\|Summer`, `courseId`, `facultyId`, `q` (course code, title, section, Faculty name), `page` (50 per page). A malformed or unknown `view`/`semester`/`schoolYear`/`page`, or a malformed id: 422; a well-formed `courseId`/`facultyId` that matches nothing gives an empty list, like People & Accounts | `{classes:[ClassRow], total, page, pageSize, counts:{active, archived}}` |
-| GET | `/api/admin/classes/filters` | none | `{schoolYears:[...], currentSchoolYear, courses:[{courseId, courseCode, title}], faculty:[{userId, name, status}]}`; faculty includes deactivated members, shown "(deactivated)" (D15) |
+| POST | `/api/admin/classes` | `{facultyUserId, csName, academicTermId, courseId\|courseCode, courseName?, lectureUnits?, labUnits?, yearLevel, block?, lecRoom?, labRoom?, meetings?, confirmOverlap?\|confirmScheduleOverlap?, studentIds?}` | `201 {status:"ok", message:"Class section created successfully.", csId, enrolledCount, class: ClassRow}` |
+| GET | `/api/admin/classes/filters` | none | `{schoolYears:[...], currentSchoolYear, courses:[{courseId, courseCode, title}], catalogCourses:[{courseId, courseCode, title, lectureUnits, labUnits, yearLevel, semester}], academicTerms:[...], faculty:[{userId, name, status}]}`; faculty includes deactivated members, shown "(deactivated)" (D15) |
 | GET | `/api/admin/classes/detail` | `csId` | `{class: ClassRow, roster:[{studentNo, name, email, yearLevel, status}]}` |
 | POST | `/api/admin/classes/change-faculty` | `{csId, toUserId, reason}` | `{status:"ok", message, class: ClassRow}` |
 
@@ -57,10 +58,10 @@ Runs in one transaction with `FOR UPDATE` on the class row, like `faculty_class_
 ## Notices and audit
 
 - In-app notification (`notification_create_idempotent`, type `class_assignment`) **and** email to both Faculty members (template like `email_dean_transferred_html`, recorded in Email History). A failed email does not undo the change; it shows as failed in Email History (D1, D11).
-  - Previous Faculty member, subject "Class moved": "DENT 101 (CDM-1A) was moved to Dr. Ana Cruz by the Superadmin. Reason: <reason>. It no longer appears in your classes."
+  - Previous Faculty member, subject "Class moved": "DENT 101 (CDM-1A) was moved to Dr. Ana Cruz by the Associate Dean. Reason: <reason>. It no longer appears in your classes."
   - New Faculty member, subject "Class assigned to you": "DENT 101 (CDM-1A) is now yours. Its students, grades, attendance and sessions came with it. Reason: <reason>." (D12)
 - Class Secretary, if any: in-app notice "Your class DENT 101 (CDM-1A) now has Dr. Ana Cruz as its Faculty member." Each active enrolled Student with an active linked account: the same "Class Faculty changed" notice, at most one per account (D14, NTF-002).
-- Audit `class_faculty_changed`, actor Superadmin, scope the class, reason, before `{instructor_user_id, name}` and after the same. Registered like `class_archive` (People area, on the Superadmin Overview and Audit Trail); the trail shows "Faculty: Old → New". The copied grade configuration is part of the same row's details, not a separate grading event.
+- Audit `class_create` (on `POST /api/admin/classes`) and `class_faculty_changed` (on Change Faculty), actor Associate Dean, scope the class. Class creation sends an in-app `class_assignment` notification to the assigned Faculty and `NTF-001` enrollment notices to any newly enrolled active Students. On Change Faculty, the trail shows "Faculty: Old → New" and the copied grade configuration is part of the same row's details.
 
 ## Screen (copies the current preview page, which already follows "Page patterns")
 
@@ -74,7 +75,7 @@ Runs in one transaction with `FOR UPDATE` on the class row, like `faculty_class_
 | Empty, loading, error states | `docs/frontend.md` "Page patterns" | Standard ones |
 | Paging | People & Accounts | 50 per page |
 
-Create Class button and the Create/Edit/Archive/Restore dialogs are removed.
+Toolbar right actions provide **Import class** (`AdminClassImportModal.tsx`) and **Create class** (filled accent button), while Edit/Archive/Restore remain on Faculty Classes & Rosters.
 
 ## Other places
 

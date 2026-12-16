@@ -61,9 +61,10 @@ test('the Superadmin moves a class to another Faculty member; the new Faculty me
   // The server agrees: one audit row, Superadmin as the actor.
   const superToken = await accessToken(page);
   const audit = await (await page.request.get('/api/admin/audit-logs?q=' + encodeURIComponent(SECTION), { headers: { Authorization: `Bearer ${superToken}` } })).json();
-  const moved = (audit.entries as Array<{ what?: string; who?: { role?: string } }>).filter(e => e.what === 'Class Faculty changed');
+  const moved = (audit.entries as Array<{ what?: string; who?: { role?: string; roleLabel?: string } }>).filter(e => e.what === 'Class Faculty changed');
   expect(moved.length).toBeGreaterThanOrEqual(1);
   expect(moved[0].who?.role).toBe('superadmin');
+  expect(moved[0].who?.roleLabel).toBe('Associate Dean');
 
   // The new Faculty member opens the class (Classes & Rosters and the API), the previous one no longer has it.
   await signInFaculty(page, TO_EMAIL);
@@ -88,5 +89,7 @@ test('Faculty and anonymous callers are refused the Classes routes on the real b
   expect((await page.request.get('/api/admin/classes', { headers })).status()).toBe(403);
   expect((await page.request.get('/api/admin/classes/filters', { headers })).status()).toBe(403);
   expect((await page.request.post('/api/admin/classes/change-faculty', { headers, data: { csId: 1, toUserId: 2, reason: 'Not allowed.' } })).status()).toBe(403);
+  expect((await page.request.post('/api/admin/classes', { headers, data: { facultyUserId: 2, csName: 'Not allowed', courseId: 1, yearLevel: 1 } })).status()).toBe(403);
+  expect((await page.request.post('/api/faculty/classes', { headers, data: { csName: 'Not allowed', courseId: 1, yearLevel: 1 } })).status()).toBe(405);
   expect((await page.request.get('/api/admin/classes')).status()).toBe(401);
 });

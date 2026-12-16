@@ -46,7 +46,7 @@ export const Profile: React.FC = () => {
     <div className="space-y-6 animate-fade-in max-w-7xl mx-auto">
       <div className="flex justify-end pb-2">
         <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-accent-700 dark:text-accent-400 bg-accent-50 dark:bg-accent-950/30 px-3 py-2 rounded-xl">
-          <CheckCircle2 className="w-3.5 h-3.5" />{sa ? 'Superadmin access' : 'Dean access'}
+          <CheckCircle2 className="w-3.5 h-3.5" />{sa ? 'Associate Dean access' : 'Dean access'}
         </div>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -59,7 +59,7 @@ export const Profile: React.FC = () => {
               </div>
               <h2 className="mt-3 text-base font-bold text-slate-800 dark:text-slate-100">{name}</h2>
               <ChangeNameDialog currentParts={nameParts} authenticatorEnabled={authenticatorEnabled} onSave={saveName} onSuccess={applyName} />
-              <p className="text-xs text-accent-600 dark:text-accent-400 font-semibold mt-0.5">{sa ? 'Superadmin' : 'Academic Dean'}</p>
+              <p className="text-xs text-accent-600 dark:text-accent-400 font-semibold mt-0.5">{sa ? 'Associate Dean' : 'Academic Dean'}</p>
             </CardContent>
           </Card>
           <Card>
@@ -80,7 +80,7 @@ export const Profile: React.FC = () => {
               <ReadOnlyEmail value={email} note={sa ? 'Your login email changes only on the server. Contact the server administrator if it is wrong.' : undefined} />
             </CardContent>
           </Card>
-          <MfaSettingsCard userEmail={email || 'dean@bicol-u.edu.ph'} roleName={sa ? 'Superadmin' : 'Dean'} required={sa} onAuthenticatorStatusChange={setAuthenticatorEnabled} />
+          <MfaSettingsCard userEmail={email || 'dean@bicol-u.edu.ph'} roleName={sa ? 'Associate Dean' : 'Dean'} required={sa} onAuthenticatorStatusChange={setAuthenticatorEnabled} />
           <GoogleLinkCard />
           <PasswordChangeCard />
         </div>

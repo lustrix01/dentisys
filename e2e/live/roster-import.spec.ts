@@ -33,15 +33,15 @@ test('provisional roster enrolls registered records and repeat import flags Alre
   expect(reg.ok(), await reg.text()).toBeTruthy();
   const csv = Buffer.from(`Student ID,First Name,Middle Name,Last Name,Email,Year Level,Gender,Contact #\n${number},Ana,Reyes,Peña,provisional.${suffix}@bicol-u.edu.ph,3,Female,+63 917 123 4567`);
   await page.locator('a[href="/classes"]').click();
-  await page.getByRole('button', { name: 'Import class and roster', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Import Class and Roster', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Import roster', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /Import Roster/i })).toBeVisible();
   await page.getByLabel('Class list or student roster file').setInputFiles({ name: 'fictional-live.csv', mimeType: 'text/csv', buffer: csv });
   await expect(page.getByText('Parsed Students (1)', { exact: true })).toBeVisible();
   await page.getByLabel('Target class section').selectOption(String(target.csId));
   await expect(page.getByText('Registered - ready to enroll')).toBeVisible();
   await page.getByRole('checkbox', { name: /I reviewed the source course/ }).check();
   await page.getByRole('button', { name: 'Confirm & import (1) Students' }).click();
-  await expect(page.getByRole('heading', { name: 'Import Class and Roster', exact: true })).not.toBeVisible();
+  await expect(page.getByRole('heading', { name: /Import Roster/i })).not.toBeVisible();
   const read = async () => {
     const response = await page.request.get('/api/faculty/students', { headers: auth });
     expect(response.ok(), await response.text()).toBeTruthy();
@@ -54,7 +54,7 @@ test('provisional roster enrolls registered records and repeat import flags Alre
   expect(before).toMatchObject({ studentId: number, firstName: 'Ana', middleName: 'Reyes', lastName: 'Peña', email: `provisional.${suffix}@bicol-u.edu.ph`, contact: '09171234567', sex: 'F', yearLevel: 3 });
   const targetEnrollment = before.classSections.find((section: { classId: string }) => String(section.classId) === String(target.csId));
   expect(Number(targetEnrollment.enrollmentId)).toBeGreaterThan(0);
-  await page.getByRole('button', { name: 'Import class and roster', exact: true }).click();
+  await page.getByRole('button', { name: 'Import roster', exact: true }).click();
   await page.getByLabel('Class list or student roster file').setInputFiles({ name: 'fictional-live.csv', mimeType: 'text/csv', buffer: csv });
   await page.getByLabel('Target class section').selectOption(String(target.csId));
   await expect(page.getByText('Already in class', { exact: true })).toBeVisible();

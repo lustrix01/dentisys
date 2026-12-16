@@ -325,7 +325,7 @@ function superadmin_invitation_issue(PDO $pdo, array $config, array $input, stri
     $pdo->query("SELECT pg_advisory_xact_lock(hashtext('dentisys_superadmin'))");
     $existing = $pdo->query("SELECT user_id, login_email, status FROM user_accounts WHERE role = 'superadmin' FOR UPDATE")->fetch(PDO::FETCH_ASSOC);
     if ($existing !== false && $existing['status'] !== 'Pending Activation') {
-        throw new DomainException('A Superadmin account already exists. Use move-email to give the job to another person.');
+        throw new DomainException('An Associate Dean account already exists. Use move-email to give the job to another person.');
     }
     $nameParts = faculty_invitation_name_parts_from_payload(array_filter([
         'prefix' => $input['prefix'] ?? null,
@@ -349,7 +349,7 @@ function superadmin_invitation_issue(PDO $pdo, array $config, array $input, stri
         $studentStmt = $pdo->prepare('SELECT 1 FROM students WHERE lower(bu_email) = lower(?)');
         $studentStmt->execute([$email]);
         if ($accountStmt->fetchColumn() !== false || $studentStmt->fetchColumn() !== false) {
-            throw new DomainException("{$email} already belongs to another DentiSYS identity and cannot be the Superadmin.");
+            throw new DomainException("{$email} already belongs to another DentiSYS identity and cannot be the Associate Dean.");
         }
     }
     if ($existing !== false) {
@@ -363,7 +363,7 @@ function superadmin_invitation_issue(PDO $pdo, array $config, array $input, stri
             "INSERT INTO user_accounts
                 (login_email, password_hash, role, display_name, name_prefix, first_name, middle_name, last_name, name_suffix,
                  title, status, created_at, updated_at, approved_at, rejected_at, google_subject)
-             VALUES (?, ?, 'superadmin', ?, ?, ?, ?, ?, ?, 'Superadmin', 'Pending Activation', ?, ?, ?, NULL, NULL)
+             VALUES (?, ?, 'superadmin', ?, ?, ?, ?, ?, ?, 'Associate Dean', 'Pending Activation', ?, ?, ?, NULL, NULL)
              RETURNING user_id"
         );
         $insert->execute([
@@ -376,7 +376,7 @@ function superadmin_invitation_issue(PDO $pdo, array $config, array $input, stri
 
     $pdo->prepare(
         "UPDATE security_tokens
-            SET revoked_at = ?, revocation_reason = 'Replaced by a new Superadmin invitation'
+            SET revoked_at = ?, revocation_reason = 'Replaced by a new Associate Dean invitation'
           WHERE purpose = 'faculty_invitation' AND user_id = ?
             AND used_at IS NULL AND revoked_at IS NULL"
     )->execute([$nowSql, $userId]);
@@ -394,7 +394,7 @@ function superadmin_invitation_issue(PDO $pdo, array $config, array $input, stri
 
     audit_record_action(
         $pdo, $config, $actor, 'people', 'superadmin_invited', 'security_token', (string) $tokenId,
-        ($existing !== false ? 'Reissued the Superadmin invitation for ' : 'Superadmin invitation issued for ') . "{$name} ({$email}).",
+        ($existing !== false ? 'Reissued the Associate Dean invitation for ' : 'Associate Dean invitation issued for ') . "{$name} ({$email}).",
         ['reason' => $reason, 'context' => $context]
     );
     return ['userId' => $userId, 'email' => $email, 'name' => $name, 'token' => $token, 'tokenId' => $tokenId];
@@ -1146,7 +1146,7 @@ function handle_auth_faculty_invitation_accept(): void
                 'actor_user_id' => (int) $account['user_id'], 'actor_username' => $account['login_email'],
                 'actor_role' => $account['role'], 'actor_display_name' => $account['display_name'], 'session_id' => null,
                 'target_type' => 'user_account', 'target_id' => (string) $account['user_id'],
-                'description' => (['admin' => 'Dean', 'superadmin' => 'Superadmin'][$account['role']] ?? 'Faculty') . ' invitation accepted and account activated.', 'reason' => null,
+                'description' => (['admin' => 'Dean', 'superadmin' => 'Associate Dean'][$account['role']] ?? 'Faculty') . ' invitation accepted and account activated.', 'reason' => null,
                 'http_method' => $context['http_method'], 'endpoint' => $context['endpoint'],
                 'request_id' => $context['request_id'], 'ip_address' => $context['ip_address'], 'user_agent' => $context['user_agent'],
             ], $macKey);

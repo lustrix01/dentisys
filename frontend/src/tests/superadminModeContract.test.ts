@@ -23,6 +23,9 @@ const sidebar = [...layout.matchAll(/name: '([^']+)', path: '([^']+)', icon:/g)]
 test('D1 the Superadmin is a fifth role on its own account', () => {
   assert.match(authTypes, /UserRole = [^;]*'superadmin'/);
   assert.match(layout, /user\?\.role === 'superadmin'/);
+  assert.match(layout, /superadmin:\s*'Associate Dean'/);
+  assert.match(layout, /name:\s*'Associate Dean Profile',\s*path:\s*'\/superadmin\/profile'/);
+  assert.match(layout, /name:\s*'Associate Dean Settings',\s*path:\s*'\/superadmin\/settings'/);
 });
 
 test('DS18 the Dean / Superadmin switcher and the Superadmin chip are gone', () => {
@@ -95,7 +98,7 @@ test('DS24 first sign-in opens Set Up 2FA at /2fa/setup, outside the protected r
   assert.match(app, /path="\/2fa\/setup" element=\{<MfaSetup \/>\}/);
   const setup = read('../pages/auth/MfaSetup.tsx');
   assert.match(setup, /Set Up 2FA/);
-  assert.match(setup, /The Superadmin account needs 2FA\. Scan the code with your authenticator app, then type the 6-digit code\./);
+  assert.match(setup, /The Associate Dean account needs 2FA\. Scan the code with your authenticator app, then type the 6-digit code\./);
   const auth = read('../services/apiClient.ts') + read('../pages/auth/SsoLogin.tsx');
   assert.match(auth, /two_factor_setup_required/);
   assert.match(auth, /\/2fa\/setup/);
