@@ -115,7 +115,7 @@ Development-only credentials (every account of a role shares the password):
 
 | Role | E-mail | Password |
 | --- | --- | --- |
-| Superadmin | `superadmin@bicol-u.edu.ph` | `Superadmin123!` at `/superadmin/sign-in` (the shared `/login` refuses it), then the 6-digit code for authenticator secret `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP` |
+| Associate Dean | `superadmin@bicol-u.edu.ph` | `Superadmin123!` at `/login`, then the 6-digit code for authenticator secret `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP` |
 | Dean (Admin) | `admin@bicol-u.edu.ph` | `Admin123!` |
 | Faculty | `faculty@bicol-u.edu.ph` | `Faculty123!` |
 | Secretary | `secretary@bicol-u.edu.ph` | `Secretary123!` |
@@ -369,21 +369,21 @@ If the settings were empty on the first start, fill them in and run the start sc
 
 If invitation delivery fails, fix the mail configuration and run the start script again. The failed token is revoked and the retry sends a fresh invitation for the same pending Dean account. An invitation whose delivery succeeded is left pending without being resent on each start.
 
-### B5a. The Superadmin account and retired emails (system administrator only)
+### B5a. The Associate Dean account and retired emails (system administrator only)
 
-There is exactly one Superadmin (spec SYS-001). New VPS servers create it during setup (`provision-vps.ps1` / `deploy-vps.sh`); use the manual server script below on existing sites without a Superadmin, or to change its login email or reset its 2FA. Everything else the Superadmin changes itself in its Profile, and the Superadmin hands the Dean role over in the app (People & Accounts). Run the script inside the web container; add the single-server `--env-file` and `-f` flags from B6 on a single server:
+There is exactly one Associate Dean (internal role `superadmin`, spec SYS-001). New VPS servers create it during setup (`provision-vps.ps1` / `deploy-vps.sh`); use the manual server script below on existing sites without an Associate Dean, to bootstrap both leadership accounts, or to change its login email or reset its 2FA. Everything else the Associate Dean changes itself in its Profile, the Associate Dean hands the Dean role over in People & Accounts, and the Dean can hand over the Associate Dean role between terms from Dean Profile (`/admin/profile`). Run the script inside the web container; add the single-server `--env-file` and `-f` flags from B6 on a single server:
 
 ```bash
-docker compose exec web php /var/www/html/backend/bin/account-admin.php create-superadmin --email it.admin@bicol-u.edu.ph --first Paolo --last Ramos --reason "College IT office runs DentiSYS"
-docker compose exec web php /var/www/html/backend/bin/account-admin.php reset-superadmin-2fa --reason "Lost phone and recovery codes"
-docker compose exec web php /var/www/html/backend/bin/account-admin.php move-email --to new.address@bicol-u.edu.ph --reason "New person in the job"
+docker compose exec web php /var/www/html/backend/bin/account-admin.php create-associate-dean --email assoc.dean@bicol-u.edu.ph --first Paolo --last Ramos --reason "College Associate Dean runs DentiSYS"
+docker compose exec web php /var/www/html/backend/bin/account-admin.php reset-associate-dean-2fa --reason "Lost phone and recovery codes"
+docker compose exec web php /var/www/html/backend/bin/account-admin.php move-associate-dean-email --to new.address@bicol-u.edu.ph --reason "New person in the job"
 docker compose exec web php /var/www/html/backend/bin/account-admin.php unretire-email old.address@bicol-u.edu.ph --reason "College gave the address back"
 ```
 
-- `create-superadmin` creates the Superadmin and emails a set-password link (7 days). Optional `--prefix`, `--middle` and `--suffix` complete the name. Running it again while the account is still pending sends a new link and revokes the old one; a different `--email` replaces a mistyped one. It refuses once the Superadmin has activated, and an address that is not `@bicol-u.edu.ph`, already used, or retired. Pass `--skip-if-exists` to exit without error and without changing anything when any Superadmin account already exists.
-- On the first sign-in the Superadmin must set up authenticator 2FA before any page opens, and cannot turn it off later. `reset-superadmin-2fa` is for a lockout only (phone and recovery codes both lost): it removes the authenticator and recovery codes and signs the Superadmin out everywhere; the next sign-in sets 2FA up again.
-- `move-email` moves the Superadmin's account to a new address (also how a new person takes the job): the old address is retired, the password, 2FA and Google link are removed, every session ends, and a password-setup link goes to the new address only.
-- `unretire-email` removes an address from the retired list. Moved-away addresses (including those the Superadmin moves in the app) can never be used again until then.
+- `create-associate-dean` (legacy alias `create-superadmin`; also `create-dean` and `bootstrap-leadership`) creates the Associate Dean and emails a set-password link (7 days). Optional `--prefix`, `--middle` and `--suffix` complete the name. Running it again while the account is still pending sends a new link and revokes the old one; a different `--email` replaces a mistyped one. It refuses once the Associate Dean has activated, and an address that is not `@bicol-u.edu.ph`, already used, or retired. Pass `--skip-if-exists` to exit without error and without changing anything when any Associate Dean account already exists.
+- On the first sign-in at `/login`, the Associate Dean must set up authenticator 2FA before any page opens, and cannot turn it off later. `reset-associate-dean-2fa` (legacy alias `reset-superadmin-2fa`) is for a lockout only (phone and recovery codes both lost): it removes the authenticator and recovery codes and signs the Associate Dean out everywhere; the next sign-in sets 2FA up again.
+- `move-associate-dean-email` (legacy alias `move-email`) moves the Associate Dean's account to a new address (also how a new person takes the job from the CLI): the old address is retired, the password, 2FA and Google link are removed, every session ends, and a password-setup link goes to the new address only.
+- `unretire-email` removes an address from the retired list. Moved-away addresses (including those the Associate Dean moves in the app) can never be used again until then.
 
 Each command prints what it will do, waits for `YES` on the keyboard, runs in one transaction and writes an Audit Trail row as System. `--reason` (8 to 240 characters) is required. No command takes or prints a password.
 
